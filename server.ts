@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import net from 'node:net';
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -20,6 +20,30 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(BLOBS_DIR, { recursive: true });
 
 // Initialize Gemini client (server-side only)
+let aiInstance: GoogleGenAI | null = process.env.GEMINI_API_KEY
+  ? new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    })
+  : null;
+
+// speechMetadata and speechConfig require v1beta on SDK >= 3.0.0
+let ttsAiInstance: GoogleGenAI | null = process.env.GEMINI_API_KEY
+  ? new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY,
+      apiVersion: 'v1beta',
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    })
+  : null;
+
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -28,14 +52,150 @@ function getGeminiClient(): GoogleGenAI {
       code: 'sampling_disabled',
     });
   }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
+  if (!aiInstance) {
+    aiInstance = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
       },
-    },
-  });
+    });
+  }
+  return aiInstance;
+}
+
+function getTtsClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw Object.assign(new Error('GEMINI_API_KEY is not configured in Secrets.'), {
+      status: 503,
+      code: 'sampling_disabled',
+    });
+  }
+  if (!ttsAiInstance) {
+    ttsAiInstance = new GoogleGenAI({
+      apiKey,
+      apiVersion: 'v1beta',
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    });
+  }
+  return ttsAiInstance;
+}
+
+function splitSpeechChunks(rawText: string, maxChars = 2200): string[] {
+  const text = String(rawText || '').replace(/\r\n/g, '\n').trim();
+  if (!text) return [];
+  if (text.length <= maxChars) return [text];
+  const chunks: string[] = [];
+  const paragraphs = text.split(/\n{2,}/);
+  let cur = '';
+  for (const para of paragraphs) {
+    const p = para.trim();
+    if (!p) continue;
+    if (cur && cur.length + p.length + 2 <= maxChars) {
+      cur += '\n\n' + p;
+      continue;
+    }
+    if (p.length <= maxChars) {
+      if (cur) chunks.push(cur);
+      cur = p;
+      continue;
+    }
+    const sentences = p.match(/[^.!?።؟]+[.!?።؟]*\s*/g) || [p];
+    for (const s of sentences) {
+      const part = s.trim();
+      if (!part) continue;
+      if (cur && cur.length + part.length + 1 <= maxChars) {
+        cur += ' ' + part;
+      } else {
+        if (cur) chunks.push(cur);
+        if (part.length <= maxChars) {
+          cur = part;
+        } else {
+          for (let i = 0; i < part.length; i += maxChars) {
+            chunks.push(part.slice(i, i + maxChars));
+          }
+          cur = '';
+        }
+      }
+    }
+  }
+  if (cur.trim()) chunks.push(cur.trim());
+  return chunks;
+}
+
+function parseWavInfo(wav: Buffer): {
+  sampleRate: number;
+  channels: number;
+  bitsPerSample: number;
+  pcm: Buffer;
+} {
+  if (wav.length < 44 || wav.toString('ascii', 0, 4) !== 'RIFF' || wav.toString('ascii', 8, 12) !== 'WAVE') {
+    return { sampleRate: 24000, channels: 1, bitsPerSample: 16, pcm: wav };
+  }
+  let sampleRate = 24000;
+  let channels = 1;
+  let bitsPerSample = 16;
+  let pcmOffset = 44;
+  let pcmSize = wav.length - 44;
+  let off = 12;
+  while (off + 8 <= wav.length) {
+    const id = wav.toString('ascii', off, off + 4);
+    const size = wav.readUInt32LE(off + 4);
+    if (id === 'fmt ' && off + 24 <= wav.length) {
+      channels = wav.readUInt16LE(off + 10) || 1;
+      sampleRate = wav.readUInt32LE(off + 12) || 24000;
+      bitsPerSample = wav.readUInt16LE(off + 22) || 16;
+    } else if (id === 'data') {
+      pcmOffset = off + 8;
+      pcmSize = Math.min(size, wav.length - pcmOffset);
+      break;
+    }
+    off += 8 + size + (size % 2);
+  }
+  return {
+    sampleRate,
+    channels,
+    bitsPerSample,
+    pcm: wav.subarray(pcmOffset, pcmOffset + pcmSize),
+  };
+}
+
+function mergeWavBuffers(wavs: Buffer[]): { buffer: Buffer; durationSec: number } {
+  if (!wavs.length) {
+    return { buffer: Buffer.alloc(0), durationSec: 0 };
+  }
+  const first = parseWavInfo(wavs[0]);
+  const pcmParts: Buffer[] = [first.pcm];
+  for (let i = 1; i < wavs.length; i++) {
+    pcmParts.push(parseWavInfo(wavs[i]).pcm);
+  }
+  const pcmTotal = Buffer.concat(pcmParts);
+  const { sampleRate, channels, bitsPerSample } = first;
+  const byteRate = sampleRate * channels * (bitsPerSample / 8);
+  const blockAlign = channels * (bitsPerSample / 8);
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + pcmTotal.length, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(pcmTotal.length, 40);
+  const combined = Buffer.concat([header, pcmTotal]);
+  const durationSec = byteRate > 0 ? +(pcmTotal.length / byteRate).toFixed(2) : 0;
+  return { buffer: combined, durationSec };
 }
 
 // Persistent JSON document store
@@ -843,6 +1003,96 @@ Key terms: Memory Consolidation — the biological process during sleep that sta
       reviewBy: now + 90 * 86400000,
     };
   }
+
+  if (!dbData['config/reg']) {
+    dbData['config/reg'] = {
+      required: true,
+      instructorRequired: true,
+      enrol: 'paid',
+      telebirr: '',
+      payName: '',
+      payNote: 'Every learner and instructor registration is reviewed by the Academy administrator.',
+    };
+  }
+
+  if (!dbData['regs/instructor-1']) {
+    dbData['regs/instructor-1'] = {
+      id: 'instructor-1',
+      name: 'Dr. Selamawit Tadesse',
+      email: 'selam@llva.edu',
+      phone: '+251 911 100200',
+      region: 'Addis Ababa',
+      role: 'instructor',
+      expertise: 'AI & Digital Literacy',
+      bio: 'University lecturer and curriculum designer focused on responsible AI education.',
+      interests: 'Teaching AI & Digital Literacy',
+      age: 'adult',
+      consent: true,
+      status: 'approved',
+      instructorId: 'INST-2026-00001',
+      at: now - 86400000 * 3,
+      decidedBy: 'owner-1',
+      decidedAt: now - 86400000 * 3,
+    };
+  }
+  if (!dbData['grants/instructor-1']) {
+    dbData['grants/instructor-1'] = {
+      registered: true,
+      instructor: true,
+      role: 'instructor',
+      instructorId: 'INST-2026-00001',
+      at: now - 86400000 * 3,
+      by: 'owner-1',
+    };
+  }
+
+  if (!dbData['regs/learner-1']) {
+    dbData['regs/learner-1'] = {
+      id: 'learner-1',
+      name: 'Dawit Bekele',
+      email: 'dawit@llva.edu',
+      phone: '+251 911 300400',
+      region: 'Addis Ababa',
+      role: 'learner',
+      interests: 'Leadership and AI Literacy',
+      pay: 'free',
+      age: 'adult',
+      consent: true,
+      status: 'approved',
+      studentId: 'LLVA-2026-00001',
+      at: now - 86400000 * 2,
+      decidedBy: 'owner-1',
+      decidedAt: now - 86400000 * 2,
+    };
+  }
+  if (!dbData['grants/learner-1']) {
+    dbData['grants/learner-1'] = {
+      registered: true,
+      instructor: false,
+      role: 'learner',
+      studentId: 'LLVA-2026-00001',
+      at: now - 86400000 * 2,
+      by: 'owner-1',
+    };
+  }
+
+  if (!dbData['regs/applicant-1']) {
+    dbData['regs/applicant-1'] = {
+      id: 'applicant-1',
+      name: 'Hana Girma',
+      email: 'hana@llva.edu',
+      phone: '+251 911 223344',
+      region: 'Hawassa, Sidama',
+      role: 'instructor',
+      expertise: 'Community Health & Biology',
+      bio: 'Community health trainer and secondary science mentor.',
+      interests: 'Teaching Community Health',
+      age: 'adult',
+      consent: true,
+      status: 'pending',
+      at: now - 3600000,
+    };
+  }
 }
 
 loadDb();
@@ -867,6 +1117,7 @@ const DEMO_USERS: Record<string, { id: string; name: string; role: 'owner' | 'in
   'owner-1': { id: 'owner-1', name: 'Academy Owner', role: 'owner', email: 'owner@llva.edu' },
   'instructor-1': { id: 'instructor-1', name: 'Dr. Selamawit Tadesse', role: 'instructor', email: 'selam@llva.edu' },
   'learner-1': { id: 'learner-1', name: 'Dawit Bekele', role: 'learner', email: 'dawit@llva.edu' },
+  'applicant-1': { id: 'applicant-1', name: 'Hana Girma', role: 'learner', email: 'hana@llva.edu' },
 };
 
 function extractJsonText(raw: string): unknown {
@@ -923,6 +1174,9 @@ function mapGeminiError(err: unknown): { status: number; code: string; message: 
   if (e?.code === 'invalid_json') {
     return { status: 422, code: 'invalid_json', message: msg };
   }
+  if (e?.status === 503 || /UNAVAILABLE|high demand|overloaded/i.test(msg)) {
+    return { status: 503, code: 'rate_limited', message: 'The AI model is experiencing temporary high demand. Please try again in a moment.' };
+  }
   if (e?.status === 429 || /RESOURCE_EXHAUSTED|quota|rate/i.test(msg)) {
     return { status: 429, code: 'rate_limited', message: 'The AI service is temporarily busy. Please try again in a moment.' };
   }
@@ -935,8 +1189,8 @@ function mapGeminiError(err: unknown): { status: number; code: string; message: 
 async function startServer() {
   const app = express();
 
-  // Raw body for binary asset uploads must come before express.json()
-  app.post('/api/assets/upload', express.raw({ type: '*/*', limit: '25mb' }), async (req, res) => {
+  // Raw body for binary asset uploads (audio, video, books, covers) must come before express.json()
+  app.post('/api/assets/upload', express.raw({ type: '*/*', limit: '50mb' }), async (req, res) => {
     try {
       const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body || '');
       if (!buf.length) {
@@ -984,6 +1238,10 @@ async function startServer() {
     res.setHeader('Content-Type', contentType);
     res.setHeader('Accept-Ranges', 'bytes');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    if (req.query.download === '1') {
+      const safeName = String(req.query.name || id).replace(/[^\w.\- ()]/g, '_').slice(0, 120) || id;
+      res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+    }
     if (range) {
       const m = /^bytes=(\d+)-(\d*)$/.exec(range);
       if (m) {
@@ -1153,6 +1411,235 @@ async function startServer() {
         res.write(`data: ${JSON.stringify({ error: mapped.message, code: mapped.code })}\n\n`);
         return res.end();
       }
+      return res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
+    }
+  });
+
+  // Neural Audiobook & Dialogue Speech Generation (Gemini 3.8 TTS via v1beta)
+  const ALLOWED_VOICES = new Set(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']);
+  app.post('/api/tts', async (req, res) => {
+    try {
+      const ttsAi = getTtsClient();
+      const rawText = String(req.body?.text || '').trim().slice(0, 24000);
+      if (!rawText) {
+        return res.status(400).json({ error: 'Text is required for audio generation.' });
+      }
+      const mode = req.body?.mode === 'dialogue' ? 'dialogue' : 'single';
+      const voiceName = ALLOWED_VOICES.has(String(req.body?.voiceName || '')) ? String(req.body.voiceName) : 'Kore';
+      const secondVoiceName = ALLOWED_VOICES.has(String(req.body?.secondVoiceName || '')) ? String(req.body.secondVoiceName) : 'Puck';
+      const style = String(req.body?.style || 'Clear, warm audiobook narrator').trim().slice(0, 140);
+      const speaker1 = String(req.body?.speaker1Name || 'Narrator').trim().slice(0, 40) || 'Narrator';
+      const speaker2 = String(req.body?.speaker2Name || 'Reader').trim().slice(0, 40) || 'Reader';
+      const chunks = splitSpeechChunks(rawText, mode === 'dialogue' ? 1800 : 2200);
+      if (!chunks.length) {
+        return res.status(400).json({ error: 'No speakable text provided.' });
+      }
+
+      const wavClips: Buffer[] = [];
+      for (const chunkText of chunks) {
+        let b64: string | undefined;
+        let lastErr: unknown;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            if (mode === 'dialogue') {
+              const lines = chunkText.split('\n').map((s) => s.trim()).filter(Boolean);
+              const parts: Array<{ text: string; speechMetadata: { speaker: string; style: string } }> = [];
+              let anyTagged = false;
+              for (const line of lines) {
+                const m = line.match(/^([^:]{2,32}):\s*(.+)$/);
+                if (m) {
+                  anyTagged = true;
+                  const spk = m[1].toLowerCase().includes(speaker2.toLowerCase()) ? speaker2 : speaker1;
+                  parts.push({
+                    text: `${spk}: ${m[2]}`,
+                    speechMetadata: { speaker: spk, style },
+                  });
+                }
+              }
+              if (!anyTagged || parts.length < 2) {
+                const mid = Math.ceil(lines.length / 2);
+                const p1 = lines.slice(0, mid).join(' ') || chunkText;
+                const p2 = lines.slice(mid).join(' ') || 'Let us reflect on that key point.';
+                parts.length = 0;
+                parts.push(
+                  { text: `${speaker1}: ${p1}`, speechMetadata: { speaker: speaker1, style } },
+                  { text: `${speaker2}: ${p2}`, speechMetadata: { speaker: speaker2, style: 'Engaged, curious co-reader' } }
+                );
+              }
+              const resp = await ttsAi.models.generateContent({
+                model: 'gemini-3.8-flash-tts',
+                contents: [{ role: 'user', parts: parts.slice(0, 12) }],
+                config: {
+                  responseModalities: ['AUDIO'],
+                  speechConfig: {
+                    multiSpeakerVoiceConfig: {
+                      speakerVoiceConfigs: [
+                        { speaker: speaker1, voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+                        { speaker: speaker2, voiceConfig: { prebuiltVoiceConfig: { voiceName: secondVoiceName === voiceName ? (voiceName === 'Kore' ? 'Puck' : 'Kore') : secondVoiceName } } },
+                      ],
+                    },
+                  },
+                },
+              });
+              b64 = resp.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+            } else {
+              const resp = await ttsAi.models.generateContent({
+                model: 'gemini-3.8-flash-lite-tts',
+                contents: [{
+                  role: 'user',
+                  parts: [{ text: chunkText, speechMetadata: { style } }],
+                }],
+                config: {
+                  responseModalities: ['AUDIO'],
+                  speechConfig: {
+                    voiceConfig: {
+                      prebuiltVoiceConfig: { voiceName },
+                    },
+                  },
+                },
+              });
+              b64 = resp.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+            }
+            if (b64) break;
+          } catch (err) {
+            lastErr = err;
+            await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
+          }
+        }
+        if (!b64) {
+          throw lastErr || new Error('Voice synthesis returned no audio.');
+        }
+        wavClips.push(Buffer.from(b64, 'base64'));
+      }
+
+      const merged = mergeWavBuffers(wavClips);
+      if (!merged.buffer.length) {
+        return res.status(502).json({ error: 'Generated audio was empty.' });
+      }
+      const id = 'b-' + crypto.randomBytes(8).toString('hex');
+      await fsp.writeFile(path.join(BLOBS_DIR, id + '.bin'), merged.buffer);
+      await fsp.writeFile(
+        path.join(BLOBS_DIR, id + '.meta.json'),
+        JSON.stringify({
+          id,
+          contentType: 'audio/wav',
+          sizeBytes: merged.buffer.length,
+          durationSec: merged.durationSec,
+          createdAt: Date.now(),
+        }),
+        'utf8'
+      );
+
+      return res.json({
+        ok: true,
+        id,
+        url: '/_blob/' + id,
+        mimeType: 'audio/wav',
+        sizeBytes: merged.buffer.length,
+        durationSec: merged.durationSec,
+        chunks: wavClips.length,
+        model: mode === 'dialogue' ? 'gemini-3.8-flash-tts' : 'gemini-3.8-flash-lite-tts',
+      });
+    } catch (err) {
+      const mapped = mapGeminiError(err);
+      return res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
+    }
+  });
+
+  // AI Book-to-Chapters, Audiobook Narration & Video Book Storyboard Structurer
+  app.post('/api/books/structure', async (req, res) => {
+    try {
+      const ai = getGeminiClient();
+      const rawText = String(req.body?.text || '').trim().slice(0, 60000);
+      const titleHint = String(req.body?.title || '').trim().slice(0, 150);
+      const authorHint = String(req.body?.author || '').trim().slice(0, 120);
+      const language = String(req.body?.language || 'English').trim().slice(0, 60);
+      if (rawText.length < 40) {
+        return res.status(400).json({ error: 'Provide at least a short book excerpt or chapter text.' });
+      }
+
+      const prompt = `You are a master audiobook producer and educational video-book director at Long Life Vision Academy.
+Convert the source book text below into structured Audio Book & Video Book chapters.
+Rules:
+1. Preserve the author's real ideas, examples, and facts faithfully — never invent outside claims.
+2. Target language for narration and visuals: ${language}.
+3. Produce between 2 and 8 cohesive chapters (depending on text length).
+4. Each chapter must have:
+   - title: concise chapter title
+   - summary: 1-2 sentence chapter overview
+   - narration: natural, expressive audiobook script (120-350 words) ready to be read aloud verbatim
+   - dialogueScript: a short 4-6 line exchange using "Narrator:" and "Reader:" exploring the chapter's core takeaway
+   - keyTakeaways: 3 concise bullet points
+   - reflectionQuestion: 1 thoughtful reflection prompt for listeners/viewers
+   - scenes: 2-4 visual storyboard frames covering the narration in order, each with heading, on-screen caption (max 14 words), 2-3 visual bullet points, spokenLine (the matching sentences from narration), and visualThemeHint.
+
+TITLE HINT: ${titleHint || 'Untitled Book'}
+AUTHOR HINT: ${authorHint || 'Unknown Author'}
+
+SOURCE BOOK TEXT:
+${rawText}`;
+
+      const modelsToTry = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
+      let response;
+      let lastErr: unknown;
+      for (const mName of modelsToTry) {
+        try {
+          response = await ai.models.generateContent({
+            model: mName,
+            contents: prompt,
+            config: {
+              responseMimeType: 'application/json',
+              ...(mName === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING },
+                  author: { type: Type.STRING },
+                  overview: { type: Type.STRING },
+                  chapters: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        title: { type: Type.STRING },
+                        summary: { type: Type.STRING },
+                        narration: { type: Type.STRING },
+                        dialogueScript: { type: Type.STRING },
+                        keyTakeaways: { type: Type.ARRAY, items: { type: Type.STRING } },
+                        reflectionQuestion: { type: Type.STRING },
+                        scenes: {
+                          type: Type.ARRAY,
+                          items: {
+                            type: Type.OBJECT,
+                            properties: {
+                              heading: { type: Type.STRING },
+                              caption: { type: Type.STRING },
+                              bullets: { type: Type.ARRAY, items: { type: Type.STRING } },
+                              spokenLine: { type: Type.STRING },
+                              visualThemeHint: { type: Type.STRING },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          });
+          if (response?.text) break;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      if (!response?.text) {
+        throw lastErr || new Error('Book structuring returned no content.');
+      }
+
+      const structured = extractJsonText(response.text || '{}');
+      return res.json({ ok: true, book: structured });
+    } catch (err) {
+      const mapped = mapGeminiError(err);
       return res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
     }
   });

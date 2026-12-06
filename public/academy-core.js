@@ -41,7 +41,7 @@ const PROMPTS = [
 
 const S = { comps:[], cbeAll:[], masteryAll:[], cbeMine:null, masteryMine:null, jobs:[], assets:[], oerItems:[], aicfg:null, jobsLoaded:false, tab:'catalog', courses:[], prog:{}, uid:null, staff:false, owner:false, myName:'', ready:false, note:'',
   cid:null, lid:null, answers:{}, result:null, q:'', busy:false, d:null, gen:'', genBusy:false, levels:1,
-  turns:[], tq:'', asking:false, claims:[], myClaims:null, issuer:null, revoked:{}, shares:[], vres:'', recip:'', verifyId:null, diff:{}, practice:{}, tlang:'Amharic', refs:null, hint:{}, plan:{topic:'',who:'',min:'',ctx:''}, checks:{}, code:{}, pyout:{}, wb:null, sup:null, inbox:[], rep:{}, fb:null, fbAll:[], logs:[], talk:[], post:'', stats:{courses:{}}, all:[], refl:{}, pts:{}, ptsBusy:false, lab:{}, rate:1, names:{}, rej:{}, sync:'ok', research:[], proposals:[], scenarios:[], improve:[], apBusy:null, evtext:'', impc:'', verBusy:null, linkUrl:'', goals:undefined, dz:null, dzMode:'new', dzOut:'', dzRev:'', dzBusy:null, dzc:'', designs:[], asks:{}, askAns:{}, askStep:{}, prefs:{}, offers:[], allClk:[], conversions:[], clk:{}, grant:null, monCfg:null, offerEd:null, recon:'', whyOffer:null, programs:[], progEd:null, monLog:[], paused:{}, payclaims:[], allPay:[], payref:'', regCfg:null, myReg:null, allRegs:[], regForm:null, regFilter:'pending', regWhy:{} };
+  turns:[], tq:'', asking:false, claims:[], myClaims:null, issuer:null, revoked:{}, shares:[], vres:'', recip:'', verifyId:null, diff:{}, practice:{}, tlang:'Amharic', refs:null, hint:{}, plan:{topic:'',who:'',min:'',ctx:''}, checks:{}, code:{}, pyout:{}, wb:null, sup:null, inbox:[], rep:{}, fb:null, fbAll:[], logs:[], talk:[], post:'', stats:{courses:{}}, all:[], refl:{}, pts:{}, ptsBusy:false, lab:{}, rate:1, names:{}, rej:{}, sync:'ok', research:[], proposals:[], scenarios:[], improve:[], apBusy:null, evtext:'', impc:'', verBusy:null, linkUrl:'', goals:undefined, dz:null, dzMode:'new', dzOut:'', dzRev:'', dzBusy:null, dzc:'', designs:[], asks:{}, askAns:{}, askStep:{}, prefs:{}, offers:[], allClk:[], conversions:[], clk:{}, grant:null, monCfg:null, offerEd:null, recon:'', whyOffer:null, programs:[], progEd:null, monLog:[], paused:{}, payclaims:[], allPay:[], payref:'', regCfg:null, myReg:null, allRegs:[], regForm:null, regFilter:'pending', regWhy:{}, books:[], bk:null };
 let db=null, sample=null, tts=null, dl=null, ucap=null, askCtl=null;
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -132,15 +132,51 @@ function wantNames(ids){
 }
 
 /* ---------- rendering ---------- */
+const LEARNER_TABS = new Set(['catalog', 'learning', 'xlearn', 'toolkit', 'mycomp', 'about']);
+function canTab(tab){
+  if (LEARNER_TABS.has(tab)) return (!['toolkit','mycomp'].includes(tab)) || !!S.uid;
+  if (!S.staff) return false;
+  if (S.isOwner) return true;
+  const allow = ROLES[myRole()]?.tabs;
+  return allow === null || allow.includes(tab);
+}
 function nav(){
   const pending = S.courses.filter(c => statusOf(c) === 'pending').length;
+  const pendRegs = S.allRegs.filter(r => r.status === 'pending').length + S.allRegs.reduce((a, r) => a + (r.requests||[]).filter(x => x.status === 'pending').length, 0);
+  const pendQs = S.ready ? askList().length : 0;
   const tabs = [['catalog','Course catalogue'],['learning',`My learning (${Object.keys(S.prog).filter(id=>course(id)).length})`],['xlearn','Language exchange']];
   if (S.uid) tabs.push(['toolkit','Toolkit'],['mycomp','My competencies']);
   tabs.push(['about','About the founder']);
-  if (S.isStaff) tabs.push(['admin', adminLocked() && LOCK.doc ? 'Admin login' : 'Admin']);
-  if (S.staff) tabs.push(['regs','Registrations' + ((n => n ? `<span class="count">${n}</span>` : '')(S.allRegs.filter(r => r.status === 'pending').length + S.allRegs.reduce((a, r) => a + (r.requests||[]).filter(x => x.status === 'pending').length, 0)))],['questions','Questions for you' + ((n => n ? `<span class="count">${n}</span>` : '')(S.ready ? askList().length : 0))],['studio','Instructor studio'],['design','Design assistant'],['approvals','Approvals' + (pending ? `<span class="count">${pending}</span>` : '')],['inbox','Inbox' + (S.inbox.filter(t => t.msgs?.length && t.msgs[t.msgs.length-1].from === 'learner').length ? `<span class="count">${S.inbox.filter(t => t.msgs?.length && t.msgs[t.msgs.length-1].from === 'learner').length}</span>` : '')],['analytics','Analytics'],['creds','Credentials' + (S.claims.reduce((a,cl)=>a+Object.values(cl.items||{}).filter(x=>x.status==='requested').length,0) ? `<span class="count">${S.claims.reduce((a,cl)=>a+Object.values(cl.items||{}).filter(x=>x.status==='requested').length,0)}</span>` : '')],['autopilot','Autopilot' + ((S.proposals.filter(x=>x.status==='proposed').length + S.improve.filter(x=>x.status==='proposed').length) ? `<span class="count">${S.proposals.filter(x=>x.status==='proposed').length + S.improve.filter(x=>x.status==='proposed').length}</span>` : '')],['teach','Teaching tools'],['vroom','Video room'],['factory','Course factory'],['aiedit','Improve courses with AI'],['vdesign','Video designer'],['global','Global resources'],['langs','Languages'],['depts','Departments'],['sysmap','System map'],['workspace','AI Workspace'],['comps','Competencies' + ((n => n ? `<span class="count">${n}</span>` : '')(S.ready ? cbeQueue().length : 0))],['aistudio','AI Studio' + ((n => n ? `<span class="count">${n}</span>` : '')(S.jobs.filter(j => j.status === 'needs-approval').length))],['revenue','Revenue'],['social','Social & earning'],['engine','Learning engine & security'],['xling','Cross-lingual engine'],['pm','Prophetic model (P1–P9)'],['reports','Reports'],['insights','Learner insights'],['tools','Free AI tools'],['prompts','Prompt lab']);
-  { const allow = S.staff && !S.isOwner ? ROLES[myRole()]?.tabs : null; if (allow) for (let i = tabs.length - 1; i >= 0; i--) if (!['catalog','learning','toolkit','mycomp','about','links','sysmap'].includes(tabs[i][0]) && !allow.includes(tabs[i][0])) tabs.splice(i, 1); }
-  $('nav').innerHTML = tabs.map(([k,v]) => `<button data-act="tab" data-v="${k}" aria-current="${S.tab===k && !S.cid}">${['approvals','inbox','creds','autopilot','questions','regs'].includes(k)?v:esc(v)}</button>`).join('') + uiPicker();
+  if (S.isOwner) {
+    tabs.push(['admin', adminLocked() && LOCK.doc ? 'Admin login' : 'Admin Control']);
+    if (S.staff) {
+      tabs.push(
+        ['regs','Registrations' + (pendRegs ? `<span class="count">${pendRegs}</span>` : '')],
+        ['approvals','Approvals' + (pending ? `<span class="count">${pending}</span>` : '')],
+        ['studio','Instructor studio'],
+        ['questions','Questions' + (pendQs ? `<span class="count">${pendQs}</span>` : '')]
+      );
+    }
+  } else if (S.isStaff) {
+    if (adminLocked() && LOCK.doc) tabs.push(['admin','Instructor login']);
+    if (S.staff) {
+      const instrTabs = [
+        ['studio','Instructor studio'],
+        ['books','Audio & Video Books'],
+        ['questions','Questions' + (pendQs ? `<span class="count">${pendQs}</span>` : '')],
+        ['inbox','Inbox'],
+        ['design','Design assistant'],
+        ['teach','Teaching tools'],
+        ['vroom','Video room'],
+        ['global','Global resources'],
+        ['tools','Free AI tools'],
+        ['prompts','Prompt lab']
+      ];
+      for (const item of instrTabs) if (canTab(item[0])) tabs.push(item);
+      if (canTab('admin')) tabs.push(['admin','Admin Control']);
+    }
+  }
+  $('nav').innerHTML = tabs.map(([k,v]) => `<button data-act="tab" data-v="${k}" aria-current="${(S.tab===k || (k==='admin' && S.isOwner && !LEARNER_TABS.has(S.tab) && !['regs','approvals','studio','questions'].includes(S.tab))) && !S.cid}">${['approvals','inbox','creds','autopilot','questions','regs'].includes(k)?v:esc(v)}</button>`).join('') + uiPicker();
 }
 const openDet = {};
 function detKey(dt){ const sm = dt.querySelector('summary'); return (S.tab||'') + '|' + (S.cid||'') + '|' + (sm ? sm.textContent.trim().slice(0, 80) : '') + '|' + [...dt.parentNode.children].indexOf(dt); }
@@ -153,50 +189,59 @@ function render(){
   const m = $('main');
   if (!S.ready) m.innerHTML = `<p class="note">${esc(S.note || 'Loading the academy…')}</p>`;
   else if (S.verifyId) m.innerHTML = verifyView(S.verifyId);
-  else if (S.isStaff && (S.tab === 'admin' || (adminLocked() && !['catalog','learning','toolkit','mycomp'].includes(S.tab) && !S.cid))) m.innerHTML = adminLocked() && !LOCK.mustChange ? unlockView() : adminConsole();
+  else if (S.isStaff && (S.tab === 'admin' || (adminLocked() && !LEARNER_TABS.has(S.tab) && !S.cid))) {
+    if (adminLocked() && !LOCK.mustChange) m.innerHTML = unlockView();
+    else if (canTab('admin')) m.innerHTML = adminConsole();
+    else { S.tab = canTab('studio') ? 'studio' : 'catalog'; m.innerHTML = canTab('studio') ? (S.d ? editor() : studio()) : (catalogShell()); if (S.tab === 'catalog') grid(); }
+  }
   else if (S.cid && course(S.cid)) m.innerHTML = reader();
   else if (S.tab === 'learning') m.innerHTML = learning();
   else if (S.tab === 'about') m.innerHTML = aboutView();
   else if (S.tab === 'links') m.innerHTML = linksHub();
-  else if (S.tab === 'sysmap' && S.staff) m.innerHTML = systemMap();
-  else if (S.tab === 'insights' && S.staff) m.innerHTML = learnerInsights();
+  else if (S.tab === 'sysmap' && canTab('sysmap')) m.innerHTML = systemMap();
+  else if (S.tab === 'insights' && canTab('insights')) m.innerHTML = learnerInsights();
   else if (S.tab === 'toolkit' && S.uid) m.innerHTML = toolkit();
-  else if (S.tab === 'studio' && S.staff) m.innerHTML = S.d ? editor() : studio();
-  else if (S.tab === 'approvals' && S.staff) m.innerHTML = approvals();
-  else if (S.tab === 'prompts' && S.staff) m.innerHTML = prompts();
-  else if (S.tab === 'analytics' && S.staff) m.innerHTML = analytics();
-  else if (S.tab === 'tools' && S.staff) m.innerHTML = aiRouteCard() + toolsView();
-  else if (S.tab === 'inbox' && S.staff) m.innerHTML = inbox();
-  else if (S.tab === 'creds' && S.staff) m.innerHTML = credentials();
-  else if (S.tab === 'reports' && S.staff) m.innerHTML = reports() + interopBlock() + (S.isOwner ? rolesAdmin() : '') + storageBlock();
-  else if (S.tab === 'autopilot' && S.staff) m.innerHTML = autopilot();
-  else if (S.tab === 'regs' && S.staff) { wantNames([]); m.innerHTML = registrationsView(); }
-  else if (S.tab === 'social' && S.staff) m.innerHTML = socialView();
-  else if (S.tab === 'engine' && S.staff) m.innerHTML = engTab();
-  else if (S.tab === 'xling' && S.staff) m.innerHTML = xlStaff();
-  else if (S.tab === 'pm' && S.staff) m.innerHTML = pmStaff();
+  else if (S.tab === 'studio' && canTab('studio')) m.innerHTML = S.d ? editor() : studio();
+  else if (S.tab === 'approvals' && canTab('approvals')) m.innerHTML = approvals();
+  else if (S.tab === 'prompts' && canTab('prompts')) m.innerHTML = prompts();
+  else if (S.tab === 'analytics' && canTab('analytics')) m.innerHTML = analytics();
+  else if (S.tab === 'tools' && canTab('tools')) m.innerHTML = aiRouteCard() + toolsView();
+  else if (S.tab === 'inbox' && canTab('inbox')) m.innerHTML = inbox();
+  else if (S.tab === 'creds' && canTab('creds')) m.innerHTML = credentials();
+  else if (S.tab === 'reports' && canTab('reports')) m.innerHTML = reports() + interopBlock() + (S.isOwner ? rolesAdmin() : '') + storageBlock();
+  else if (S.tab === 'autopilot' && canTab('autopilot')) m.innerHTML = autopilot();
+  else if (S.tab === 'regs' && canTab('regs')) { wantNames([]); m.innerHTML = registrationsView(); }
+  else if (S.tab === 'social' && canTab('social')) m.innerHTML = socialView();
+  else if (S.tab === 'engine' && canTab('engine')) m.innerHTML = engTab();
+  else if (S.tab === 'xling' && canTab('xling')) m.innerHTML = xlStaff();
+  else if (S.tab === 'pm' && canTab('pm')) m.innerHTML = pmStaff();
   else if (S.tab === 'xlearn') m.innerHTML = xlLearner();
-  else if (S.tab === 'revenue' && S.staff) m.innerHTML = revenueView();
-  else if (S.tab === 'aistudio' && S.staff) m.innerHTML = aiStudio();
-  else if (S.tab === 'comps' && S.staff) m.innerHTML = compAdmin();
-  else if (S.tab === 'teach' && S.staff) m.innerHTML = teachTools();
-  else if (S.tab === 'vroom' && S.staff) m.innerHTML = videoRoom();
-  else if (S.tab === 'factory' && S.staff) m.innerHTML = courseFactory();
-  else if (S.tab === 'global' && S.staff) m.innerHTML = globalResources();
-  else if (S.tab === 'langs' && S.staff) m.innerHTML = languagesView();
-  else if (S.tab === 'depts' && S.staff) m.innerHTML = departmentsView();
-  else if (S.tab === 'aiedit' && S.staff) m.innerHTML = aiEditor();
-  else if (S.tab === 'vdesign' && S.staff) m.innerHTML = videoDesigner();
-  else if (S.tab === 'workspace' && S.staff) m.innerHTML = aiWorkspace();
+  else if (S.tab === 'revenue' && canTab('revenue')) m.innerHTML = revenueView();
+  else if (S.tab === 'aistudio' && canTab('aistudio')) m.innerHTML = aiStudio();
+  else if (S.tab === 'comps' && canTab('comps')) m.innerHTML = compAdmin();
+  else if (S.tab === 'teach' && canTab('teach')) m.innerHTML = teachTools();
+  else if (S.tab === 'vroom' && canTab('vroom')) m.innerHTML = videoRoom();
+  else if (S.tab === 'books' && canTab('books')) m.innerHTML = booksStudio();
+  else if (S.tab === 'factory' && canTab('factory')) m.innerHTML = courseFactory();
+  else if (S.tab === 'global' && canTab('global')) m.innerHTML = globalResources();
+  else if (S.tab === 'langs' && canTab('langs')) m.innerHTML = languagesView();
+  else if (S.tab === 'depts' && canTab('depts')) m.innerHTML = departmentsView();
+  else if (S.tab === 'aiedit' && canTab('aiedit')) m.innerHTML = aiEditor();
+  else if (S.tab === 'vdesign' && canTab('vdesign')) m.innerHTML = videoDesigner();
+  else if (S.tab === 'workspace' && canTab('workspace')) m.innerHTML = aiWorkspace();
   else if (S.tab === 'mycomp' && S.uid) m.innerHTML = myCompetencies();
-  else if (S.tab === 'questions' && S.staff) m.innerHTML = questionsView();
-  else if (S.tab === 'design' && S.staff) { wantNames(S.designs.map(x => x.by)); m.innerHTML = designer(); }
+  else if (S.tab === 'questions' && canTab('questions')) m.innerHTML = questionsView();
+  else if (S.tab === 'design' && canTab('design')) { wantNames(S.designs.map(x => x.by)); m.innerHTML = designer(); }
   else { m.innerHTML = catalogShell(); grid(); }
+  if (S.ready && S.owner && !S.cid && !LEARNER_TABS.has(S.tab) && S.tab !== 'admin') {
+    m.insertAdjacentHTML('afterbegin', `<div class="actions" style="margin:0 0 12px"><button class="btn ghost sm" data-act="tab" data-v="admin">← Back to Admin Control</button></div>`);
+  }
   try { m.querySelectorAll('details').forEach(dt => { const k = detKey(dt); if (k in openDet) dt.open = openDet[k]; }); } catch {}
   if (S.ready && S.note) m.insertAdjacentHTML('afterbegin', `<p class="note">${esc(S.note)}</p>`);
   if (fid && fid !== 'main') { const n = $(fid); if (n && n !== a) { n.focus(); try { if (s0 != null) n.setSelectionRange(s0, s1); } catch {} } }
   const chat = $('chat'); if (chat) chat.scrollTop = chat.scrollHeight;
   dropBind();
+  bkDropBind();
   const now = S.cid && course(S.cid) ? S.cid + '/' + (curLesson()?.id || '') : '';
   if (now !== track.key) { tickStop(); track.key = now; tickStart(); pushStats(); }
 }
@@ -263,7 +308,7 @@ function grid(){
     : !list.length ? `<div class="empty">No courses match “${esc(S.q)}”.</div>`
     : `<div class="grid">${list.map(c => {
       const p = S.prog[c.id], mins = lessonsOf(c).reduce((s,l) => s + (Number(l.minutes)||0), 0);
-      return `<article class="card"><div class="meta"><span class="tag">${esc(c.category)}</span><span>${c.nqf?.level ? `<span class="tag" title="${esc(c.nqf.framework||'')}">${/nqf/i.test(c.nqf.framework||'') ? 'NQF' : 'Level'} ${esc(c.nqf.level)}</span> ` : ''}${sponsorTag(c)}${c.premium ? `<span class="tag">Premium${c.price ? ' · ' + esc(c.price) : ''}</span> ` : ''}${c.audience === 'youth' ? '<span class="tag">Youth 8–17</span> ' : ''}${esc(c.level)} · ${mins} min</span></div>
+      return `<article class="card">${c.coverUrl ? `<img src="${esc(c.coverUrl)}" alt="${esc(c.title)} cover" style="width:100%;height:140px;object-fit:cover;border-radius:10px;margin-bottom:10px">` : ''}<div class="meta"><span class="tag">${esc(c.category)}</span><span>${c.bookFileUrl ? '<span class="tag">Book</span> ' : ''}${c.nqf?.level ? `<span class="tag" title="${esc(c.nqf.framework||'')}">${/nqf/i.test(c.nqf.framework||'') ? 'NQF' : 'Level'} ${esc(c.nqf.level)}</span> ` : ''}${sponsorTag(c)}${c.premium ? `<span class="tag">Premium${c.price ? ' · ' + esc(c.price) : ''}</span> ` : ''}${c.audience === 'youth' ? '<span class="tag">Youth 8–17</span> ' : ''}${esc(c.level)} · ${mins} min</span></div>
       <h3>${esc(c.title)}</h3><p>${esc(c.description)}</p>
       <div class="foot"><span>${lessonsOf(c).length} lessons${c.byline ? ' · ' + esc(c.byline) : ''}</span>
       ${enrolButton(c)}</div></article>`;
@@ -285,6 +330,7 @@ function reader(){
       <span class="num ${d?'done':''}" aria-label="${d?'Completed':sq?'Locked':'Lesson '+(i+1)}">${d?'✓':sq?'🔒':i+1}</span><span>${esc(x.title)}${sq ? '<br><span class="note">Complete the previous lesson first</span>' : lock ? `<br><span class="note">Opens ${fmtDate(o)}</span>` : `<br><span class="note">${esc(x.minutes)} min</span>`}</span></button>`; }).join('')}
     ${c.nqf?.level || (c.skills||[]).length ? `<div class="side-box">${c.nqf?.level ? `<strong>${esc(c.nqf.framework || 'Qualification')} level ${esc(c.nqf.level)}</strong>${c.nqf.credits ? ` · ${esc(c.nqf.credits)} credits` : ''}<br>` : ''}${(c.skills||[]).length ? `<span class="note">Skills: ${c.skills.map(x => esc(x.name)).join(', ')}</span>` : ''}</div>` : ''}
     ${c.sponsor ? `<div class="side-box">${sponsorTag(c)}<br><span class="note">Paid partnership. The sponsor does not see your progress or grades.</span></div>` : ''}
+    ${c.coverUrl || c.bookFileUrl ? `<div class="side-box">${c.coverUrl ? `<img src="${esc(c.coverUrl)}" alt="${esc(c.title)} cover" style="width:100%;max-height:180px;object-fit:cover;border-radius:8px;margin-bottom:8px">` : ''}${c.bookFileUrl ? `<strong>Uploaded Book</strong><br><span class="note">${esc(c.bookFileName || 'Book file')}${c.bookFileSize ? ` · ${MB(c.bookFileSize)} MB` : ''}</span><div class="actions" style="margin-top:6px"><a class="btn ghost sm" href="${esc(c.bookFileUrl)}" target="_blank" rel="noopener">Read Book ↗</a><a class="btn ghost sm" href="${esc(c.bookFileUrl)}?download=1&name=${encodeURIComponent(c.bookFileName || 'book')}" download="${esc(c.bookFileName || 'book')}">Download</a></div>` : ''}</div>` : ''}
     <div class="side-box"><button class="btn ghost sm" data-act="offpack" data-v="${esc(c.id)}">Download offline pack</button><br><span class="note">Printable lessons, practice and answers — works without internet.</span></div>
     ${c.rubric ? `<details class="side-box"><summary>How you’ll be assessed</summary>${rubricTable(c.rubric)}</details>` : ''}
     ${c.aiUse ? `<details class="side-box"><summary>Using AI in this course</summary><div class="body">${esc(c.aiUse)}</div></details>` : ''}
@@ -363,8 +409,13 @@ function learning(){
   let lessons = 0, mins = 0, scores = [];
   ids.forEach(id => { const c = course(id), p = S.prog[id]; lessonsOf(c).forEach(l => { if (p.completed?.includes(l.id)) { lessons++; mins += Number(l.minutes)||0; } }); Object.values(p.scores||{}).forEach(v => scores.push(v)); });
   const avg = scores.length ? Math.round(scores.reduce((a,b)=>a+b,0)/scores.length) + '%' : '—';
+  const instCTA = (!S.owner && !S.staff && S.uid) ? (
+    S.myReg?.role === 'instructor' && S.myReg?.status === 'pending'
+      ? `<section class="offbox" role="status" style="margin:12px 0"><strong>Instructor application under review.</strong> You registered as an instructor — an administrator will approve your access soon.</section>`
+      : `<section class="page" style="margin:12px 0"><div class="row" style="margin:0"><div><h3 style="font-size:20px;margin:0">Teach at the Academy</h3><p class="note" style="margin:4px 0 0">Educators and mentors can register as instructors to design courses and guide learners (subject to Admin approval).</p></div><button class="btn ghost sm" data-act="regwantinst">Register as an Instructor</button></div></section>`
+  ) : '';
   return `<div class="row"><div><h2>My learning</h2><p class="lede">Your progress syncs to every device you sign in on — even if you study offline. Your instructors can see your progress, time per lesson and quiz attempts so they can improve the course; your reflections stay private.</p></div></div>
-  ${S.grant?.studentId ? `<p class="note">Your student ID: <strong>${esc(S.grant.studentId)}</strong></p>` : ''}${consentBanner()}${monSlot('dashboard')}${myReceipts()}
+  ${S.grant?.studentId ? `<p class="note">Your student ID: <strong>${esc(S.grant.studentId)}</strong></p>` : ''}${S.grant?.instructorId ? `<p class="note">Your instructor ID: <strong>${esc(S.grant.instructorId)}</strong></p>` : ''}${instCTA}${consentBanner()}${monSlot('dashboard')}${myReceipts()}
   <div class="stats"><div class="stat"><b>${ids.length}</b><span>courses enrolled</span></div><div class="stat"><b>${lessons}</b><span>lessons complete</span></div>
   <div class="stat"><b>${mins}</b><span>minutes studied</span></div><div class="stat"><b>${avg}</b><span>average quiz score</span></div></div>
   ${!ids.length ? '<div class="empty">You haven’t enrolled in a course yet. Pick one from the catalogue.</div>' :
@@ -383,7 +434,7 @@ function studio(){ return studioMain() + logBlock(); }
 function studioMain(){
   const mine = S.courses.filter(canManage);
   return `<div class="row"><div><h2>Instructor studio</h2><p class="lede">Draft courses by hand or with AI. ${S.levels ? `New courses need ${S.levels} approval${S.levels>1?'s':''} before they go live.` : 'New courses go live as soon as you submit them.'}</p></div>
-    <button class="btn" data-act="new">New course</button></div>
+    <div class="actions"><button class="btn ghost sm" data-act="tab" data-v="books">Upload Books &amp; Audio/Video</button><button class="btn" data-act="new">New course</button></div></div>
   ${planner()}${AI() ? `<section class="builder"><h3>AI course builder</h3><p>Paste a module, lecture notes or an article — or just describe a topic. The AI drafts a full course: lesson titles, readings, key points and quizzes. You review and edit everything before it’s submitted.</p>
     <label class="f" for="gen" style="color:#fff">Source material or topic</label><textarea id="gen" rows="6" placeholder="e.g. paste your Week 3 notes on photosynthesis, or write “Intro to spreadsheet formulas for teachers”">${esc(S.gen)}</textarea>
     <div class="actions" style="margin-top:12px"><button class="btn alt ai" data-act="gencourse" ${S.genBusy||!S.gen.trim()?'disabled':''}>${S.genBusy?'Drafting your course… (up to a minute)':'Draft course with AI'}</button></div></section>` : ''}
@@ -591,7 +642,9 @@ function cleanDraft(d){
   const T = (k, n) => String(d[k]||'').trim().slice(0, n);
   const bu = T('buyUrl', 500); if (bu && !/^https:\/\//.test(bu)) return 'The payment link must start with https://';
   if (d.premium && !bu && !regCfg().telebirr) return 'A premium course needs a payment link, or a telebirr number in Registrations settings, so learners can pay.';
-  return {dept:T('dept',60), premium:!!d.premium, price:T('price',40), buyUrl:bu, sponsor:T('sponsor',80), context:T('context',3000), language:T('language',60), rubric:T('rubric',6000), aiUse:T('aiUse',3000), teacherGuide:T('teacherGuide',8000), evalPlan:T('evalPlan',4000), license:lic, srcTitle:String(d.srcTitle||'').trim().slice(0,200), srcAuthor:String(d.srcAuthor||'').trim().slice(0,200), srcUrl:su, srcChanges:String(d.srcChanges||'').trim().slice(0,400), ...(d.versionOf ? {versionOf:d.versionOf} : {}), nqf, skills, audience:['youth','adult'].includes(d.audience) ? d.audience : 'all', title:d.title.trim(), category:d.category.trim(), level:d.level, description:d.description.trim(), byline:d.byline.trim(),
+  const cUrl = isAsset(d.coverUrl) || /^https:\/\//.test(String(d.coverUrl || '')) ? String(d.coverUrl).trim().slice(0, 500) : '';
+  const bUrl = isAsset(d.bookFileUrl) || /^https:\/\//.test(String(d.bookFileUrl || '')) ? String(d.bookFileUrl).trim().slice(0, 500) : '';
+  return {dept:T('dept',60), premium:!!d.premium, price:T('price',40), buyUrl:bu, sponsor:T('sponsor',80), context:T('context',3000), language:T('language',60), rubric:T('rubric',6000), aiUse:T('aiUse',3000), teacherGuide:T('teacherGuide',8000), evalPlan:T('evalPlan',4000), license:lic, srcTitle:String(d.srcTitle||'').trim().slice(0,200), srcAuthor:String(d.srcAuthor||'').trim().slice(0,200), srcUrl:su, srcChanges:String(d.srcChanges||'').trim().slice(0,400), ...(cUrl ? {coverUrl:cUrl} : {}), ...(bUrl ? {bookFileUrl:bUrl, bookFileName:T('bookFileName',180), bookFileSize:Number(d.bookFileSize)||0} : {}), ...(d.versionOf ? {versionOf:d.versionOf} : {}), nqf, skills, audience:['youth','adult'].includes(d.audience) ? d.audience : 'all', title:d.title.trim(), category:d.category.trim(), level:d.level, description:d.description.trim(), byline:d.byline.trim(),
     outcomes:String(d.outcomes).split('\n').map(x=>x.trim()).filter(Boolean), drip, sessions, lessons};
 }
 async function saveDraft(submit){
@@ -599,9 +652,10 @@ async function saveDraft(submit){
   const ex = S.d.id && course(S.d.id), id = S.d.id || gid('c');
   if (submit || (ex && statusOf(ex) === 'published')) { const lc = licenseCheck(S.d); if (!lc.ok) return toast(lc.why, true); }
   let status = 'draft', approvals = [];
+  const needApproval = S.isOwner ? S.levels : Math.max(1, S.levels);
   if (ex && statusOf(ex) === 'published') { status = 'published'; approvals = ex.approvals || []; }
-  else if (submit) { if (S.levels === 0) { status = 'published'; approvals = [{by:S.uid, at:Date.now(), auto:true}]; } else status = 'pending'; }
-  const doc = {...r, status, approvals, required:S.levels, published:status==='published', authorId:ex?.authorId || S.uid,
+  else if (submit) { if (needApproval === 0) { status = 'published'; approvals = [{by:S.uid, at:Date.now(), auto:true}]; } else status = 'pending'; }
+  const doc = {...r, status, approvals, required:needApproval, published:status==='published', authorId:ex?.authorId || S.uid,
     createdAt:ex?.createdAt || Date.now(), updatedAt:Date.now(), rejection:null};
   if (ex) fitRevs(doc, [...(ex.revisions || []), {at:Date.now(), by:S.uid, lessons:lessonsOf(ex)}]);
   const pk = S.d.pkgData;
@@ -849,6 +903,7 @@ function importer(){
         ${m.feed ? `<button class="btn" data-act="impfeed">Build a listening course (${m.feed.items.length} episodes)</button>` : ''}
         ${m.mediaAsset ? `<button class="btn" data-act="impmedia" ${S.busy?'disabled':''}>${S.levels ? 'Deploy as a lesson now (sends for approval)' : 'Deploy as a lesson now'}</button>` : ''}
         ${m.course ? '<button class="btn" data-act="impjson">Import this course</button>' : ''}
+        ${m.text && !m.html && !m.mediaAsset && !m.feed ? `<button class="btn alt" data-act="impbook">Convert book to Audio &amp; Video Book</button>` : ''}
         ${m.text && AI() ? `<button class="btn alt ai" data-act="impai" ${S.genBusy?'disabled':''}>${S.genBusy?'Building course…':'Build a full course with AI'}</button>` : ''}
         ${m.text && !m.html && !m.mediaAsset && !m.feed && !m.course ? `<button class="btn" data-act="impone" ${S.busy || S.oneBusy ? 'disabled' : ''}>${S.oneBusy ? esc(S.oneBusy) : 'One-step deploy as a course' + (S.levels ? ' (sends for approval)' : '')}</button>` : ''}
         ${m.text ? `<button class="btn ${m.code ? '' : 'ghost'}" data-act="imphead">${m.code ? 'Make a coding course (runnable Python)' : 'Convert using its headings'}</button>` : ''}
@@ -931,6 +986,7 @@ function docxLines(d){
   return out.filter((x, i, a) => x || (i && a[i - 1]));
 }
 async function readUpload(file){
+  S._impFile = file;
   S.imp = {name:file.name, busy:'Reading ' + file.name + '…'}; render();
   try { const hash = await sha256(file); S.imp = await parseFile(file, msg => { if (S.imp) { S.imp.busy = msg; render(); } }); S.imp.hash = hash; S.imp.size = file.size;
     const dup = hash && S.logs.find(x => x.hash === hash && x.courseId && course(x.courseId) && ['deployed','pending','draft','new version'].includes(x.outcome)); if (dup) S.imp.dup = dup; }
@@ -985,18 +1041,19 @@ async function parseFile(file, progress = () => {}){
     else if (ext === 'pdf') {
       m.kind = 'PDF document'; progress('Reading the PDF…');
       const lib = await loadPdf(), pdf = await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()), isEvalSupported:false}).promise, pages = [];
+      try { const meta = await pdf.getMetadata(); m.title = meta?.info?.Title || ''; m.author = meta?.info?.Author || ''; } catch {}
       for (let i = 1; i <= Math.min(pdf.numPages, 300); i++) { const tc = await (await pdf.getPage(i)).getTextContent(); let line = '', lines = [], y = null;
         for (const it of tc.items) { const ny = it.transform?.[5]; if (y !== null && Math.abs(ny - y) > 2) { lines.push(line.trim()); line = ''; } line += it.str + (it.hasEOL ? '\n' : ''); y = ny; }
         lines.push(line.trim()); pages.push(lines.filter(Boolean).join('\n')); }
       m.text = pages.join('\n\n');
-      if (!m.text.trim()) m.warn = 'This PDF has no selectable text (it may be scanned). Take photos of the pages and upload those instead.';
+      if (!m.text.trim()) m.warn = 'This PDF has no selectable text (it may be scanned). The PDF file itself can still be uploaded and attached, or upload page images to transcribe with AI.';
     }
     else if (['docx','pptx','xlsx','odt','odp','epub','zip'].includes(ext)) {
       const files = await unzip(await file.arrayBuffer()), names = Object.keys(files);
       if (ext === 'docx') {
         m.kind = 'Word document'; const d = xml(utf8(await files['word/document.xml']()));
         m.text = docxLines(d).join('\n');
-        const core = files['docProps/core.xml'] && xml(utf8(await files['docProps/core.xml']())); m.title = core?.getElementsByTagName('dc:title')[0]?.textContent || '';
+        const core = files['docProps/core.xml'] && xml(utf8(await files['docProps/core.xml']())); m.title = core?.getElementsByTagName('dc:title')[0]?.textContent || ''; m.author = core?.getElementsByTagName('dc:creator')[0]?.textContent || '';
       } else if (ext === 'pptx') {
         m.kind = 'PowerPoint deck'; const sl = names.filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort(byNum), out = [];
         for (const [i, n] of sl.entries()) { const d = xml(utf8(await files[n]())), paras = [...d.getElementsByTagName('a:p')].map(p => [...p.getElementsByTagName('a:t')].map(x => x.textContent).join('')).filter(t => t.trim());
@@ -1011,8 +1068,22 @@ async function parseFile(file, progress = () => {}){
         m.text = [...d.getElementsByTagName('*')].filter(n => n.tagName === 'text:h' || (n.tagName === 'text:p' && n.parentNode.tagName !== 'text:list-item')).map(n => (n.tagName === 'text:h' ? '#'.repeat(Math.min(3, +(n.getAttribute('text:outline-level') || 1))) + ' ' : '') + n.textContent).filter(t => t.trim()).join('\n');
       } else if (ext === 'epub') {
         m.kind = 'ePub book'; const out = [];
-        for (const n of names.filter(n => /\.x?html?$/i.test(n)).sort()) out.push(htmlToText(new DOMParser().parseFromString(utf8(await files[n]()), 'text/html')));
-        m.text = out.join('\n');
+        const opfName = names.find(n => /\.opf$/i.test(n));
+        let ordered = names.filter(n => /\.x?html?$/i.test(n)).sort(byNum);
+        if (opfName && files[opfName]) {
+          try {
+            const opfDoc = xml(utf8(await files[opfName]()));
+            m.title = opfDoc.getElementsByTagName('dc:title')[0]?.textContent || m.title || '';
+            m.author = opfDoc.getElementsByTagName('dc:creator')[0]?.textContent || m.author || '';
+            const baseDir = opfName.includes('/') ? opfName.slice(0, opfName.lastIndexOf('/') + 1) : '';
+            const manifest = {};
+            for (const it of opfDoc.getElementsByTagName('item')) manifest[it.getAttribute('id')] = baseDir + decodeURIComponent(it.getAttribute('href') || '');
+            const spineRefs = [...opfDoc.getElementsByTagName('itemref')].map(ir => manifest[ir.getAttribute('idref')]).filter(p => p && files[p]);
+            if (spineRefs.length) ordered = spineRefs;
+          } catch {}
+        }
+        for (const n of ordered) out.push(htmlToText(new DOMParser().parseFromString(utf8(await files[n]()), 'text/html')));
+        m.text = out.filter(Boolean).join('\n\n');
       } else {
         const man = names.find(n => /(^|\/)imsmanifest\.xml$/i.test(n)); let entry = null;
         if (man) { const d = xml(utf8(await files[man]())), r = [...d.getElementsByTagName('resource')].find(x => x.getAttribute('href')); const base = man.slice(0, man.lastIndexOf('/') + 1); if (r) entry = base + r.getAttribute('href').split(/[?#]/)[0]; m.title = d.getElementsByTagName('title')[0]?.textContent || ''; m.kind = 'SCORM package'; }
@@ -1978,15 +2049,57 @@ function changeCodeForm(force){
 function adminConsole(){
   if (LOCK.mustChange) return changeCodeForm(true);
   const pub = S.courses.filter(c => statusOf(c) === 'published').length, pend = S.courses.filter(c => statusOf(c) === 'pending').length, drafts = S.courses.filter(c => statusOf(c) === 'draft').length;
-  const regsP = S.allRegs.filter(r => r.status === 'pending').length, regsA = S.allRegs.filter(r => r.status === 'approved').length, payP = S.allPay.reduce((a, p) => a + (p.items||[]).filter(x => x.status === 'pending').length, 0);
-  const qs = (() => { try { return askList().length; } catch { return 0; } })(), go = [['regs','Registrations'],['approvals','Approvals'],['studio','Instructor studio'],['questions','Questions for you'],['revenue','Revenue'],['autopilot','Autopilot'],['reports','Reports']];
+  const regsP = S.allRegs.filter(r => r.status === 'pending').length, regsInstP = S.allRegs.filter(r => r.status === 'pending' && r.role === 'instructor').length, regsA = S.allRegs.filter(r => r.status === 'approved').length, payP = S.allPay.reduce((a, p) => a + (p.items||[]).filter(x => x.status === 'pending').length, 0);
+  const qs = (() => { try { return askList().length; } catch { return 0; } })();
+  const groups = [
+    ['Approvals, People & Governance', [
+      ['regs', `Registrations (Learners & Instructors)${regsP ? ' · ' + regsP + ' pending' : ''}`],
+      ['approvals', `Course Approvals${pend ? ' · ' + pend + ' waiting' : ''}`],
+      ['questions', `Questions for You${qs ? ' · ' + qs : ''}`],
+      ['inbox', 'Learner Support Inbox'],
+      ['reports', 'Admin Roles & Interop Reports']
+    ]],
+    ['Curriculum, Standards & Departments', [
+      ['studio', 'Instructor Studio'],
+      ['design', 'Design Assistant'],
+      ['depts', 'Departments'],
+      ['comps', 'Competencies & Rubrics'],
+      ['global', 'Global Resources & OER Search'],
+      ['langs', 'Languages & Glossary'],
+      ['pm', 'Prophetic Model (P1–P9)']
+    ]],
+    ['AI, Media & Course Production', [
+      ['books', 'Books to Audio & Video Books'],
+      ['aistudio', 'AI Studio & Providers'],
+      ['autopilot', 'Autopilot & 50-Yr Scenarios'],
+      ['workspace', 'AI Workspace'],
+      ['factory', 'Course Factory'],
+      ['aiedit', 'Improve Courses with AI'],
+      ['vroom', 'Video Room'],
+      ['vdesign', 'Video Designer'],
+      ['teach', 'Teaching Tools (Avatars & Science)'],
+      ['tools', 'Free AI Tools'],
+      ['prompts', 'Prompt Lab']
+    ]],
+    ['Finance, Credentials, Analytics & Security', [
+      ['revenue', `Revenue & Payments${payP ? ' · ' + payP + ' pending' : ''}`],
+      ['social', 'Social & Earning'],
+      ['creds', 'Credentials & Open Badges'],
+      ['analytics', 'Course Analytics'],
+      ['insights', 'Learner Insights'],
+      ['xling', 'Cross-lingual Engine'],
+      ['engine', 'Learning Engine & Security'],
+      ['sysmap', 'System Map']
+    ]]
+  ];
   const logs = (S.logs||[]).slice(0, 15); wantNames(logs.map(l => l.by));
-  return `<div class="row"><div><h2>Admin</h2><p class="lede">Full control of the Academy. ${LOCK.doc ? `Unlocked — locks after ${autoLockMin()} minutes without activity.` : 'No admin code is set yet.'}</p></div>${LOCK.doc ? '<button class="btn ghost" data-act="locknow">Lock now</button>' : ''}</div>
-  <div class="stats"><div class="stat"><b>${pub}</b><span>live courses (${pend} waiting approval, ${drafts} drafts)</span></div><div class="stat"><b>${regsA}</b><span>approved learners (${regsP} waiting)</span></div>
+  return `<div class="row"><div><h2>Admin Control</h2><p class="lede">All Academy controls, approvals, configuration, analytics, and production workspaces stay under Admin Control — separate from what learners use to learn. ${LOCK.doc ? `Unlocked (auto-locks after ${autoLockMin()} min).` : ''}</p></div>${LOCK.doc ? '<button class="btn ghost" data-act="locknow">Lock now</button>' : ''}</div>
+  <div class="stats"><div class="stat"><b>${pub}</b><span>live courses (${pend} awaiting approval, ${drafts} drafts)</span></div><div class="stat"><b>${regsA}</b><span>approved members (${regsP} waiting${regsInstP ? ', ' + regsInstP + ' instructor' + (regsInstP>1?'s':'') : ''})</span></div>
     <div class="stat"><b>${payP}</b><span>payments to confirm</span></div><div class="stat"><b>${qs}</b><span>questions for you</span></div><div class="stat"><b>${S.offers.filter(o => o.active).length}</b><span>active offers (${monCfg().enabled ? 'shown' : 'switched off'})</span></div></div>
-  <div class="actions" style="margin:14px 0">${go.map(([k, v]) => `<button class="btn ghost sm" data-act="tab" data-v="${k}">${v}</button>`).join('')}<button class="btn ghost sm" data-act="backup">Download full backup (.json)</button></div>
+  <div class="grid" style="margin:14px 0">${groups.map(([title, items]) => `<section class="card" style="margin:0"><h3 style="font-size:19px;margin-bottom:8px">${esc(title)}</h3><div class="actions" style="flex-wrap:wrap">${items.filter(([k]) => canTab(k)).map(([k, v]) => `<button class="btn ghost sm" data-act="tab" data-v="${k}">${esc(v)}</button>`).join('')}</div></section>`).join('')}</div>
+  <div class="actions" style="margin:10px 0 18px"><button class="btn sm" data-act="tab" data-v="regs">Approve Learners &amp; Instructors</button><button class="btn ghost sm" data-act="tab" data-v="approvals">Approve Courses</button><button class="btn ghost sm" data-act="tab" data-v="books">Upload Books &amp; Convert to Audio/Video</button><button class="btn ghost sm" data-act="backup">Download full backup (.json)</button></div>
   ${finishSetup()}
-  <section class="page"><h3 style="font-size:22px">Who can be an admin</h3><p class="note">You are signed in as <strong>${esc(S.myName || 'admin')}</strong> (${S.isOwner ? 'owner' : 'instructor'}). Admin rights come from Claude: the owner, plus anyone the owner shares the Academy with as an editor. To add or remove an admin, change who the Academy is shared with in Claude. Every admin also needs the admin code on this page, and the database itself refuses admin changes from anyone else.</p></section>
+  <section class="page"><h3 style="font-size:22px">Who has Admin &amp; Instructor access</h3><p class="note">Signed in as <strong>${esc(S.myName || 'admin')}</strong> (${S.isOwner ? 'Admin / Owner — Full Control' : 'Instructor'}). Learners and instructors both register for approval under <strong>Registrations</strong>; approved instructors receive authoring access while all governance, approval, finance, and system controls remain exclusively under Admin Control.</p></section>
   ${S.isOwner ? `${changeCodeForm(false)}<section class="page"><h3 style="font-size:22px">Auto-lock</h3><label class="f" for="autolock">Lock admin screens after</label><select id="autolock" style="max-width:220px">${[10,15,30,60,120].map(m => `<option value="${m}" ${autoLockMin()===m?'selected':''}>${m} minutes without activity</option>`).join('')}</select></section>` : '<p class="note">Only the owner can change the admin code.</p>'}
   <section class="page"><h3 style="font-size:22px">Recent admin activity</h3>${logs.length ? `<div class="list">${logs.map(l => `<div class="item"><div>${esc(l.file || '')} — ${esc(l.format || '')}: <strong>${esc(l.outcome || '')}</strong><br><span class="note">${esc(nameOf(l.by) || 'someone')} · ${esc(new Date(l.at).toLocaleString())}</span></div></div>`).join('')}</div>` : '<p class="note">No activity yet.</p>'}</section>`;
 }
@@ -2966,12 +3079,18 @@ function ageFields(f){
     ${minor ? `<label class="opt"><input type="checkbox" data-rg="gconsent" ${f.gconsent?'checked':''}><span>I am this learner’s parent or legal guardian. I agree to their registration and to the Academy keeping the details above to run their learning. ${b === 'u6' || b === '6to12' ? 'I will help them use the Academy.' : ''} I can ask the Academy to delete them at any time.</span></label>` : ''}`;
 }
 /* ---------- Admin roles (Pillar 3) ---------- */
-const ROLES = {super:{n:'Super admin', tabs:null}, content:{n:'Content admin', tabs:['admin','teach','vroom','factory','global','langs','depts','aiedit','vdesign','sysmap','workspace','comps','aistudio','questions','studio','design','approvals','autopilot','tools','prompts','analytics','insights','about']}, finance:{n:'Finance admin', tabs:['admin','regs','revenue','reports','about','insights']}, support:{n:'Support admin', tabs:['admin','regs','questions','inbox','analytics','insights','about']}};
-const myRole = () => S.isOwner ? 'super' : (S.rolescfg?.[S.uid]?.role || 'super');
+const ROLES = {
+  super:{n:'Super admin (Full Control)', tabs:null},
+  instructor:{n:'Approved instructor (Studio & teaching only)', tabs:['studio','books','design','questions','inbox','teach','vroom','vdesign','aiedit','factory','global','tools','prompts','about']},
+  content:{n:'Content admin', tabs:['admin','books','teach','vroom','factory','global','langs','depts','aiedit','vdesign','sysmap','workspace','comps','aistudio','questions','studio','design','approvals','autopilot','tools','prompts','analytics','insights','about']},
+  finance:{n:'Finance admin', tabs:['admin','regs','revenue','reports','about','insights']},
+  support:{n:'Support admin', tabs:['admin','regs','questions','inbox','analytics','insights','about']}
+};
+const myRole = () => S.isOwner ? 'super' : (S.rolescfg?.[S.uid]?.role || 'instructor');
 function rolesAdmin(){
-  const known = [...new Set([...(S.logs||[]).map(l => l.by), ...Object.keys(S.rolescfg || {})].filter(Boolean))].filter(id => id !== S.uid); wantNames(known);
-  return `<section class="page"><h3 style="font-size:22px">Admin roles</h3><p class="note">Anyone you share the Academy with as an editor is an admin. Give each a role to show only the tabs they need. You (owner) always have every tab. Roles organise the screens; the database still lets any editor change admin data, so share editing only with people you trust.</p>
-    ${known.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Admin</th><th>Role</th></tr></thead><tbody>${known.map(id => `<tr><td>${esc(nameOf(id) || id.slice(0, 10))}</td><td><select id="role-${esc(id)}" style="width:auto" ${S.isOwner ? '' : 'disabled'}>${Object.entries(ROLES).map(([k, r]) => `<option value="${k}" ${(S.rolescfg?.[id]?.role || 'super') === k ? 'selected' : ''}>${r.n}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div><div class="actions"><button class="btn sm" data-act="rolesave" ${S.isOwner ? '' : 'disabled'}>Save roles</button></div>` : '<p class="note">Admins appear here after they first make a change in the Academy.</p>'}</section>`;
+  const known = [...new Set([...(S.logs||[]).map(l => l.by), ...(S.allRegs||[]).filter(r => r.role === 'instructor' && r.status === 'approved').map(r => r.id), ...Object.keys(S.rolescfg || {})].filter(Boolean))].filter(id => id !== S.uid && id !== 'owner-1'); wantNames(known);
+  return `<section class="page"><h3 style="font-size:22px">Admin &amp; Instructor roles</h3><p class="note">The Owner controls every Academy governance feature under Admin Control. Approved instructors only see their teaching and course-drafting tools unless you assign them an additional admin role below.</p>
+    ${known.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Member</th><th>Role</th></tr></thead><tbody>${known.map(id => `<tr><td>${esc(nameOf(id) || id.slice(0, 10))}</td><td><select id="role-${esc(id)}" style="width:auto" ${S.isOwner ? '' : 'disabled'}>${Object.entries(ROLES).map(([k, r]) => `<option value="${k}" ${(S.rolescfg?.[id]?.role || 'instructor') === k ? 'selected' : ''}>${r.n}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div><div class="actions"><button class="btn sm" data-act="rolesave" ${S.isOwner ? '' : 'disabled'}>Save roles</button></div>` : '<p class="note">Approved instructors and delegated admins appear here.</p>'}</section>`;
 }
 /* ---------- Interoperability exports (Section 10) ---------- */
 function csvRow(a){ return a.map(x => '"' + String(x ?? '').replace(/"/g, '""') + '"').join(','); }
@@ -4179,7 +4298,7 @@ document.addEventListener('click', async e => {
 });
 
 /* ===================== Registration, enrolment approval and telebirr payments ===================== */
-const REG_DEFAULT = {required:true, enrol:'paid', telebirr:'', payName:'', payNote:''};
+const REG_DEFAULT = {required:true, instructorRequired:true, enrol:'paid', telebirr:'', payName:'', payNote:''};
 const regCfg = () => ({...REG_DEFAULT, ...(S.regCfg||{})});
 const SOCIALS = ['None','Telegram','WhatsApp','Facebook','TikTok','Instagram','X (Twitter)','LinkedIn','YouTube','Other'];
 // Learners who were already studying before registration was switched on keep going without re-registering.
@@ -4187,7 +4306,7 @@ const isRegistered = () => S.staff || !regCfg().required || !!S.grant?.registere
 function enrolState(c){
   if (!S.uid) return {can:false, label:'Enroll', why:'Sign in to enroll.'};
   if (S.prog[c.id]) return {can:true, open:true};
-  if (!isRegistered()) return {can:false, label:'Enroll', why:S.myReg?.status === 'pending' ? 'Your registration is waiting for approval.' : 'Register first (top of the catalogue).'};
+  if (!isRegistered()) return {can:false, label:'Enroll', why:S.myReg?.status === 'pending' ? 'Your registration is waiting for Admin approval.' : 'Register first (top of the catalogue).'};
   const cfg = regCfg(), req = (S.myReg?.requests||[]).find(x => x.cid === c.id && x.status !== 'rejected');
   if (cfg.enrol === 'all' && !S.staff && !S.grant?.enrol?.[c.id] && !S.grant?.courses?.[c.id]) return req ? {can:false, label:'Request sent', why:'Waiting for approval to join.'} : {can:true, request:true, label:'Request to join'};
   return {can:true, label:'Enroll'};
@@ -4198,23 +4317,44 @@ function enrolButton(c, cls = 'btn'){
   return `<button class="${cls}" data-act="${st.request ? 'enrolreq' : 'enroll'}" data-v="${esc(c.id)}" ${st.can ? '' : 'disabled'} ${st.why ? `title="${esc(st.why)}"` : ''}>${esc(st.label)}</button>${!st.can && st.why ? `<span class="note" style="display:block">${esc(st.why)}</span>` : ''}`;
 }
 function regBlock(){
-  if (!S.uid || S.staff || !regCfg().required || S.grant?.registered) return '';
-  const r = S.myReg, f = S.regForm ||= {name:S.myName && S.myName !== 'a colleague' ? S.myName : '', email:'', phone:'', social:'None', handle:'', region:'', interests:'', pay:'telebirr', consent:false};
-  if (r?.status === 'pending') return `<section class="offbox" role="status"><strong>Thanks, ${esc(r.name)} — your registration is waiting for approval.</strong> You can browse and preview every course now; you’ll be able to enroll as soon as an administrator approves you.${regCfg().payNote ? ' ' + esc(regCfg().payNote) : ''}</section>`;
-  return `<section class="page" aria-labelledby="regh"><h3 id="regh" style="font-size:24px">${r?.status === 'rejected' ? 'Registration not approved yet' : 'Register to start learning'}</h3>
-    ${r?.status === 'rejected' ? `<p class="bad">${esc(r.reason || 'The administrator couldn’t approve this registration.')} You can correct your details and send it again.</p>` : '<p class="note">An administrator reviews every registration. You can preview all courses while you wait.</p>'}
-    <form id="freg"><div class="three">
-      <div><label class="f" for="rg-name">Full name</label><input id="rg-name" data-rg="name" required maxlength="80" value="${esc(f.name)}" autocomplete="name"></div>
+  if (!S.uid || S.owner) return '';
+  if (S.staff && !S.applyInst) return '';
+  const wantInst = !!S.applyInst;
+  if (!wantInst && isRegistered()) return '';
+  const r = S.myReg;
+  const f = S.regForm ||= {
+    role: wantInst ? 'instructor' : (r?.role || 'learner'),
+    name: r?.name || (S.myName && S.myName !== 'a colleague' ? S.myName : ''),
+    email: r?.email || '', phone: r?.phone || '', social: r?.social || 'None', handle: r?.handle || '',
+    region: r?.region || '', interests: r?.interests || '', expertise: r?.expertise || '', bio: r?.bio || '',
+    pay: r?.pay || 'telebirr', consent: !!r?.consent
+  };
+  if (wantInst && f.role !== 'instructor') f.role = 'instructor';
+  if (r?.status === 'pending' && (!wantInst || r?.role === 'instructor')) {
+    const isInst = r.role === 'instructor';
+    return `<section class="offbox" role="status"><strong>Thanks, ${esc(r.name)} — your ${isInst ? 'Instructor' : 'Learner'} registration is waiting for Admin approval.</strong> ${isInst ? 'Instructor studio and course tools unlock once the administrator approves your application.' : 'You can browse and preview every course now; you’ll be able to enroll as soon as an administrator approves you.'}${regCfg().payNote ? ' ' + esc(regCfg().payNote) : ''}</section>`;
+  }
+  const isInst = f.role === 'instructor';
+  return `<section class="page" aria-labelledby="regh"><div class="row" style="margin:0"><div><h3 id="regh" style="font-size:24px">${r?.status === 'rejected' ? 'Registration not approved yet' : isInst ? 'Register as an Instructor (Admin approval)' : 'Register as a Learner or Instructor'}</h3>
+    ${r?.status === 'rejected' ? `<p class="bad">${esc(r.reason || 'The administrator couldn’t approve this registration.')} You can update your details and submit again.</p>` : '<p class="note">Both Learner and Instructor accounts are approved by the Academy administrator. Learners can preview courses while waiting.</p>'}</div>${wantInst ? '<button class="btn ghost sm" type="button" data-act="regcancelinst">Cancel</button>' : ''}</div>
+    <form id="freg">
+      <div class="two">
+        <div><label class="f" for="rg-role">Account type (by Admin approval)</label><select id="rg-role" data-rg="role" data-rerender-reg="1"><option value="learner" ${!isInst?'selected':''}>Learner — study courses &amp; earn certificates</option><option value="instructor" ${isInst?'selected':''}>Instructor — author courses &amp; teach learners</option></select></div>
+        <div><label class="f" for="rg-name">Full name</label><input id="rg-name" data-rg="name" required maxlength="80" value="${esc(f.name)}" autocomplete="name"></div>
+      </div>
+      <div class="three">
       <div><label class="f" for="rg-email">Email <span class="note">(email or phone required)</span></label><input id="rg-email" data-rg="email" type="email" maxlength="120" value="${esc(f.email)}" autocomplete="email"></div>
       <div><label class="f" for="rg-phone">Phone</label><input id="rg-phone" data-rg="phone" type="tel" maxlength="20" value="${esc(f.phone)}" placeholder="+251 9…" autocomplete="tel"></div>
       <div><label class="f" for="rg-social">Social media (optional)</label><select id="rg-social" data-rg="social">${SOCIALS.map(x => `<option ${f.social===x?'selected':''}>${x}</option>`).join('')}</select></div>
       <div><label class="f" for="rg-handle">Username or link</label><input id="rg-handle" data-rg="handle" maxlength="120" value="${esc(f.handle)}" placeholder="@name"></div>
-      <div><label class="f" for="rg-region">Town or region</label><input id="rg-region" data-rg="region" maxlength="80" value="${esc(f.region)}" placeholder="e.g. Gonder, Amhara"></div></div>
-      ${ageFields(f)}
+      <div><label class="f" for="rg-region">Town or region</label><input id="rg-region" data-rg="region" maxlength="80" value="${esc(f.region)}" placeholder="e.g. Gonder, Amhara"></div>
+      ${isInst ? `<div><label class="f" for="rg-exp">Area of expertise / subjects</label><input id="rg-exp" data-rg="expertise" maxlength="160" value="${esc(f.expertise||'')}" placeholder="e.g. AI, Community Health, Languages"></div>` : '<div></div>'}
+      </div>
+      ${isInst ? `<label class="f" for="rg-bio">Qualifications &amp; teaching background</label><textarea id="rg-bio" data-rg="bio" rows="3" maxlength="800" placeholder="Briefly share your teaching experience, subject credentials, or courses you plan to build.">${esc(f.bio||'')}</textarea>` : `${ageFields(f)}
       <label class="f" for="rg-int">What would you like to learn?</label><input id="rg-int" data-rg="interests" maxlength="200" value="${esc(f.interests)}">
-      <label class="f" for="rg-pay">How will you pay for paid courses?</label><select id="rg-pay" data-rg="pay">${[['telebirr','telebirr'],['bank','Bank transfer'],['card','Card'],['free','Free courses only']].map(([v,l]) => `<option value="${v}" ${f.pay===v?'selected':''}>${l}</option>`).join('')}</select>
-      <label class="opt"><input type="checkbox" data-rg="consent" ${f.consent?'checked':''}><span>The Academy may contact me by the email, phone or social account above about my registration and courses. Only the Academy’s administrators can see these details, and I can delete them any time from My learning.</span></label>
-      <div class="actions" style="margin-top:10px"><button class="btn">Send registration</button></div></form></section>`;
+      <label class="f" for="rg-pay">How will you pay for paid courses?</label><select id="rg-pay" data-rg="pay">${[['telebirr','telebirr'],['bank','Bank transfer'],['card','Card'],['free','Free courses only']].map(([v,l]) => `<option value="${v}" ${f.pay===v?'selected':''}>${l}</option>`).join('')}</select>`}
+      <label class="opt"><input type="checkbox" data-rg="consent" ${f.consent?'checked':''}><span>The Academy may contact me by the email, phone or social account above about my ${isInst ? 'instructor application' : 'registration and courses'}. Only the Academy administrator can see these details, and I can remove them any time.</span></label>
+      <div class="actions" style="margin-top:10px"><button class="btn">${isInst ? 'Submit instructor application for approval' : 'Send registration'}</button></div></form></section>`;
 }
 function telebirrBlock(c){
   const cfg = regCfg(); if (!cfg.telebirr) return '';
@@ -4222,31 +4362,60 @@ function telebirrBlock(c){
 }
 function registrationsView(){
   const cfg = regCfg(), all = S.allRegs.slice().sort((a,b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || b.at - a.at), filt = S.regFilter || 'pending';
-  const rows = all.filter(r => filt === 'all' || r.status === filt), reqs = S.allRegs.flatMap(r => (r.requests||[]).filter(x => x.status === 'pending').map(x => ({...x, uid:r.id, name:r.name})));
-  return `<div class="row"><div><h2>Registrations &amp; enrolments</h2><p class="lede">Approve new learners, decide who may join which course, and confirm telebirr payments.</p></div></div>
-  ${S.owner ? `<section class="page"><h3 style="font-size:24px">Settings</h3><div class="three">
-    <div><label class="opt"><input type="checkbox" id="rc-req" ${cfg.required?'checked':''}><span><strong>Learners must be approved</strong> before they can enroll</span></label></div>
+  const rows = all.filter(r => filt === 'all' ? true : filt === 'instructors' ? r.role === 'instructor' : filt === 'learners' ? r.role !== 'instructor' : r.status === filt);
+  const reqs = S.allRegs.flatMap(r => (r.requests||[]).filter(x => x.status === 'pending').map(x => ({...x, uid:r.id, name:r.name})));
+  return `<div class="row"><div><h2>Registrations &amp; approvals</h2><p class="lede">Approve new learners and instructors, control course access, and confirm telebirr payments. Both learner and instructor accounts require Admin approval.</p></div></div>
+  ${S.owner ? `<section class="page"><h3 style="font-size:24px">Approval rules &amp; payment settings</h3><div class="three">
+    <div><label class="opt"><input type="checkbox" id="rc-req" ${cfg.required?'checked':''}><span><strong>Learners must be approved</strong> before enrolling</span></label>
+      <label class="opt"><input type="checkbox" id="rc-ireq" ${cfg.instructorRequired!==false?'checked':''}><span><strong>Instructors must be approved</strong> before authoring or teaching</span></label></div>
     <div><label class="f" for="rc-enrol">Joining a course needs approval</label><select id="rc-enrol"><option value="none" ${cfg.enrol==='none'?'selected':''}>Never — approved learners join freely</option><option value="paid" ${cfg.enrol==='paid'?'selected':''}>Only paid courses (after payment)</option><option value="all" ${cfg.enrol==='all'?'selected':''}>Every course</option></select></div>
     <div><label class="f" for="rc-tb">telebirr number shown to learners</label><input id="rc-tb" value="${esc(cfg.telebirr)}" placeholder="+251 9…" inputmode="tel"><label class="f" for="rc-tbn">Account name shown</label><input id="rc-tbn" value="${esc(cfg.payName)}" placeholder="Name as it appears in telebirr"></div></div>
-    <label class="f" for="rc-note">Message shown to learners waiting for approval (optional)</label><input id="rc-note" value="${esc(cfg.payNote)}" maxlength="200" placeholder="e.g. We approve registrations within 24 hours. Questions: Telegram @…">
+    <label class="f" for="rc-note">Message shown to applicants waiting for approval (optional)</label><input id="rc-note" value="${esc(cfg.payNote)}" maxlength="200" placeholder="e.g. We approve learner and instructor registrations within 24 hours.">
     <div class="actions" style="margin-top:8px"><button class="btn sm" data-act="regcfg">Save settings</button></div></section>${payAdmin()}` : ''}
   ${reqs.length ? `<section class="page"><h3 style="font-size:24px">Requests to join a course (${reqs.length})</h3><div class="list">${reqs.map(x => `<div class="item"><div><strong>${esc(x.name)}</strong> → ${esc(course(x.cid)?.title || x.cid)}<br><span class="note">${esc(new Date(x.at).toLocaleString())}</span></div><div class="actions"><button class="btn sm" data-act="reqok" data-v="${esc(x.uid)}" data-at="${x.at}">Let them join</button><button class="link" data-act="reqno" data-v="${esc(x.uid)}" data-at="${x.at}">Decline</button></div></div>`).join('')}</div></section>` : ''}
-  <section class="page"><div class="actions" style="justify-content:space-between"><h3 style="font-size:24px;margin:0">Learners</h3>
-    <div class="actions" role="group" aria-label="Filter">${['pending','approved','rejected','all'].map(k => `<button class="btn ${filt===k?'':'ghost'} sm" data-act="regfilter" data-v="${k}" aria-pressed="${filt===k}">${k[0].toUpperCase()+k.slice(1)} (${k==='all'?all.length:all.filter(r=>r.status===k).length})</button>`).join('')}<button class="btn ghost sm" data-act="regexport">Export (.csv)</button></div></div>
-    ${rows.length ? `<div class="list" style="margin-top:10px">${rows.map(r => `<div class="item"><div><strong>${esc(r.name)}</strong> <span class="tag">${esc(r.status)}</span><br>
-      <span class="note">${[r.email && `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>`, r.phone && `<a href="tel:${esc(r.phone.replace(/[^+\d]/g,''))}">${esc(r.phone)}</a>`, r.social && r.social !== 'None' ? esc(r.social + ': ' + (r.handle||'')) : '', esc(r.region||''), r.pay ? 'pays by ' + esc(r.pay) : ''].filter(Boolean).join(' · ')}</span>
-      ${r.interests ? `<br><span class="note">Wants to learn: ${esc(r.interests)}</span>` : ''}${r.age && r.age !== 'adult' ? `<br><span class="note"><strong>Minor (${esc(AGE_BANDS[r.age] || r.age)})</strong>${r.guardian ? ` · guardian ${esc(r.guardian.name)}, ${esc(r.guardian.phone)} — consent given ${esc(new Date(r.guardian.at).toLocaleDateString())}` : ' · no guardian consent on file'}</span>` : ''}${r.studentId ? `<br><span class="note">Student ID ${esc(r.studentId)}</span>` : ''}<br><span class="note">Registered ${esc(new Date(r.at).toLocaleString())}</span></div>
-      <div class="actions">${r.status !== 'approved' ? `<button class="btn sm" data-act="regok" data-v="${esc(r.id)}">Approve</button>` : ''}${r.status === 'pending' ? `<label class="sr" for="rr-${esc(r.id)}">Reason</label><input id="rr-${esc(r.id)}" data-regwhy="${esc(r.id)}" placeholder="Reason (shown to learner)" style="width:180px" value="${esc(S.regWhy?.[r.id]||'')}"><button class="link" data-act="regno" data-v="${esc(r.id)}">Decline</button>` : ''}${r.status === 'approved' ? `<button class="link" data-act="regrevoke" data-v="${esc(r.id)}">Remove approval</button>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">No learners in this list.</div>'}
-    <p class="note">Contact details are visible only to administrators. Messages aren’t sent automatically from here — use the email or phone links, or your Telegram/WhatsApp.</p></section>`;
+  <section class="page"><div class="actions" style="justify-content:space-between"><h3 style="font-size:24px;margin:0">Learners &amp; Instructor Applicants</h3>
+    <div class="actions" role="group" aria-label="Filter">${[
+      ['pending', 'Pending (' + all.filter(r=>r.status==='pending').length + ')'],
+      ['instructors', 'Instructors (' + all.filter(r=>r.role==='instructor').length + ')'],
+      ['learners', 'Learners (' + all.filter(r=>r.role!=='instructor').length + ')'],
+      ['approved', 'Approved (' + all.filter(r=>r.status==='approved').length + ')'],
+      ['rejected', 'Declined (' + all.filter(r=>r.status==='rejected').length + ')'],
+      ['all', 'All (' + all.length + ')']
+    ].map(([k, label]) => `<button class="btn ${filt===k?'':'ghost'} sm" data-act="regfilter" data-v="${k}" aria-pressed="${filt===k}">${label}</button>`).join('')}<button class="btn ghost sm" data-act="regexport">Export (.csv)</button></div></div>
+    ${rows.length ? `<div class="list" style="margin-top:10px">${rows.map(r => { const isInst = r.role === 'instructor'; return `<div class="item"><div><strong>${esc(r.name)}</strong> <span class="tag">${isInst ? 'Instructor' : 'Learner'}</span> <span class="tag">${esc(r.status)}</span><br>
+      <span class="note">${[r.email && `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>`, r.phone && `<a href="tel:${esc(r.phone.replace(/[^+\d]/g,''))}">${esc(r.phone)}</a>`, r.social && r.social !== 'None' ? esc(r.social + ': ' + (r.handle||'')) : '', esc(r.region||''), !isInst && r.pay ? 'pays by ' + esc(r.pay) : ''].filter(Boolean).join(' · ')}</span>
+      ${isInst && r.expertise ? `<br><span class="note"><strong>Expertise:</strong> ${esc(r.expertise)}</span>` : ''}${isInst && r.bio ? `<br><span class="note">${esc(r.bio)}</span>` : ''}${!isInst && r.interests ? `<br><span class="note">Wants to learn: ${esc(r.interests)}</span>` : ''}${!isInst && r.age && r.age !== 'adult' ? `<br><span class="note"><strong>Minor (${esc(AGE_BANDS[r.age] || r.age)})</strong>${r.guardian ? ` · guardian ${esc(r.guardian.name)}, ${esc(r.guardian.phone)} — consent given ${esc(new Date(r.guardian.at).toLocaleDateString())}` : ' · no guardian consent on file'}</span>` : ''}${r.instructorId ? `<br><span class="note">Instructor ID ${esc(r.instructorId)}</span>` : ''}${r.studentId ? `<br><span class="note">Student ID ${esc(r.studentId)}</span>` : ''}<br><span class="note">Registered ${esc(new Date(r.at).toLocaleString())}</span></div>
+      <div class="actions">${r.status !== 'approved' ? `<button class="btn sm" data-act="regok" data-v="${esc(r.id)}">${isInst ? 'Approve instructor' : 'Approve learner'}</button>` : ''}${r.status === 'pending' ? `<label class="sr" for="rr-${esc(r.id)}">Reason</label><input id="rr-${esc(r.id)}" data-regwhy="${esc(r.id)}" placeholder="Reason (shown to applicant)" style="width:180px" value="${esc(S.regWhy?.[r.id]||'')}"><button class="link" data-act="regno" data-v="${esc(r.id)}">Decline</button>` : ''}${r.status === 'approved' ? `<button class="link" data-act="regrevoke" data-v="${esc(r.id)}">Remove approval</button>` : ''}</div></div>`; }).join('')}</div>` : '<div class="empty">No records in this filter.</div>'}
+    <p class="note">Contact details are visible only under Admin Control. Approved instructors receive studio access while courses still require Admin approval before going live.</p></section>`;
 }
 async function decideReg(uid, ok, reason = ''){
   const r = S.allRegs.find(x => x.id === uid); if (!r) return 'Not found.';
-  const {id: _rid, ...rest} = r; if (ok && !rest.studentId) { const y = new Date().getFullYear(), n = Math.max(0, ...S.allRegs.map(x => String(x.studentId||'').match(new RegExp('^LLVA-' + y + '-(\\d{5})$'))).filter(Boolean).map(m => +m[1])) + 1; rest.studentId = 'LLVA-' + y + '-' + String(n).padStart(5, '0'); }
+  const isInst = r.role === 'instructor';
+  const {id: _rid, ...rest} = r;
+  if (ok) {
+    const y = new Date().getFullYear();
+    if (isInst && !rest.instructorId) {
+      const n = Math.max(0, ...S.allRegs.map(x => String(x.instructorId||'').match(new RegExp('^INST-' + y + '-(\\d{5})$'))).filter(Boolean).map(m => +m[1])) + 1;
+      rest.instructorId = 'INST-' + y + '-' + String(n).padStart(5, '0');
+    } else if (!isInst && !rest.studentId) {
+      const n = Math.max(0, ...S.allRegs.map(x => String(x.studentId||'').match(new RegExp('^LLVA-' + y + '-(\\d{5})$'))).filter(Boolean).map(m => +m[1])) + 1;
+      rest.studentId = 'LLVA-' + y + '-' + String(n).padStart(5, '0');
+    }
+  }
   await db.doc('regs/' + uid).set({...rest, status:ok ? 'approved' : 'rejected', reason:ok ? '' : String(reason||'').slice(0, 200), decidedBy:S.uid, decidedAt:Date.now()});
   const g = (await db.doc('grants/' + uid).get().catch(() => null))?.data?.() || {};
-  await db.doc('grants/' + uid).set({...g, registered:ok, ...(ok ? {studentId:rest.studentId} : {}), at:Date.now(), by:S.uid});
-  logDeploy({file:r.name, format:'registration', mode:'admin', outcome:ok ? 'approved' : 'declined'});
-  return ok ? `${r.name} is approved and can enroll.` : `${r.name}’s registration was declined.`;
+  await db.doc('grants/' + uid).set({
+    ...g,
+    registered: ok,
+    instructor: ok && isInst,
+    role: isInst ? 'instructor' : 'learner',
+    ...(ok && rest.studentId ? {studentId:rest.studentId} : {}),
+    ...(ok && rest.instructorId ? {instructorId:rest.instructorId} : {}),
+    at: Date.now(),
+    by: S.uid
+  });
+  logDeploy({file:r.name, format:isInst ? 'instructor registration' : 'learner registration', mode:'admin', outcome:ok ? 'approved' : 'declined'});
+  return ok ? (isInst ? `${r.name} is approved as an Instructor.` : `${r.name} is approved and can enroll.`) : `${r.name}’s registration was declined.`;
 }
 async function decideReq(uid, at, ok){
   const r = S.allRegs.find(x => x.id === uid); if (!r) return 'Not found.';
@@ -8531,6 +8700,7 @@ document.addEventListener('click', async e => {
   else if (a === 'replpick') S.replIdx = li;
   else if (a === 'impnow') { importPackage(); saveDraft(true); }
   else if (a === 'impjson') importJSON();
+  else if (a === 'impbook') { if (!S.imp?.text) return toast('Load a book document first.', true); openBookFromText({title:S.imp.title || S.imp.name.replace(/\.[^.]+$/, ''), author:S.imp.author || '', license:S.imp.license || 'Own work', text:S.imp.text, file:S._impFile || null}); }
   else if (a === 'impmedia') { importHeadings(); saveDraft(true); }
   else if (a === 'impclear') { S.imp = null; render(); }
 });
@@ -8633,6 +8803,7 @@ document.addEventListener('click', async e => {
   else if (a === 'savedraft') saveDraft(false);
   else if (a === 'submitc') { const c = course(v); { const lc = licenseCheck(c); if (!lc.ok) return toast(lc.why, true); const mp = courseMediaProblem(c); if (mp) return toast(mp, true); } write(() => db.collection('courses').doc(v).update(S.levels === 0 ? {status:'published', published:true, approvals:[{by:S.uid, at:Date.now(), auto:true}], required:0, rejection:null} : {status:'pending', approvals:[], required:S.levels, rejection:null}), S.levels === 0 ? 'Course published.' : 'Submitted for approval.'); }
   else if (a === 'approve') {
+    if (!canTab('approvals')) return toast('Admin control required.', true);
     const c = course(v), ap = c.approvals || [];
     if (c.authorId === S.uid) return toast('You can’t approve your own course.', true);
     if (ap.some(x => x.by === S.uid)) return toast('Each approval step needs a different reviewer.', true);
@@ -8641,27 +8812,31 @@ document.addEventListener('click', async e => {
     write(() => db.collection('courses').doc(v).update({approvals:next, status:live?'published':'pending', published:live}), live ? 'Approved — the course is now live.' : `Step ${next.length} approved.`);
   }
   else if (a === 'reject') {
+    if (!canTab('approvals')) return toast('Admin control required.', true);
     const reason = (S.rej[v] || '').trim(); if (!reason) return toast('Say what should change so the author can fix it.', true);
     write(() => db.collection('courses').doc(v).update({status:'rejected', published:false, rejection:{by:S.uid, at:Date.now(), reason}}), 'Sent back to the author.').then(ok => { if (ok) delete S.rej[v]; });
   }
-  else if (a === 'override') { const c = course(v); { const lc = licenseCheck(c); if (!lc.ok) return toast('Can’t publish yet: ' + lc.why, true); } write(() => db.collection('courses').doc(v).update({status:'published', published:true, approvals:[...(c.approvals||[]), {by:S.uid, at:Date.now(), override:true}]}), 'Escalated and published.'); }
+  else if (a === 'override') { if (!S.isOwner) return toast('Only the admin owner can escalate & publish.', true); const c = course(v); { const lc = licenseCheck(c); if (!lc.ok) return toast('Can’t publish yet: ' + lc.why, true); } write(() => db.collection('courses').doc(v).update({status:'published', published:true, approvals:[...(c.approvals||[]), {by:S.uid, at:Date.now(), override:true}]}), 'Escalated and published.'); }
   else if (a === 'copy' || a === 'copyout') { try { await navigator.clipboard.writeText(a === 'copy' ? promptText(v) : S.lab[v].text); toast('Copied.'); } catch { toast('Copy was blocked — select the text and copy it.', true); } }
   else if (a === 'run') runPrompt(v);
   else if (a === 'analyse') analyseEvidence();
   else if (a === 'restorecancel') { S.restoreAsk = null; render(); }
-  else if (a === 'payok' || a === 'payno') { const at = Number(t.dataset.at); if (a === 'payok' && !confirm2('pay' + v + at, 'Click again to confirm you found this payment — access will be switched on.')) return; S.busy = true; try { toast(await decidePay(v, at, a === 'payok')); } catch { toast('That didn’t work — nothing was changed.', true); } S.busy = false; render(); }
-  else if (a === 'regcfg') { const cfg = {...regCfg(), required:$('rc-req').checked, enrol:$('rc-enrol').value, telebirr:String($('rc-tb').value||'').trim().slice(0, 20), payName:String($('rc-tbn').value||'').trim().slice(0, 80), payNote:String($('rc-note').value||'').trim().slice(0, 200)};
+  else if (a === 'payok' || a === 'payno') { if (!canTab('regs') && !canTab('revenue')) return toast('Admin control required.', true); const at = Number(t.dataset.at); if (a === 'payok' && !confirm2('pay' + v + at, 'Click again to confirm you found this payment — access will be switched on.')) return; S.busy = true; try { toast(await decidePay(v, at, a === 'payok')); } catch { toast('That didn’t work — nothing was changed.', true); } S.busy = false; render(); }
+  else if (a === 'regcfg') { if (!S.owner) return toast('Only the admin owner can change registration rules.', true);
+    const cfg = {...regCfg(), required:$('rc-req').checked, instructorRequired:$('rc-ireq') ? $('rc-ireq').checked : true, enrol:$('rc-enrol').value, telebirr:String($('rc-tb').value||'').trim().slice(0, 20), payName:String($('rc-tbn').value||'').trim().slice(0, 80), payNote:String($('rc-note').value||'').trim().slice(0, 200)};
     if (cfg.telebirr && !/^\+?[0-9 ]{9,16}$/.test(cfg.telebirr)) return toast('Enter the telebirr number as digits, e.g. +251 9…', true);
     write(() => db.doc('config/reg').set(cfg), 'Registration settings saved.'); }
+  else if (a === 'regwantinst') { S.applyInst = true; S.regForm = {...(S.regForm||{}), role:'instructor', name:S.myReg?.name || S.myName || '', email:S.myReg?.email || '', phone:S.myReg?.phone || '', region:S.myReg?.region || '', expertise:S.myReg?.expertise || '', bio:S.myReg?.bio || '', consent:!!S.myReg?.consent}; S.tab = 'catalog'; S.cid = null; render(); scrollTo(0, 0); }
+  else if (a === 'regcancelinst') { S.applyInst = false; render(); }
   else if (a === 'regfilter') { S.regFilter = v; render(); }
-  else if (a === 'regok' || a === 'regno' || a === 'regrevoke') { if (a === 'regno' && !String(S.regWhy?.[v]||'').trim()) return toast('Add a short reason so the learner knows what to fix.', true); S.busy = true; try { toast(await decideReg(v, a === 'regok', S.regWhy?.[v])); } catch { toast('That didn’t work — nothing was changed.', true); } S.busy = false; render(); }
-  else if (a === 'reqok' || a === 'reqno') { try { toast(await decideReq(v, Number(t.dataset.at), a === 'reqok')); } catch { toast('That didn’t work — nothing was changed.', true); } render(); }
+  else if (a === 'regok' || a === 'regno' || a === 'regrevoke') { if (!canTab('regs')) return toast('Admin control required.', true); if (a === 'regno' && !String(S.regWhy?.[v]||'').trim()) return toast('Add a short reason so the applicant knows what to fix.', true); S.busy = true; try { toast(await decideReg(v, a === 'regok', S.regWhy?.[v])); } catch { toast('That didn’t work — nothing was changed.', true); } S.busy = false; render(); }
+  else if (a === 'reqok' || a === 'reqno') { if (!canTab('regs')) return toast('Admin control required.', true); try { toast(await decideReq(v, Number(t.dataset.at), a === 'reqok')); } catch { toast('That didn’t work — nothing was changed.', true); } render(); }
   else if (a === 'enrolreq') { const r = S.myReg || {}; const requests = [...(r.requests||[]).filter(x => x.cid !== v || x.status === 'approved'), {cid:v, at:Date.now(), status:'pending'}].slice(-30);
     write(() => db.doc('regs/' + S.uid).set({...r, requests}), 'Request sent — you’ll be able to enroll once it’s approved.').then(ok => { if (ok) { S.myReg = {...r, requests}; render(); } }); }
-  else if (a === 'regexport') { const rows = [['name','email','phone','social','handle','region','interests','pay','status','registered'], ...S.allRegs.map(r => [r.name, r.email, r.phone, r.social, r.handle, r.region, r.interests, r.pay, r.status, new Date(r.at).toISOString()])];
+  else if (a === 'regexport') { if (!canTab('regs')) return toast('Admin control required.', true); const rows = [['name','role','expertise','email','phone','social','handle','region','interests','pay','status','registered'], ...S.allRegs.map(r => [r.name, r.role||'learner', r.expertise||'', r.email, r.phone, r.social, r.handle, r.region, r.interests, r.pay, r.status, new Date(r.at).toISOString()])];
     deliver('academy-registrations.csv', rows.map(r => r.map(x => '"' + String(x ?? '').replace(/"/g, '""') + '"').join(',')).join('\n')); }
   else if (a === 'locknow') lockNow();
-  else if (a === 'backup') { if (!S.staff) return; fullBackup(); }
+  else if (a === 'backup') { if (!S.owner) return; fullBackup(); }
   else if (a === 'asksend') askSubmit(v);
   else if (a === 'focustoggle') { const on = !S.wb?.focus; await saveWb({focus:on}); try { localStorage.setItem('llva-focus', on ? '1' : '0'); } catch {} toast(on ? 'Focus mode on — no offers anywhere until you turn it off.' : 'Focus mode off.'); render(); }
   else if (a === 'distract') { (S.clk.fb ||= []).push({offer:v, slot:t.dataset.slot, at:Date.now()}); S.clk.fb = S.clk.fb.slice(-50); clkDirty = true; pushClk(); (S.paused ||= {})[v] = true; toast('Thanks — we’ve hidden it for you and told the Academy.'); render(); }
@@ -8736,7 +8911,7 @@ document.addEventListener('change', e => {
   else if (t.id === 'toolcat' || t.id === 'toolplat') { S[t.id] = t.value; render(); }
   else if (t.id === 'acid') { S.acid = t.value; render(); }
   else if (t.id === 'rate') { S.rate = Number(t.value); tts?.setRate?.(S.rate); }
-  else if (t.id === 'levels') write(() => db.doc('config/approval').set({levels:Number(t.value)}), 'Approval rule updated.');
+  else if (t.id === 'levels') { if (!S.isOwner) return toast('Only the admin owner can change approval rules.', true); write(() => db.doc('config/approval').set({levels:Number(t.value)}), 'Approval rule updated.'); }
   else if (d.act === 'version') { const [k, lang] = t.value.split(':'); t.value = ''; if (k) makeVersion(d.v, k, lang); }
   else if (t.id === 'impc') S.impc = t.value;
   else if (d.act === 'consentr') saveWb({adConsent:t.value}).then(render);
@@ -8790,15 +8965,17 @@ document.addEventListener('submit', e => {
   else if (e.target.id === 'fask') ask();
   else if (e.target.id === 'funlock') { const c = $('admincode')?.value || ''; if (!c) return; tryUnlock(c); }
   else if (e.target.id === 'fcode') { const cur = $('code-cur').value, n1 = $('code-new').value, n2 = $('code-new2').value; if (n1 !== n2) return toast('The two new codes don’t match.', true); if (!S.isOwner) return toast('Only the owner can change the admin code.', true); setCode(cur, n1); }
-  else if (e.target.id === 'freg') { const f = {}; e.target.querySelectorAll('[data-rg]').forEach(x => f[x.dataset.rg] = x.type === 'checkbox' ? x.checked : String(x.value).trim()); S.regForm = f;
+  else if (e.target.id === 'freg') { const f = {...(S.regForm||{})}; e.target.querySelectorAll('[data-rg]').forEach(x => f[x.dataset.rg] = x.type === 'checkbox' ? x.checked : String(x.value).trim()); S.regForm = f;
+    f.role = f.role === 'instructor' ? 'instructor' : 'learner';
     if (f.name.length < 2) return toast('Enter your full name.', true);
     if (!f.email && !f.phone) return toast('Enter an email address or a phone number so the Academy can reach you.', true);
     if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) return toast('That email address doesn’t look right.', true);
     if (f.phone && !/^\+?[0-9 ()-]{7,20}$/.test(f.phone)) return toast('That phone number doesn’t look right.', true);
+    if (f.role === 'instructor' && String(f.expertise||'').trim().length < 2) return toast('Enter your area of expertise or subject to apply as an instructor.', true);
     if (!f.consent) return toast('Please tick the box so the Academy may contact you about your registration.', true);
-    f.age ||= 'adult'; if (f.age !== 'adult') { if ((f.gname||'').length < 2) return toast('Enter the parent or guardian’s full name.', true); if (!/^\+?[0-9 ()-]{7,20}$/.test(f.gphone||'')) return toast('Enter the parent or guardian’s phone number.', true); if (!f.gconsent) return toast('A parent or guardian must tick the consent box.', true); }
-    const doc = {...(srcCode() ? {src:srcCode()} : {}), age:AGE_BANDS[f.age] ? f.age : 'adult', ...(f.age !== 'adult' ? {guardian:{name:f.gname.slice(0,80), phone:f.gphone.slice(0,20), consent:true, at:Date.now()}} : {}), name:f.name.slice(0,80), email:f.email.slice(0,120), phone:f.phone.slice(0,20), social:f.social, handle:f.handle.slice(0,120), region:f.region.slice(0,80), interests:f.interests.slice(0,200), pay:f.pay, consent:true, status:'pending', at:Date.now(), requests:S.myReg?.requests || []};
-    write(() => db.doc('regs/' + S.uid).set(doc), 'Registration sent — an administrator will review it.').then(ok => { if (ok) { S.myReg = doc; render(); } }); }
+    f.age ||= 'adult'; if (f.role !== 'instructor' && f.age !== 'adult') { if ((f.gname||'').length < 2) return toast('Enter the parent or guardian’s full name.', true); if (!/^\+?[0-9 ()-]{7,20}$/.test(f.gphone||'')) return toast('Enter the parent or guardian’s phone number.', true); if (!f.gconsent) return toast('A parent or guardian must tick the consent box.', true); }
+    const doc = {...(srcCode() ? {src:srcCode()} : {}), role:f.role, age:(f.role === 'instructor' || !AGE_BANDS[f.age]) ? 'adult' : f.age, ...(f.role !== 'instructor' && f.age !== 'adult' ? {guardian:{name:f.gname.slice(0,80), phone:f.gphone.slice(0,20), consent:true, at:Date.now()}} : {}), name:f.name.slice(0,80), email:f.email.slice(0,120), phone:f.phone.slice(0,20), social:f.social || 'None', handle:(f.handle||'').slice(0,120), region:(f.region||'').slice(0,80), interests:(f.interests||'').slice(0,200), ...(f.role === 'instructor' ? {expertise:String(f.expertise||'').slice(0,160), bio:String(f.bio||'').slice(0,800)} : {}), pay:f.pay || 'free', consent:true, status:'pending', at:Date.now(), requests:S.myReg?.requests || []};
+    write(() => db.doc('regs/' + S.uid).set(doc), f.role === 'instructor' ? 'Instructor registration sent — awaiting Admin approval.' : 'Learner registration sent — awaiting Admin approval.').then(ok => { if (ok) { S.myReg = doc; S.applyInst = false; render(); } }); }
   else if (e.target.id === 'fpay') { const cid = e.target.dataset.c, ref = String($('payref')?.value || '').trim().slice(0, 80); if (ref.length < 4) return toast('Enter the payment reference from your receipt or SMS.', true);
     const ev = [...(S.clk.events||[])].reverse().find(x => x.slot === 'premium-gate' && x.course === cid), items = [...(S.payclaims||[]).map(({proof, ...y}) => y), {cid, ref, at:Date.now(), status:'pending', method:$('paymethod')?.value || '', ...(srcCode() ? {src:srcCode()} : {}), ...(S.payProof ? {proof:S.payProof} : {}), ...(ev ? {clickId:ev.id} : {})}].slice(-20); S.payProof = null;
     write(() => db.doc('payclaims/' + S.uid).set({items}), 'Thanks — the Academy will confirm your payment and switch on your access.').then(ok => { if (ok) { S.payclaims = items; S.payref = ''; render(); } }); }
@@ -8830,15 +9007,26 @@ render(); paintSync();
   sample = aiRouter(sample);
   if (!db) { S.note = 'Unable to connect to the academy database.'; render(); paintSync(); return; }
   S.uid = ucap ? await ucap.id().catch(() => null) : null;
-  S.isStaff = ucap ? !!(await ucap.canEdit().catch(() => false)) : false;
+  S.baseStaff = ucap ? !!(await ucap.canEdit().catch(() => false)) : false;
   S.isOwner = ucap ? !!(await ucap.isOwner().catch(() => false)) : false;
+  const syncStaff = () => {
+    if (S.isOwner) { S.isStaff = true; }
+    else {
+      const ireq = regCfg().instructorRequired !== false;
+      if (S.grant && typeof S.grant.instructor === 'boolean') S.isStaff = S.grant.instructor;
+      else if (ireq) S.isStaff = !!(S.myReg?.role === 'instructor' && S.myReg?.status === 'approved');
+      else S.isStaff = !!S.baseStaff;
+    }
+    if (S.myName) $('who').textContent = S.myName + (S.isOwner ? ' · admin' : S.isStaff ? ' · instructor' : ' · learner');
+  };
+  syncStaff();
   delete S.staff; delete S.owner;
   Object.defineProperty(S, 'staff', {get(){ return !!S.isStaff && !adminLocked(); }, configurable:true});
   Object.defineProperty(S, 'owner', {get(){ return !!S.isOwner && !adminLocked(); }, configurable:true});
-  if (S.isStaff) { try { const x = await db.doc('secure/adminlock').get(); LOCK.doc = x.exists ? x.data() : null; } catch { LOCK.doc = null; } LOCK.loaded = true;
+  if (S.isStaff || S.isOwner) { try { const x = await db.doc('secure/adminlock').get(); LOCK.doc = x.exists ? x.data() : null; } catch { LOCK.doc = null; } LOCK.loaded = true;
     db.doc('secure/adminlock').onSnapshot(x => { const was = !!LOCK.doc; LOCK.doc = x.exists ? x.data() : null; if (LOCK.doc?.mustChange && !adminLocked()) LOCK.mustChange = true; if (was !== !!LOCK.doc) render(); }, () => {}); }
   else LOCK.loaded = true;
-  if (ucap) ucap.me().then(me => { S.myName = me?.name || ''; if (S.myName) $('who').textContent = S.myName + (S.isOwner ? ' · owner' : S.isStaff ? ' · instructor' : ' · learner'); }).catch(()=>{});
+  if (ucap) ucap.me().then(me => { S.myName = me?.name || ''; syncStaff(); }).catch(()=>{});
   if (tts) tts.onState(({state}) => { const b = $('listen'); if (b) b.textContent = state === 'idle' ? 'Listen to lesson' : 'Stop listening'; if (state === 'idle' && V.playing && !$('vid').open) V.playing = false; });
   if (tts) tts.onLine(({id}) => { if (id && $('vid').open) showSlide(Number(id.slice(1))); });
   render(); paintSync(); route();
@@ -8862,13 +9050,13 @@ render(); paintSync();
     db.collection('feedback').onSnapshot(x => { S.fbAll = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'analytics') render(); }, () => {});
     db.collection('logs').onSnapshot(x => { S.logs = x.docs.map(d => d.data()).sort((a,b) => b.at - a.at); if (S.tab === 'studio') render(); }, () => {}); }
   if (S.uid) db.collection('research').onSnapshot(x => { S.research = x.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => b.at - a.at); if (['autopilot','catalog'].includes(S.tab)) render(); }, () => {});
-  db.doc('config/reg').onSnapshot(x => { S.regCfg = x.exists ? JSON.parse(JSON.stringify(x.data())) : null; render(); }, () => {});
+  db.doc('config/reg').onSnapshot(x => { S.regCfg = x.exists ? JSON.parse(JSON.stringify(x.data())) : null; syncStaff(); render(); }, () => {});
   db.doc('config/monet').onSnapshot(x => { S.monCfg = x.exists ? JSON.parse(JSON.stringify(x.data())) : null; render(); }, () => {});
   if (S.uid) { db.collection('offers').onSnapshot(x => { S.offers = x.docs.map(d => ({id:d.id, ...d.data()})); render(); }, () => {});
     db.doc('clicks/' + S.uid).get().then(x => { if (x.exists) S.clk = JSON.parse(JSON.stringify(x.data())); clkReady = true; pushClk(); }).catch(() => { clkReady = true; });
-    db.doc('regs/' + S.uid).onSnapshot(x => { S.myReg = x.exists ? x.data() : null; render(); }, () => {});
+    db.doc('regs/' + S.uid).onSnapshot(x => { S.myReg = x.exists ? x.data() : null; syncStaff(); render(); }, () => {});
     db.doc('payclaims/' + S.uid).onSnapshot(x => { S.payclaims = x.exists ? (x.data().items||[]) : []; if (S.cid) render(); }, () => {});
-    db.doc('grants/' + S.uid).onSnapshot(x => { S.grant = x.exists ? x.data() : null; if (S.cid) render(); }, () => {}); }
+    db.doc('grants/' + S.uid).onSnapshot(x => { S.grant = x.exists ? x.data() : null; syncStaff(); render(); }, () => {}); }
   if (S.uid) { initUhash(); db.collection('programs').onSnapshot(x => { S.programs = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'revenue') render(); }, () => {}); }
   if (S.isStaff) { db.collection('clicks').onSnapshot(x => { S.allClk = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'revenue') render(); }, () => {});
     db.collection('regs').onSnapshot(x => { S.allRegs = x.docs.map(d => ({...d.data(), id:d.id})); render(); }, () => {});
@@ -8911,6 +9099,7 @@ render(); paintSync();
     db.doc('config/ai').onSnapshot(x => { S.aicfg = x.exists ? x.data() : {}; if (S.tab === 'aistudio') render(); maybeAutoRun(); }, () => {});
     db.collection('oer').onSnapshot(x => { S.oerItems = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'aistudio') render(); }, () => {}); }
   if (S.isStaff) db.collection('designs').onSnapshot(x => { S.designs = x.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => b.at - a.at); if (['design','vdesign','social'].includes(S.tab)) render(); }, () => {});
+  if (S.isStaff) db.collection('books').onSnapshot(x => { S.books = x.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => (b.updatedAt||0) - (a.updatedAt||0)); if (S.tab === 'books') render(); }, () => {});
   if (S.isStaff) for (const k of ['proposals','scenarios','improve']) db.collection(k).onSnapshot(x => { S[k] = x.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => (b.demand||0) - (a.demand||0) || b.at - a.at); render(); }, () => {});
   if (S.isStaff) db.collection('stats').onSnapshot(snap => { S.all = snap.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'analytics') render(); }, () => {});
   if (S.uid) {
@@ -8928,4 +9117,1152 @@ render(); paintSync();
   paintSync();
   LOCK.boot = false; render();
 })();
+
+/* ===================== Book to Audio Book & Video Book Studio ===================== */
+const BK_VOICES = [
+  ['Kore', 'Kore — Clear, warm narrator'],
+  ['Zephyr', 'Zephyr — Bright, steady educator'],
+  ['Puck', 'Puck — Lively conversational reader'],
+  ['Charon', 'Charon — Deep, measured authority'],
+  ['Fenrir', 'Fenrir — Rich dramatic storyteller'],
+];
+const BK_VIDEO_THEMES = {
+  midnight: { n: 'Midnight Gold (Classic)', bg1: '#0b1628', bg2: '#1b2f4d', ink: '#ffffff', sub: '#dce6f2', acc: '#e2bf7e', card: 'rgba(10,18,34,0.72)' },
+  indigo:   { n: 'Royal Academy Indigo',    bg1: '#151c3b', bg2: '#2e3f78', ink: '#ffffff', sub: '#e2e8f8', acc: '#f5b82e', card: 'rgba(17,24,54,0.74)' },
+  parchment:{ n: 'Warm Parchment Paper',    bg1: '#fdf8ee', bg2: '#efe3cb', ink: '#1d2438', sub: '#3e4756', acc: '#8a5a2b', card: 'rgba(255,252,245,0.86)' },
+};
+const BK_STYLES = [
+  'Clear, warm audiobook narrator',
+  'Calm, reflective storytelling pace',
+  'Energetic, inspiring educator',
+  'Gentle, accessible study reading',
+];
+const BK_RT = { busy: '', prog: 0, cancel: false };
+
+function bkDefault(){
+  return {
+    id: gid('bk'),
+    title: '',
+    author: S.myName || '',
+    language: 'English',
+    license: 'Own work',
+    srcTitle: '',
+    srcAuthor: '',
+    srcUrl: '',
+    bookFileUrl: '',
+    bookFileName: '',
+    bookFileMime: '',
+    bookFileSize: 0,
+    coverUrl: '',
+    rawText: '',
+    overview: '',
+    voiceMode: 'single',
+    voiceName: 'Kore',
+    secondVoice: 'Puck',
+    voiceStyle: BK_STYLES[0],
+    videoTheme: 'midnight',
+    videoAspect: '16:9',
+    burnCaptions: true,
+    sel: 0,
+    chapters: [],
+    courseId: '',
+    updatedAt: Date.now(),
+    by: S.uid || '',
+  };
 }
+function bkCur(){
+  if (!S.bk) S.bk = bkDefault();
+  if (!Array.isArray(S.bk.chapters)) S.bk.chapters = [];
+  if (S.bk.sel >= S.bk.chapters.length) S.bk.sel = Math.max(0, S.bk.chapters.length - 1);
+  return S.bk;
+}
+function bkSlug(s){ return String(s || 'book').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'book'; }
+function bkFmtDur(sec){ const s = Math.max(0, Math.round(sec || 0)); const m = Math.floor(s / 60), r = s % 60; return `${m}:${String(r).padStart(2, '0')}`; }
+
+async function bkUploadBlob(file, kind, metaTitle){
+  if (!file) return null;
+  if (file.size > 50 * 1048576) throw new Error(`“${file.name}” is ${MB(file.size)} MB — maximum upload size is 50 MB.`);
+  const resp = await fetch('/api/assets/upload', {
+    method: 'POST',
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    body: file,
+  });
+  if (!resp.ok) throw new Error('File upload failed on server.');
+  const r = await resp.json();
+  const url = '/_blob/' + r.id;
+  try {
+    await db.doc('vlib/' + r.id).set({
+      name: String(file.name || metaTitle || kind).slice(0, 150),
+      kind,
+      size: r.sizeBytes || file.size,
+      type: r.contentType || file.type || 'application/octet-stream',
+      source: 'book-upload',
+      credit: metaTitle ? String(metaTitle).slice(0, 200) : '',
+      at: Date.now(),
+      by: S.uid || '',
+    });
+  } catch {}
+  return { id: r.id, url, name: file.name || 'book', mime: r.contentType || file.type || '', size: r.sizeBytes || file.size };
+}
+
+async function bkHandleFiles(fileList){
+  const files = [...(fileList || [])].filter(Boolean);
+  if (!files.length) return;
+  BK_RT.cancel = false;
+  let uploadedCount = 0;
+  let firstLoaded = null;
+  try {
+    for (let i = 0; i < files.length; i++) {
+      if (BK_RT.cancel) break;
+      const f = files[i];
+      BK_RT.busy = `Uploading book ${i + 1} of ${files.length}: ${f.name}…`;
+      BK_RT.prog = i / files.length;
+      render();
+
+      // 1. Parse text & metadata safely (allow scanned PDFs even if text extraction is empty)
+      let parsed = { title: '', author: '', license: '', text: '', warn: '' };
+      try {
+        parsed = await parseFile(f, msg => {
+          BK_RT.busy = `(${i + 1}/${files.length}) ${msg}`;
+          const el = $('bk-live-msg'); if (el) el.textContent = BK_RT.busy;
+        });
+      } catch (parseErr) {
+        if (/\.pdf$/i.test(f.name) && /No readable text/i.test(String(parseErr?.message || ''))) {
+          parsed.warn = 'Scanned PDF uploaded — no selectable text found. Edit or paste chapter text below if you want Audio/Video conversion.';
+        } else {
+          throw parseErr;
+        }
+      }
+
+      // 2. Upload original binary file persistently to Academy server
+      BK_RT.busy = `Saving book file “${f.name}” to Academy storage…`;
+      const el = $('bk-live-msg'); if (el) el.textContent = BK_RT.busy;
+      const stored = await bkUploadBlob(f, 'book', parsed.title || f.name);
+
+      const target = (files.length === 1 && !bkCur().rawText.trim() && !bkCur().bookFileUrl) ? bkCur() : bkDefault();
+      target.title = (parsed.title || f.name.replace(/\.[^.]+$/, '')).trim().slice(0, 150);
+      if (parsed.author) target.author = String(parsed.author).trim().slice(0, 120);
+      if (parsed.license && LICENSES[parsed.license]) target.license = parsed.license;
+      target.srcTitle = target.srcTitle || target.title;
+      target.srcAuthor = target.srcAuthor || target.author;
+      target.bookFileUrl = stored.url;
+      target.bookFileName = stored.name;
+      target.bookFileMime = stored.mime;
+      target.bookFileSize = stored.size;
+      target.rawText = parsed.text || '';
+      target.chapters = target.rawText ? bkSplitVerbatim(target.rawText, target.title) : [];
+      target.sel = 0;
+      target.updatedAt = Date.now();
+      target.by = S.uid || '';
+
+      if (S.uid) {
+        await db.collection('books').doc(target.id).set(JSON.parse(JSON.stringify(target)));
+      }
+      logDeploy({ file: target.bookFileName, format: 'Book upload', mode: 'book studio', outcome: 'uploaded' });
+      if (!firstLoaded) firstLoaded = target;
+      uploadedCount++;
+      if (parsed.warn) toast(parsed.warn, true);
+    }
+    if (firstLoaded) S.bk = firstLoaded;
+    BK_RT.prog = 1;
+    toast(uploadedCount > 1 ? `Uploaded ${uploadedCount} books to the Academy library.` : `Uploaded “${firstLoaded?.title || 'Book'}” (${firstLoaded?.chapters?.length || 0} chapters).`);
+  } catch (err) {
+    toast(err?.message || 'Book upload failed.', true);
+  } finally {
+    BK_RT.busy = ''; BK_RT.prog = 0; render();
+  }
+}
+
+function bkDropBind(){
+  const z = $('bk-drop');
+  if (!z || z.dataset.b) return;
+  z.dataset.b = 1;
+  z.addEventListener('dragover', e => { e.preventDefault(); z.classList.add('on'); });
+  z.addEventListener('dragleave', () => z.classList.remove('on'));
+  z.addEventListener('drop', e => {
+    e.preventDefault(); z.classList.remove('on');
+    const files = e.dataTransfer?.files;
+    if (files?.length) bkHandleFiles(files);
+  });
+}
+
+function bkScenesFromText(title, text, pts = []){
+  const sents = String(text || '').replace(/\s+/g, ' ').trim().match(/[^.!?።]+[.!?።]*/g)?.map(x => x.trim()).filter(Boolean) || [];
+  const groups = [];
+  for (let i = 0; i < sents.length; i += 2) groups.push(sents.slice(i, i + 2).join(' '));
+  const capped = groups.slice(0, 6);
+  if (!capped.length) capped.push(title || 'Chapter overview');
+  return capped.map((line, i) => ({
+    heading: i === 0 ? title : `${title} · Part ${i + 1}`,
+    caption: line.length > 110 ? line.slice(0, 107).trim() + '…' : line,
+    bullets: i === 0 && pts.length ? pts.slice(0, 3) : (line.split(/[,;—]/).map(x => x.trim()).filter(x => x.length > 10).slice(0, 3)),
+    spokenLine: line,
+    visualThemeHint: '',
+  }));
+}
+
+function bkSplitVerbatim(text, bookTitle){
+  const lines = String(text || '').replace(/\r/g, '').split('\n');
+  const sections = [];
+  let cur = { title: '', body: [] };
+  const flush = () => {
+    const body = cur.body.join('\n').trim();
+    if (body.length > 15 || cur.title) sections.push({ title: cur.title || (bookTitle ? `${bookTitle} — Section ${sections.length + 1}` : `Chapter ${sections.length + 1}`), body });
+    cur = { title: '', body: [] };
+  };
+  for (const ln of lines) {
+    const t = ln.trim();
+    const md = t.match(/^#{1,3}\s+(.+)$/);
+    const ch = t.match(/^(?:chapter|part|unit|module|lesson)\s+(?:\d+|[ivxlcdm]+)\b[:.\-–\s]*(.*)$/i);
+    if (md) { flush(); cur.title = md[1].trim().slice(0, 120); }
+    else if (ch && t.length < 110) { flush(); cur.title = t.slice(0, 120); }
+    else cur.body.push(ln);
+  }
+  flush();
+
+  let rawChaps = sections.filter(x => x.body.trim().length > 10);
+  if (rawChaps.length <= 1) {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim();
+    const words = clean.split(/\s+/).filter(Boolean);
+    rawChaps = [];
+    const per = Math.max(220, Math.min(420, Math.ceil(words.length / Math.max(1, Math.min(8, Math.ceil(words.length / 320))))));
+    for (let i = 0; i < words.length; i += per) {
+      rawChaps.push({
+        title: `${bookTitle || 'Book'} · Chapter ${rawChaps.length + 1}`,
+        body: words.slice(i, i + per).join(' '),
+      });
+    }
+  }
+  return rawChaps.slice(0, 24).map((sec, idx) => {
+    const cleanBody = sec.body.replace(/\n{3,}/g, '\n\n').trim();
+    const sents = cleanBody.replace(/\s+/g, ' ').match(/[^.!?።]+[.!?።]*/g)?.map(x => x.trim()).filter(Boolean) || [];
+    const summary = sents.slice(0, 2).join(' ').slice(0, 260) || sec.title;
+    const bullets = cleanBody.split('\n').map(x => x.trim()).filter(x => /^[-•*]\s+/.test(x)).map(x => x.replace(/^[-•*]\s+/, '')).slice(0, 4);
+    const keyTakeaways = bullets.length ? bullets : sents.filter(x => x.length > 25 && x.length < 150).slice(0, 3);
+    const dialogueScript = `Narrator: Welcome to ${sec.title}. ${sents[0] || summary}\nReader: What is the main practical idea to remember here?\nNarrator: ${sents[1] || keyTakeaways[0] || summary}\nReader: How can a learner apply this right away?\nNarrator: ${keyTakeaways[1] || 'Reflect on one specific example from your own daily work or community.'}`;
+    return {
+      id: gid('ch'),
+      title: sec.title || `Chapter ${idx + 1}`,
+      summary,
+      narration: cleanBody,
+      dialogueScript,
+      keyTakeaways: keyTakeaways.length ? keyTakeaways : ['Core principle introduced in this chapter'],
+      reflectionQuestion: `What is one insight from "${sec.title || `Chapter ${idx + 1}`}" you can apply today?`,
+      scenes: bkScenesFromText(sec.title || `Chapter ${idx + 1}`, cleanBody, keyTakeaways),
+      aUrl: '', aDuration: 0, aModel: '', aVoice: '', vtt: '',
+      vUrl: '', vDuration: 0, vMime: '',
+    };
+  });
+}
+
+async function openBookFromText(opts = {}){
+  const b = bkDefault();
+  b.title = String(opts.title || '').trim().slice(0, 150);
+  b.author = String(opts.author || S.myName || '').trim().slice(0, 120);
+  b.language = String(opts.language || 'English').trim();
+  b.license = LICENSES[opts.license] ? opts.license : 'Own work';
+  b.srcTitle = String(opts.srcTitle || b.title).trim();
+  b.srcAuthor = String(opts.srcAuthor || b.author).trim();
+  b.rawText = String(opts.text || '').trim();
+  b.courseId = String(opts.courseId || '');
+  if (b.rawText) b.chapters = bkSplitVerbatim(b.rawText, b.title);
+  if (opts.file) {
+    try {
+      const stored = await bkUploadBlob(opts.file, 'book', b.title || opts.file.name);
+      if (stored) {
+        b.bookFileUrl = stored.url; b.bookFileName = stored.name; b.bookFileMime = stored.mime; b.bookFileSize = stored.size;
+      }
+    } catch {}
+  }
+  S.bk = b;
+  S.tab = 'books';
+  S.cid = null;
+  render();
+  scrollTo(0, 0);
+  toast(b.chapters.length ? `Loaded “${b.title || 'Book'}” into ${b.chapters.length} chapters. Generate Audio or Video Books below.` : 'Book studio opened.');
+}
+
+function bkLoadFromCourse(cid){
+  const c = course(cid);
+  if (!c) return toast('Choose a course first.', true);
+  const ls = lessonsOf(c).filter(l => l.kind !== 'package');
+  if (!ls.length) return toast('This course has no text lessons to convert.', true);
+  const b = bkDefault();
+  b.title = c.title;
+  b.author = c.byline || S.myName || '';
+  b.language = c.language || 'English';
+  b.license = LICENSES[c.license] ? c.license : 'Own work';
+  b.srcTitle = c.srcTitle || c.title;
+  b.srcAuthor = c.srcAuthor || b.author;
+  b.overview = c.description || '';
+  b.courseId = c.id;
+  b.rawText = ls.map((l, i) => `## ${i + 1}. ${l.title}\n${l.content || ''}`).join('\n\n');
+  b.chapters = ls.map((l, i) => {
+    const pts = Array.isArray(l.points) ? l.points.filter(Boolean) : [];
+    const txt = String(l.content || l.objective || l.title).trim();
+    const sents = txt.replace(/\s+/g, ' ').match(/[^.!?።]+[.!?።]*/g)?.map(x => x.trim()).filter(Boolean) || [];
+    return {
+      id: gid('ch'),
+      title: l.title || `Chapter ${i + 1}`,
+      summary: l.objective || sents.slice(0, 2).join(' ').slice(0, 240) || l.title,
+      narration: txt,
+      dialogueScript: `Narrator: Welcome to chapter ${i + 1}: ${l.title}.\nReader: Why does this topic matter?\nNarrator: ${l.objective || sents[0] || txt.slice(0, 180)}\nReader: And what should I take away?\nNarrator: ${pts[0] || sents[1] || 'Notice how these ideas connect to real practice.'}`,
+      keyTakeaways: pts.length ? pts : ['Review the main steps of ' + l.title],
+      reflectionQuestion: l.practice || `How can you apply ${l.title} in practice?`,
+      scenes: bkScenesFromText(l.title, txt, pts),
+      aUrl: isAsset(l.aUrl) ? l.aUrl : '',
+      aDuration: 0,
+      aModel: isAsset(l.aUrl) ? 'existing' : '',
+      aVoice: '',
+      vtt: '',
+      vUrl: isAsset(l.vUrl) ? l.vUrl : '',
+      vDuration: 0,
+      vMime: '',
+    };
+  });
+  S.bk = b;
+  render();
+  toast(`Loaded ${b.chapters.length} chapters from “${c.title}”.`);
+}
+
+function bkMakeVtt(ch, durSec){
+  const total = Math.max(3, Number(durSec) || 12);
+  const sents = String(ch.narration || ch.summary || ch.title || '').replace(/\s+/g, ' ').trim().match(/[^.!?።]+[.!?።]*/g)?.map(x => x.trim()).filter(Boolean) || [ch.title || 'Chapter'];
+  const groups = [];
+  for (let i = 0; i < sents.length; i += 2) groups.push(sents.slice(i, i + 2).join(' '));
+  const fmt = x => {
+    const sec = Math.max(0, x);
+    const hh = Math.floor(sec / 3600), mm = Math.floor((sec % 3600) / 60), ss = (sec % 60).toFixed(3).padStart(6, '0');
+    return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${ss}`;
+  };
+  const weights = groups.map(g => Math.max(4, g.length));
+  const sum = weights.reduce((a, b) => a + b, 0);
+  let t = 0;
+  return 'WEBVTT\n\n' + groups.map((g, idx) => {
+    const span = (weights[idx] / sum) * total;
+    const st = t, en = Math.min(total, t + span);
+    t = en;
+    return `${idx + 1}\n${fmt(st)} --> ${fmt(en)}\n${g}`;
+  }).join('\n\n') + '\n';
+}
+
+async function bkSaveProject(silent){
+  const b = bkCur();
+  if (!b.title.trim()) { if (!silent) toast('Add a book title first.', true); return false; }
+  b.updatedAt = Date.now();
+  b.by = b.by || S.uid || '';
+  const payload = JSON.parse(JSON.stringify(b));
+  delete payload._busy;
+  if (!S.uid) { if (!silent) toast('Sign in as staff/admin to save to the library.', true); return false; }
+  await write(() => db.collection('books').doc(b.id).set(payload), silent ? '' : 'Book project saved to library.');
+  return true;
+}
+
+async function bkStructureAI(){
+  const b = bkCur();
+  const txt = String(b.rawText || '').trim();
+  if (txt.length < 40) return toast('Paste or upload at least a few paragraphs of book text first.', true);
+  BK_RT.busy = 'AI is structuring chapters, narration, dialogue & storyboards…'; BK_RT.cancel = false; render();
+  try {
+    const r = await fetch('/api/books/structure', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: b.title, author: b.author, language: b.language, text: txt }),
+    });
+    const data = await r.json();
+    if (!r.ok || !data?.book) throw new Error(data?.error || 'Could not structure this book with AI.');
+    const res = data.book;
+    if (!b.title.trim() && res.title) b.title = String(res.title).slice(0, 150);
+    if (!b.author.trim() && res.author) b.author = String(res.author).slice(0, 120);
+    if (res.overview) b.overview = String(res.overview);
+    const rawChaps = Array.isArray(res.chapters) ? res.chapters : [];
+    if (!rawChaps.length) throw new Error('AI returned no chapters.');
+    b.chapters = rawChaps.map((c, idx) => ({
+      id: gid('ch'),
+      title: String(c.title || `Chapter ${idx + 1}`).slice(0, 140),
+      summary: String(c.summary || ''),
+      narration: String(c.narration || ''),
+      dialogueScript: String(c.dialogueScript || ''),
+      keyTakeaways: Array.isArray(c.keyTakeaways) && c.keyTakeaways.length ? c.keyTakeaways.map(String) : ['Key concept from chapter ' + (idx + 1)],
+      reflectionQuestion: String(c.reflectionQuestion || ''),
+      scenes: Array.isArray(c.scenes) && c.scenes.length
+        ? c.scenes.map(sc => ({
+            heading: String(sc.heading || c.title || ''),
+            caption: String(sc.caption || ''),
+            bullets: Array.isArray(sc.bullets) ? sc.bullets.map(String) : [],
+            spokenLine: String(sc.spokenLine || sc.caption || ''),
+            visualThemeHint: String(sc.visualThemeHint || ''),
+          }))
+        : bkScenesFromText(c.title || `Chapter ${idx + 1}`, c.narration || '', c.keyTakeaways || []),
+      aUrl: '', aDuration: 0, aModel: '', aVoice: '', vtt: '',
+      vUrl: '', vDuration: 0, vMime: '',
+    }));
+    b.sel = 0;
+    await bkSaveProject(true);
+    toast(`Structured “${b.title || 'Book'}” into ${b.chapters.length} Audio & Video chapters.`);
+  } catch (e) {
+    toast(e?.message || 'AI book structuring failed.', true);
+  } finally {
+    BK_RT.busy = ''; render();
+  }
+}
+
+async function bkSynthAudioChapter(idx, keepBusy){
+  const b = bkCur(), ch = b.chapters[idx];
+  if (!ch) throw new Error('Chapter not found.');
+  const script = b.voiceMode === 'dialogue'
+    ? (ch.dialogueScript || ch.narration || ch.summary || ch.title)
+    : (ch.narration || ch.summary || ch.title);
+  if (!String(script || '').trim()) throw new Error(`Chapter ${idx + 1} has no narration text.`);
+  if (!keepBusy) { BK_RT.busy = `Recording neural audio for Chapter ${idx + 1}: ${ch.title}…`; BK_RT.cancel = false; render(); }
+  try {
+    const r = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: script,
+        mode: b.voiceMode === 'dialogue' ? 'dialogue' : 'single',
+        voiceName: b.voiceName || 'Kore',
+        secondVoiceName: b.secondVoice || 'Puck',
+        style: b.voiceStyle || BK_STYLES[0],
+        speaker1Name: 'Narrator',
+        speaker2Name: 'Reader',
+      }),
+    });
+    const data = await r.json();
+    if (!r.ok || !data?.url) throw new Error(data?.error || 'Audio synthesis failed.');
+    ch.aUrl = data.url;
+    ch.aDuration = Number(data.durationSec) || 0;
+    ch.aModel = data.model || '';
+    ch.aVoice = b.voiceMode === 'dialogue' ? `${b.voiceName} + ${b.secondVoice}` : b.voiceName;
+    ch.vtt = bkMakeVtt(ch, ch.aDuration);
+    try {
+      await db.doc('vlib/' + data.id).set({
+        name: `${bkSlug(b.title)}-ch${idx + 1}.wav`,
+        kind: 'audio',
+        size: data.sizeBytes || 0,
+        type: 'audio/wav',
+        source: 'book-audiobook',
+        credit: `${b.title || 'Book'} · ${ch.title} (${ch.aModel})`,
+        at: Date.now(),
+        by: S.uid || '',
+      });
+    } catch {}
+    await bkSaveProject(true);
+    if (!keepBusy) toast(`Audio Book ready for Chapter ${idx + 1} (${bkFmtDur(ch.aDuration)}).`);
+    return data;
+  } finally {
+    if (!keepBusy) { BK_RT.busy = ''; render(); }
+  }
+}
+
+async function bkSynthAllAudio(){
+  const b = bkCur();
+  if (!b.chapters.length) return toast('Split or structure the book into chapters first.', true);
+  BK_RT.cancel = false;
+  let done = 0;
+  try {
+    for (let i = 0; i < b.chapters.length; i++) {
+      if (BK_RT.cancel) break;
+      BK_RT.busy = `Generating Audiobook ${i + 1} of ${b.chapters.length}: ${b.chapters[i].title}…`;
+      BK_RT.prog = i / b.chapters.length;
+      render();
+      await bkSynthAudioChapter(i, true);
+      done++;
+    }
+    BK_RT.prog = 1;
+    toast(BK_RT.cancel ? `Paused after ${done} chapter(s).` : `Complete Audiobook ready (${done} chapters synthesized).`);
+  } catch (e) {
+    toast(e?.message || 'Audiobook batch stopped.', true);
+  } finally {
+    BK_RT.busy = ''; BK_RT.prog = 0; render();
+  }
+}
+
+async function renderBookVideoChapter(idx, keepBusy){
+  const b = bkCur(), ch = b.chapters[idx];
+  if (!ch) throw new Error('Chapter not found.');
+  const mime = vrMime();
+  if (!mime) throw new Error('This browser cannot record video files. Try Chrome, Edge, or Firefox.');
+
+  if (!keepBusy) { BK_RT.busy = `Preparing Video Book Chapter ${idx + 1}: ${ch.title}…`; BK_RT.cancel = false; render(); }
+
+  const AC = new (window.AudioContext || window.webkitAudioContext)();
+  const dest = AC.createMediaStreamDestination();
+  const osc = AC.createOscillator(), mute = AC.createGain();
+  mute.gain.value = 0;
+  osc.connect(mute).connect(dest);
+  osc.start();
+
+  let audioBuf = null;
+  if (ch.aUrl) {
+    const res = await fetch(ch.aUrl);
+    if (!res.ok) throw new Error('Could not fetch chapter audio for video sync.');
+    audioBuf = await AC.decodeAudioData(await res.arrayBuffer());
+  }
+
+  const W = b.videoAspect === '9:16' ? 720 : 1280;
+  const H = b.videoAspect === '9:16' ? 1280 : 720;
+  const theme = BK_VIDEO_THEMES[b.videoTheme] || BK_VIDEO_THEMES.midnight;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  cv.style.cssText = 'width:100%;max-width:560px;border-radius:10px;background:#000;display:block;border:1px solid #334155';
+  const ctx = cv.getContext('2d');
+  const crest = await vsImage('brand/crest.jpg').catch(() => null);
+  const coverImg = b.coverUrl ? await vsImage(b.coverUrl).catch(() => null) : null;
+
+  const scenes = (ch.scenes && ch.scenes.length) ? ch.scenes : bkScenesFromText(ch.title, ch.narration || ch.summary, ch.keyTakeaways);
+  const totalDur = audioBuf
+    ? Math.max(3, audioBuf.duration + 0.6)
+    : Math.max(10, Math.min(75, Math.round((String(ch.narration || ch.summary || ch.title).split(/\s+/).length || 20) / 2.2) + 3));
+
+  const weights = scenes.map(s => Math.max(12, String(s.spokenLine || s.caption || s.heading || '').length));
+  const wSum = weights.reduce((a, n) => a + n, 0);
+  let cursor = 0;
+  const timeline = scenes.map((s, si) => {
+    const dur = (weights[si] / wSum) * totalDur;
+    const item = { ...s, st: cursor, en: cursor + dur, dur };
+    cursor += dur;
+    return item;
+  });
+
+  const bps = Math.max(320000, Math.min(1800000, Math.floor((18 * 1048576 * 8) / Math.max(8, totalDur) * 0.85)));
+  const stream = new MediaStream([...cv.captureStream(25).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bps, audioBitsPerSecond: 64000 });
+  const chunks = [];
+  rec.ondataavailable = e => { if (e.data?.size) chunks.push(e.data); };
+  const stopped = new Promise(r => rec.onstop = r);
+
+  const u = Math.min(W, H) / 720;
+  const fontFam = "'Noto Sans Ethiopic','Georgia','Segoe UI',system-ui,sans-serif";
+  const drawFrame = t => {
+    const frac = Math.max(0, Math.min(1, t / totalDur));
+    const sc = timeline.find(x => t >= x.st && t < x.en) || timeline[timeline.length - 1];
+    const st = Math.max(0, t - sc.st);
+    const ap = Math.min(1, st / 0.55), ease = 1 - Math.pow(1 - ap, 3);
+
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, theme.bg1); g.addColorStop(1, theme.bg2);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = theme.acc; ctx.fillRect(0, 0, W, 7 * u);
+
+    const padX = W * 0.075, maxW = W - padX * 2;
+    let y = 52 * u;
+
+    // Header strip: Cover art or Crest + Book & Chapter label
+    const badgeImg = coverImg || crest;
+    if (badgeImg) {
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(padX, y - 16 * u, 44 * u, 44 * u, 8 * u) : ctx.rect(padX, y - 16 * u, 44 * u, 44 * u);
+      ctx.clip(); ctx.drawImage(badgeImg, padX, y - 16 * u, 44 * u, 44 * u); ctx.restore();
+    }
+    ctx.fillStyle = theme.acc; ctx.font = `700 ${18 * u}px ${fontFam}`;
+    ctx.fillText(`${b.title || 'Audio & Video Book'} · Chapter ${idx + 1} of ${b.chapters.length}`.slice(0, 72), padX + (badgeImg ? 58 * u : 0), y + 4 * u);
+    ctx.fillStyle = theme.sub; ctx.font = `500 ${15 * u}px ${fontFam}`;
+    ctx.fillText(`${ch.title}${b.author ? ' — ' + b.author : ''}`.slice(0, 78), padX + (badgeImg ? 58 * u : 0), y + 26 * u);
+    y += 66 * u;
+
+    // Animated scene panel
+    ctx.globalAlpha = ease;
+    ctx.fillStyle = theme.card;
+    const cardH = H * (b.videoAspect === '9:16' ? 0.54 : 0.48);
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(padX, y, maxW, cardH, 16 * u) : ctx.rect(padX, y, maxW, cardH); ctx.fill();
+
+    let cy = y + 46 * u;
+    const inX = padX + 34 * u, inW = maxW - 68 * u;
+    ctx.fillStyle = theme.ink;
+    const hLines = wrapText(ctx, sc.heading || ch.title, inW).slice(0, 2);
+    ctx.font = `700 ${(W < H ? 36 : 40) * u}px Georgia, ${fontFam}`;
+    for (const ln of hLines) { ctx.fillText(ln, inX, cy + (1 - ease) * 14 * u); cy += 48 * u; }
+
+    ctx.fillStyle = theme.acc; ctx.fillRect(inX, cy - 10 * u, 96 * u * ease, 4 * u); cy += 22 * u;
+
+    const bList = (sc.bullets && sc.bullets.length) ? sc.bullets : (ch.keyTakeaways || []);
+    ctx.font = `500 ${(W < H ? 24 : 26) * u}px ${fontFam}`;
+    bList.slice(0, 3).forEach((bp, bi) => {
+      const show = Math.min(1, Math.max(0, (st - 0.35 - bi * 0.65) / 0.4));
+      if (show <= 0) return;
+      ctx.globalAlpha = show;
+      ctx.fillStyle = theme.acc; ctx.beginPath(); ctx.arc(inX + 8 * u, cy + 12 * u, 5 * u, 0, 7); ctx.fill();
+      ctx.fillStyle = theme.sub;
+      for (const wl of wrapText(ctx, bp, inW - 28 * u).slice(0, 2)) { ctx.fillText(wl, inX + 26 * u, cy + 20 * u); cy += 34 * u; }
+      cy += 8 * u;
+    });
+
+    // Animated spoken quote if room remains
+    if (sc.spokenLine && cy + 40 * u < y + cardH - 18 * u) {
+      ctx.globalAlpha = 0.92 * ease;
+      ctx.fillStyle = theme.ink;
+      ctx.font = `italic ${22 * u}px Georgia, ${fontFam}`;
+      for (const ql of wrapText(ctx, `“${sc.spokenLine}”`, inW).slice(0, 2)) {
+        cy += 30 * u; ctx.fillText(ql, inX, cy);
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // Gentle acoustic equalizer pulse
+    const eqY = y + cardH + 22 * u;
+    const bars = 28, bw = 6 * u, gap = 5 * u, eqX = W / 2 - (bars * (bw + gap)) / 2;
+    for (let bi = 0; bi < bars; bi++) {
+      const amp = audioBuf
+        ? 0.25 + 0.75 * Math.abs(Math.sin(t * 5.2 + bi * 0.55) * Math.cos(t * 2.1 + bi * 0.3))
+        : 0.2;
+      const bh = (6 + amp * 20) * u;
+      ctx.fillStyle = theme.acc;
+      ctx.fillRect(eqX + bi * (bw + gap), eqY + (26 * u - bh) / 2, bw, bh);
+    }
+
+    // Burned-in captions
+    if (b.burnCaptions !== false && (sc.caption || sc.spokenLine)) {
+      const capTxt = sc.caption || sc.spokenLine;
+      ctx.font = `600 ${(W < H ? 22 : 24) * u}px ${fontFam}`;
+      const cLines = wrapText(ctx, capTxt, maxW * 0.92).slice(0, 2);
+      const bh = cLines.length * 32 * u + 22 * u, by = H - bh - 34 * u;
+      ctx.fillStyle = 'rgba(0,0,0,0.78)';
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(padX, by, maxW, bh, 10 * u) : ctx.rect(padX, by, maxW, bh); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+      cLines.forEach((ln, ci) => ctx.fillText(ln, W / 2, by + 32 * u + ci * 32 * u));
+      ctx.textAlign = 'left';
+    }
+
+    // Footer + progress bar
+    ctx.fillStyle = theme.sub; ctx.font = `500 ${14 * u}px ${fontFam}`;
+    ctx.fillText(`Long Life Vision Academy · ${bkFmtDur(t)} / ${bkFmtDur(totalDur)}`, padX, H - 14 * u);
+    ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(0, H - 6 * u, W, 6 * u);
+    ctx.fillStyle = theme.acc; ctx.fillRect(0, H - 6 * u, W * frac, 6 * u);
+  };
+
+  let srcNode = null;
+  try {
+    await AC.resume();
+    drawFrame(0);
+    rec.start(1000);
+    const ac0 = AC.currentTime;
+    if (audioBuf) {
+      srcNode = AC.createBufferSource();
+      srcNode.buffer = audioBuf;
+      srcNode.connect(dest);
+      srcNode.start(ac0);
+    }
+    await new Promise(res => {
+      const tick = () => {
+        if (BK_RT.cancel) return res();
+        const t = AC.currentTime - ac0;
+        BK_RT.busy = `Rendering Video Book Ch. ${idx + 1} (${Math.round(Math.min(t, totalDur))}s / ${Math.round(totalDur)}s) — keep this tab active`;
+        BK_RT.prog = Math.min(1, t / totalDur);
+        const slot = $('bk-live-cv');
+        if (slot && !cv.isConnected) { slot.innerHTML = ''; slot.appendChild(cv); }
+        const msg = $('bk-live-msg'), bar = $('bk-live-bar');
+        if (msg) msg.textContent = BK_RT.busy;
+        if (bar) bar.style.width = Math.round(BK_RT.prog * 100) + '%';
+        drawFrame(Math.min(t, totalDur));
+        if (t >= totalDur) return res();
+        setTimeout(tick, 40);
+      };
+      tick();
+    });
+  } finally {
+    try { srcNode?.stop(); } catch {}
+    try { if (rec.state !== 'inactive') rec.stop(); } catch {}
+    await stopped;
+    try { osc.stop(); AC.close(); } catch {}
+    stream.getTracks().forEach(x => x.stop());
+  }
+
+  if (BK_RT.cancel) throw { code: 'cancelled' };
+  const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+  const blob = new Blob(chunks, { type: mime.split(';')[0] });
+  if (!ch.vtt) ch.vtt = bkMakeVtt(ch, totalDur);
+  ch.vDuration = Math.round(totalDur);
+  ch.vMime = blob.type;
+  if (ASSETS) {
+    const stored = await storeMedia(blob, {
+      name: `${bkSlug(b.title)}-ch${idx + 1}.${ext}`,
+      kind: 'video',
+      source: 'book-video',
+      credit: `${b.title || 'Book'} · ${ch.title} — Long Life Vision Academy`,
+    });
+    ch.vUrl = stored.url;
+  } else {
+    ch.vUrl = URL.createObjectURL(blob);
+  }
+  await bkSaveProject(true);
+  if (!keepBusy) { BK_RT.busy = ''; BK_RT.prog = 0; render(); toast(`Video Book ready for Chapter ${idx + 1} (${bkFmtDur(totalDur)}).`); }
+  return ch.vUrl;
+}
+
+async function bkRenderAllVideos(){
+  const b = bkCur();
+  if (!b.chapters.length) return toast('Split or structure the book into chapters first.', true);
+  BK_RT.cancel = false;
+  let done = 0;
+  try {
+    for (let i = 0; i < b.chapters.length; i++) {
+      if (BK_RT.cancel) break;
+      if (!b.chapters[i].aUrl) {
+        BK_RT.busy = `Synthesizing Audio before Video for Ch. ${i + 1} of ${b.chapters.length}…`;
+        render();
+        await bkSynthAudioChapter(i, true);
+      }
+      if (BK_RT.cancel) break;
+      await renderBookVideoChapter(i, true);
+      done++;
+    }
+    toast(BK_RT.cancel ? `Stopped after ${done} video(s).` : `Rendered ${done} Video Book chapter(s).`);
+  } catch (e) {
+    if (e?.code !== 'cancelled') toast(e?.message || 'Video Book batch stopped.', true);
+  } finally {
+    BK_RT.busy = ''; BK_RT.prog = 0; render();
+  }
+}
+
+async function bkDownloadZip(){
+  const b = bkCur();
+  const ready = b.chapters.map((ch, i) => ({ ch, i })).filter(x => x.ch.aUrl);
+  if (!ready.length) return toast('Generate at least one Audio Book chapter first.', true);
+  BK_RT.busy = 'Packaging Audiobook (.zip)…'; render();
+  try {
+    const files = [];
+    const m3u = ['#EXTM3U', `#PLAYLIST:${b.title || 'Audiobook'}`];
+    const slug = bkSlug(b.title);
+    for (const { ch, i } of ready) {
+      const r = await fetch(ch.aUrl);
+      if (!r.ok) continue;
+      const bytes = new Uint8Array(await r.arrayBuffer());
+      const fname = `${String(i + 1).padStart(2, '0')}-${bkSlug(ch.title)}.wav`;
+      files.push({ name: fname, data: bytes });
+      const vtt = ch.vtt || bkMakeVtt(ch, ch.aDuration || 30);
+      files.push({ name: `${String(i + 1).padStart(2, '0')}-${bkSlug(ch.title)}.vtt`, data: vtt });
+      m3u.push(`#EXTINF:${Math.round(ch.aDuration || 0)},${ch.title}`, fname);
+    }
+    files.push({ name: 'playlist.m3u', data: m3u.join('\n') + '\n' });
+    files.push({
+      name: 'README-book.txt',
+      data: `${b.title || 'Book'}\nBy: ${b.author || 'Unknown'}\nLanguage: ${b.language || 'English'}\nLicence: ${b.license || 'Own work'}\n\nChapters:\n` +
+        b.chapters.map((c, i) => `${i + 1}. ${c.title}${c.aDuration ? ' (' + bkFmtDur(c.aDuration) + ')' : ''}\n   ${c.summary || ''}`).join('\n'),
+    });
+    const zipBlob = makeZip(files);
+    if (dl) {
+      await dl.save({ filename: `${slug}-audiobook.zip`, data: zipBlob });
+      toast('Saved complete Audiobook package (.zip).');
+    } else {
+      toast('Downloads aren’t available in this view.', true);
+    }
+  } catch (e) {
+    if (e?.code !== 'declined') toast(e?.message || 'Could not bundle Audiobook ZIP.', true);
+  } finally {
+    BK_RT.busy = ''; render();
+  }
+}
+
+async function bkPublishCourse(submit){
+  const b = bkCur();
+  if (!b.title.trim()) return toast('Enter a Book Title first.', true);
+  if (!b.chapters.length) return toast('Split or structure the book into chapters first.', true);
+  const draft = {
+    id: b.courseId || gid('c'),
+    title: b.title.trim(),
+    category: 'Books & Audiobooks',
+    level: 'Beginner',
+    language: b.language || 'English',
+    audience: 'all',
+    byline: b.author || S.myName || 'Academy Author',
+    description: b.overview || `Audio Book & Video Book adaptation of "${b.title.trim()}"${b.author ? ' by ' + b.author : ''}.`,
+    license: LICENSES[b.license] ? b.license : 'Own work',
+    srcTitle: b.srcTitle || b.title.trim(),
+    srcAuthor: b.srcAuthor || b.author || S.myName || '',
+    srcUrl: b.srcUrl || '',
+    srcChanges: 'Converted into structured Audio Book and Video Book chapters inside Long Life Vision Academy.',
+    coverUrl: b.coverUrl || '',
+    bookFileUrl: b.bookFileUrl || '',
+    bookFileName: b.bookFileName || '',
+    bookFileSize: b.bookFileSize || 0,
+    outcomes: b.chapters.slice(0, 5).map(c => `Explore and reflect on ${c.title}`),
+    drip: 0,
+    sessions: '',
+    skills: '',
+    rubric: '',
+    aiUse: 'AI may assist with structuring narration scripts and synthetic voiceovers; human instructors review every chapter before publishing.',
+    lessons: b.chapters.map((ch, idx) => ({
+      id: gid('l'),
+      module: `Part ${Math.floor(idx / 3) + 1}`,
+      title: ch.title || `Chapter ${idx + 1}`,
+      minutes: Math.max(2, Math.ceil((ch.aDuration || 120) / 60)),
+      objective: ch.summary || `Listen to and reflect on ${ch.title}.`,
+      content: ch.narration || ch.summary || ch.title,
+      points: (ch.keyTakeaways || []).join('\n'),
+      practice: ch.reflectionQuestion || '',
+      quiz: [],
+      ...(ch.aUrl ? { aUrl: ch.aUrl, aTitle: `${ch.title} — Audiobook (${ch.aModel || 'Neural TTS'})` } : {}),
+      ...(ch.vUrl ? { vUrl: ch.vUrl, vTitle: `${ch.title} — Video Book` } : {}),
+    })),
+  };
+  const clean = cleanDraft(draft);
+  if (typeof clean === 'string') return toast(clean, true);
+  if (submit) {
+    const lc = licenseCheck(draft);
+    if (!lc.ok) return toast(lc.why, true);
+  }
+  const ex = b.courseId && course(b.courseId);
+  const needApproval = S.isOwner ? S.levels : Math.max(1, S.levels);
+  let status = 'draft', approvals = [];
+  if (ex && statusOf(ex) === 'published') { status = 'published'; approvals = ex.approvals || []; }
+  else if (submit) { if (needApproval === 0) { status = 'published'; approvals = [{ by: S.uid, at: Date.now(), auto: true }]; } else status = 'pending'; }
+  const doc = {
+    ...clean,
+    status,
+    approvals,
+    required: needApproval,
+    published: status === 'published',
+    authorId: ex?.authorId || S.uid,
+    createdAt: ex?.createdAt || Date.now(),
+    updatedAt: Date.now(),
+    rejection: null,
+  };
+  const ok = await write(
+    () => db.collection('courses').doc(draft.id).set(doc),
+    status === 'published' ? 'Book published as an Audio & Video course.' : status === 'pending' ? 'Submitted Audio & Video Book course for Admin approval.' : 'Saved as draft course.'
+  );
+  if (ok) {
+    b.courseId = draft.id;
+    await bkSaveProject(true);
+    logDeploy({ file: b.title, format: 'Audio & Video Book', mode: 'book studio', outcome: status, courseId: draft.id });
+    render();
+  }
+}
+
+function booksStudio(){
+  const b = bkCur();
+  const ch = b.chapters[b.sel] || null;
+  const saved = (S.books || []).slice(0, 20);
+  const cs = S.courses.filter(c => statusOf(c) !== 'archived' && lessonsOf(c).some(l => l.kind !== 'package'));
+  const totalAudio = b.chapters.filter(c => c.aUrl).length;
+  const totalVideo = b.chapters.filter(c => c.vUrl).length;
+  const totalSec = b.chapters.reduce((n, c) => n + (Number(c.aDuration) || 0), 0);
+  const hasMediaRec = !!vrMime();
+
+  return `<div class="row"><div><h2>Book Uploading · Audio &amp; Video Books</h2>
+    <p class="lede">Upload books (PDF, ePub, Word, PowerPoint, OpenDocument, Markdown, Text, RTF, HTML — up to 50 MB each), keep the original book stored in the Academy library, and convert chapters into neural <strong>Audio Books</strong> &amp; <strong>Video Books</strong>.</p></div>
+    <div class="actions">
+      ${saved.length ? `<select id="bk-saved" style="width:auto" aria-label="Open saved book"><option value="">Saved books (${saved.length})…</option>${saved.map(x => `<option value="${esc(x.id)}" ${x.id === b.id ? 'selected' : ''}>${esc(x.title || 'Untitled')} (${(x.chapters || []).length} ch.)</option>`).join('')}</select>` : ''}
+      <button class="btn ghost sm" data-bk="new">New book</button>
+      <button class="btn ghost sm" data-bk="save" ${b.title.trim() ? '' : 'disabled'}>Save project</button>
+    </div></div>
+
+  ${BK_RT.busy ? `<section class="page" style="border:2px solid var(--acc);margin-bottom:16px">
+    <div class="actions" style="justify-content:space-between"><strong id="bk-live-msg">${esc(BK_RT.busy)}</strong><button class="btn ghost sm" data-bk="cancel">Stop</button></div>
+    <div style="height:8px;background:rgba(15,23,42,.12);border-radius:4px;margin:10px 0"><i id="bk-live-bar" style="display:block;height:100%;width:${Math.round((BK_RT.prog || 0) * 100)}%;background:var(--acc);border-radius:4px;transition:width .2s"></i></div>
+    <div id="bk-live-cv"></div>
+  </section>` : ''}
+
+  <section class="page">
+    <h3 style="font-size:21px;margin-bottom:10px">1 · Upload books or load an Academy course</h3>
+    <label class="drop" id="bk-drop" for="bk-file" role="button" tabindex="0">📚 Drop book file(s) here or click to upload (.pdf, .epub, .docx, .pptx, .odt, .txt, .md, .rtf, .html — up to 50 MB)</label>
+    <input type="file" id="bk-file" multiple accept=".pdf,.epub,.docx,.pptx,.xlsx,.odt,.odp,.txt,.md,.markdown,.rtf,.html,.htm,.json" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+
+    <div class="two" style="margin-top:12px">
+      <div>
+        <label class="f" for="bk-cover">Book cover image <span class="note">(optional · PNG/JPG/WebP)</span></label>
+        <div class="actions"><input type="file" id="bk-cover" accept=".png,.jpg,.jpeg,.webp,image/*">${b.coverUrl ? `<img src="${esc(b.coverUrl)}" alt="Cover" style="width:48px;height:60px;object-fit:cover;border-radius:6px;border:1px solid var(--line)"><button class="link" data-bk="clrcover">Remove</button>` : ''}</div>
+      </div>
+      <div>
+        <label class="f" for="bk-fromc">Or convert an existing Academy course</label>
+        <div class="actions"><select id="bk-fromc" style="flex:1"><option value="">Choose a course…</option>${cs.map(c => `<option value="${esc(c.id)}" ${b.courseId === c.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select>
+        <button class="btn ghost sm" data-bk="loadcourse">Load</button></div>
+      </div>
+    </div>
+
+    ${b.bookFileUrl ? `<div class="side-box" style="margin-top:10px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+      <div><strong>Uploaded book file stored:</strong> ${esc(b.bookFileName || 'book')}${b.bookFileSize ? ` <span class="note">(${MB(b.bookFileSize)} MB)</span>` : ''}</div>
+      <div class="actions">
+        <a class="btn ghost sm" href="${esc(b.bookFileUrl)}" target="_blank" rel="noopener">View File ↗</a>
+        <a class="btn ghost sm" href="${esc(b.bookFileUrl)}?download=1&name=${encodeURIComponent(b.bookFileName || 'book')}" download="${esc(b.bookFileName || 'book')}">Download</a>
+        <button class="link" data-bk="clrfile">Detach</button>
+      </div>
+    </div>` : ''}
+
+    <div class="three" style="margin-top:10px">
+      <div><label class="f" for="bk-title">Book title</label><input id="bk-title" value="${esc(b.title)}" placeholder="e.g. Foundations of Resilient Farming"></div>
+      <div><label class="f" for="bk-author">Author</label><input id="bk-author" value="${esc(b.author)}" placeholder="Author name"></div>
+      <div><label class="f" for="bk-lang">Language</label><select id="bk-lang">${['English','Amharic','Amharic and English','Afaan Oromo','Tigrinya','Somali','Kiswahili','French','Arabic'].map(l => `<option ${b.language === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+    </div>
+    <div class="two" style="margin-top:6px">
+      <div><label class="f" for="bk-lic">Licence</label><select id="bk-lic">${Object.entries(LICENSES).map(([k, v]) => `<option value="${esc(k)}" ${b.license === k ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select></div>
+      <div><label class="f" for="bk-srcauth">Rights / attribution credit</label><input id="bk-srcauth" value="${esc(b.srcAuthor)}" placeholder="Author or publisher credit"></div>
+    </div>
+    <label class="f" for="bk-raw">Book manuscript text <span class="note">(${String(b.rawText || '').trim().split(/\s+/).filter(Boolean).length.toLocaleString()} words loaded — headings like # Chapter 1 split automatically)</span></label>
+    <textarea id="bk-raw" rows="6" placeholder="Paste full book chapters or upload a PDF / ePub / Word file above…">${esc(b.rawText)}</textarea>
+    <div class="actions" style="margin-top:10px">
+      <button class="btn ghost" data-bk="split" ${BK_RT.busy ? 'disabled' : ''}>Split into Chapters (Exact Book Text)</button>
+      <button class="btn ai" data-bk="aisplit" ${BK_RT.busy ? 'disabled' : ''}>✦ AI Structure Audio &amp; Video Chapters</button>
+    </div>
+  </section>
+
+  <section class="page" style="margin-top:16px">
+    <h3 style="font-size:21px;margin-bottom:10px">2 · Voice narration &amp; Video Book style</h3>
+    <div class="three">
+      <div><label class="f" for="bk-vmode">Audio Book Format</label><select id="bk-vmode"><option value="single" ${b.voiceMode === 'single' ? 'selected' : ''}>Single Narrator (Audiobook)</option><option value="dialogue" ${b.voiceMode === 'dialogue' ? 'selected' : ''}>2-Voice Dialogue (Narrator + Reader)</option></select></div>
+      <div><label class="f" for="bk-v1">Primary Voice</label><select id="bk-v1">${BK_VOICES.map(([k, lbl]) => `<option value="${esc(k)}" ${b.voiceName === k ? 'selected' : ''}>${esc(lbl)}</option>`).join('')}</select></div>
+      <div><label class="f" for="bk-v2">${b.voiceMode === 'dialogue' ? 'Second Speaker Voice' : 'Narration Delivery'}</label>
+        ${b.voiceMode === 'dialogue'
+          ? `<select id="bk-v2">${BK_VOICES.map(([k, lbl]) => `<option value="${esc(k)}" ${b.secondVoice === k ? 'selected' : ''}>${esc(lbl)}</option>`).join('')}</select>`
+          : `<select id="bk-style">${BK_STYLES.map(s => `<option ${b.voiceStyle === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>`}
+      </div>
+    </div>
+    <div class="three" style="margin-top:6px">
+      <div><label class="f" for="bk-vtheme">Video Book Theme</label><select id="bk-vtheme">${Object.entries(BK_VIDEO_THEMES).map(([k, t]) => `<option value="${esc(k)}" ${b.videoTheme === k ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}</select></div>
+      <div><label class="f" for="bk-vasp">Video Format</label><select id="bk-vasp"><option value="16:9" ${b.videoAspect === '16:9' ? 'selected' : ''}>16:9 Widescreen (Lessons &amp; Desktop)</option><option value="9:16" ${b.videoAspect === '9:16' ? 'selected' : ''}>9:16 Vertical (Mobile Shorts)</option></select></div>
+      <div style="display:flex;align-items:end;padding-bottom:6px"><label class="opt" style="margin:0"><input type="checkbox" id="bk-burn" ${b.burnCaptions !== false ? 'checked' : ''}> Burn subtitles into Video Book</label></div>
+    </div>
+    <div class="actions" style="margin-top:12px">
+      <button class="btn" data-bk="audioall" ${BK_RT.busy || !b.chapters.length ? 'disabled' : ''}>🎙 Generate ALL Audio Books (${b.chapters.length} ch.)</button>
+      <button class="btn alt" data-bk="videoall" ${BK_RT.busy || !b.chapters.length || !hasMediaRec ? 'disabled' : ''}>🎬 Render ALL Video Books (${b.chapters.length} ch.)</button>
+      <button class="btn ghost sm" data-bk="zip" ${BK_RT.busy || !totalAudio ? 'disabled' : ''}>⬇ Download Full Audiobook (.zip)</button>
+    </div>
+    <p class="note" style="margin-top:6px">Progress: <strong>${totalAudio}/${b.chapters.length}</strong> chapters voiced (${bkFmtDur(totalSec)} total audio) · <strong>${totalVideo}/${b.chapters.length}</strong> Video Books rendered.</p>
+  </section>
+
+  ${b.chapters.length ? `<section class="page" style="margin-top:16px">
+    <div class="row" style="margin-bottom:8px">
+      <h3 style="font-size:21px;margin:0">3 · Chapters &amp; Media Studio (${b.chapters.length})</h3>
+      <div class="actions">
+        <button class="btn ghost sm" data-bk="addch">+ Add chapter</button>
+      </div>
+    </div>
+    <div class="actions" style="margin-bottom:14px;flex-wrap:wrap">
+      ${b.chapters.map((c, idx) => `<button class="btn sm ${idx === b.sel ? '' : 'ghost'}" data-bk="sel" data-i="${idx}">Ch. ${idx + 1}${c.aUrl ? ' 🎧' : ''}${c.vUrl ? ' 🎬' : ''}</button>`).join('')}
+    </div>
+
+    ${ch ? `<div class="card" style="padding:16px">
+      <div class="row" style="margin-bottom:6px">
+        <div style="flex:1"><label class="f" for="bk-ctitle">Chapter ${b.sel + 1} title</label><input id="bk-ctitle" value="${esc(ch.title)}"></div>
+        <div class="actions" style="align-items:end">${b.chapters.length > 1 ? `<button class="link" data-bk="delch" data-i="${b.sel}">Remove chapter</button>` : ''}</div>
+      </div>
+      <label class="f" for="bk-csum">Chapter summary</label><input id="bk-csum" value="${esc(ch.summary || '')}">
+      <label class="f" for="bk-cnar">${b.voiceMode === 'dialogue' ? 'Dialogue Script (Narrator: / Reader:)' : 'Audiobook Narration Text'}</label>
+      <textarea id="bk-cnar" rows="6">${esc(b.voiceMode === 'dialogue' ? (ch.dialogueScript || ch.narration) : ch.narration)}</textarea>
+      <div class="two" style="margin-top:6px">
+        <div><label class="f" for="bk-cpts">Key Takeaways (one per line — shown in Video Book)</label>
+          <textarea id="bk-cpts" rows="3">${esc((ch.keyTakeaways || []).join('\n'))}</textarea></div>
+        <div><label class="f" for="bk-cref">Reflection prompt</label>
+          <textarea id="bk-cref" rows="3">${esc(ch.reflectionQuestion || '')}</textarea></div>
+      </div>
+
+      <div class="actions" style="margin-top:12px">
+        <button class="btn" data-bk="audio1" data-i="${b.sel}" ${BK_RT.busy ? 'disabled' : ''}>🎙 ${ch.aUrl ? 'Regenerate' : 'Generate'} Chapter Audio Book</button>
+        <button class="btn alt" data-bk="video1" data-i="${b.sel}" ${BK_RT.busy || !hasMediaRec ? 'disabled' : ''}>🎬 ${ch.vUrl ? 'Re-render' : 'Render'} Chapter Video Book</button>
+        ${ch.vtt ? `<button class="btn ghost sm" data-bk="vtt1" data-i="${b.sel}">Download Subtitles (.vtt)</button>` : ''}
+      </div>
+
+      ${(ch.aUrl || ch.vUrl) ? `<div class="two" style="margin-top:14px">
+        <div class="side-box">
+          <strong>🎧 Audio Book Chapter ${b.sel + 1}</strong>
+          ${ch.aUrl ? `<p class="note">${esc(ch.aModel || 'Neural TTS')}${ch.aVoice ? ' · Voice: ' + esc(ch.aVoice) : ''}${ch.aDuration ? ' · ' + bkFmtDur(ch.aDuration) : ''}</p>
+            <audio controls preload="metadata" src="${esc(ch.aUrl)}" style="width:100%;margin-top:6px"></audio>
+            <div class="actions" style="margin-top:8px"><button class="btn ghost sm" data-bk="dla1" data-i="${b.sel}">Download .wav</button></div>`
+            : '<p class="note">Not generated yet — click “Generate Chapter Audio Book”.</p>'}
+        </div>
+        <div class="side-box">
+          <strong>🎬 Video Book Chapter ${b.sel + 1}</strong>
+          ${ch.vUrl ? `<p class="note">${esc(BK_VIDEO_THEMES[b.videoTheme]?.n || '')} · ${esc(b.videoAspect)}${ch.vDuration ? ' · ' + bkFmtDur(ch.vDuration) : ''}</p>
+            <video controls playsinline preload="metadata" src="${esc(ch.vUrl)}" style="width:100%;max-height:320px;border-radius:8px;background:#000;margin-top:6px">${ch.vtt ? `<track kind="captions" src="data:text/vtt;charset=utf-8,${encodeURIComponent(ch.vtt)}" label="Subtitles" default>` : ''}</video>
+            <div class="actions" style="margin-top:8px"><button class="btn ghost sm" data-bk="dlv1" data-i="${b.sel}">Download Video</button></div>`
+            : '<p class="note">Not rendered yet — click “Render Chapter Video Book”.</p>'}
+        </div>
+      </div>` : ''}
+    </div>` : ''}
+  </section>
+
+  <section class="page" style="margin-top:16px">
+    <h3 style="font-size:21px;margin-bottom:6px">4 · Publish to Academy Catalogue</h3>
+    <p class="note">${S.isOwner
+      ? (S.levels ? `Publishes with all generated Audio Book & Video Book chapters into an Academy course (${S.levels} admin approval${S.levels > 1 ? 's' : ''} required).` : 'Publishes immediately into the Academy catalogue with inline Audio & Video Book players in every lesson.')
+      : 'Instructors submit finished Audio & Video Books to the Admin Approval queue before learners can enroll.'}</p>
+    <div class="actions">
+      <button class="btn ghost" data-bk="pubdraft" ${BK_RT.busy ? 'disabled' : ''}>Save as Course Draft</button>
+      <button class="btn" data-bk="publish" ${BK_RT.busy ? 'disabled' : ''}>${S.isOwner && S.levels === 0 ? 'Publish Book Course Now' : 'Submit Book Course for Admin Approval'}</button>
+      ${b.courseId && course(b.courseId) ? `<button class="btn ghost sm" data-act="open" data-v="${esc(b.courseId)}">Open Course ↗</button>` : ''}
+    </div>
+  </section>` : '<section class="empty" style="margin-top:16px">Upload a book file above or paste book text, then choose <strong>Split into Chapters</strong> or <strong>AI Structure</strong> to create your Audio &amp; Video Book.</section>'}
+
+  ${saved.length ? `<section class="page" style="margin-top:16px">
+    <h3 style="font-size:21px;margin-bottom:8px">Uploaded Books Library (${saved.length})</h3>
+    <div class="scroll"><table class="stack"><thead><tr><th>Book</th><th>Source File</th><th>Chapters</th><th>Audio / Video</th><th>Course</th><th></th></tr></thead><tbody>
+      ${saved.map(x => {
+        const chs = x.chapters || [], ac = chs.filter(c => c.aUrl).length, vc = chs.filter(c => c.vUrl).length;
+        const linked = x.courseId && course(x.courseId);
+        return `<tr>
+          <td><div style="display:flex;gap:8px;align-items:center">${x.coverUrl ? `<img src="${esc(x.coverUrl)}" alt="" style="width:32px;height:42px;object-fit:cover;border-radius:4px">` : ''}<div><strong>${esc(x.title || 'Untitled book')}</strong>${x.author ? `<br><span class="note">${esc(x.author)}</span>` : ''}</div></div></td>
+          <td>${x.bookFileUrl ? `<a href="${esc(x.bookFileUrl)}?download=1&name=${encodeURIComponent(x.bookFileName || 'book')}" download="${esc(x.bookFileName || 'book')}">${esc(x.bookFileName || 'Book file')}</a>${x.bookFileSize ? `<br><span class="note">${MB(x.bookFileSize)} MB</span>` : ''}` : '<span class="note">Text only</span>'}</td>
+          <td>${chs.length}</td>
+          <td>${ac}/${chs.length} 🎧 · ${vc}/${chs.length} 🎬</td>
+          <td>${linked ? esc(({published:'Live',pending:'Awaiting approval',rejected:'Needs revision',draft:'Draft'})[statusOf(linked)] || 'Linked') : '<span class="note">Not published</span>'}</td>
+          <td><div class="actions"><button class="btn ghost sm" data-bk="openlib" data-v="${esc(x.id)}">Open</button><button class="link" data-bk="delbook" data-v="${esc(x.id)}">Delete</button></div></td>
+        </tr>`;
+      }).join('')}
+    </tbody></table></div>
+  </section>` : ''}`;
+}
+
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (!t || S.tab !== 'books') return;
+  const b = bkCur(), ch = b.chapters[b.sel];
+  if (t.id === 'bk-saved' && t.value) {
+    const found = (S.books || []).find(x => x.id === t.value);
+    if (found) { S.bk = JSON.parse(JSON.stringify(found)); render(); toast(`Opened “${found.title || 'Book'}”.`); }
+    return;
+  }
+  if (t.id === 'bk-file' && t.files?.length) {
+    await bkHandleFiles(t.files);
+    t.value = '';
+    return;
+  }
+  if (t.id === 'bk-cover' && t.files?.[0]) {
+    const f = t.files[0];
+    BK_RT.busy = `Uploading cover image “${f.name}”…`; render();
+    try {
+      const stored = await bkUploadBlob(f, 'image', (b.title || 'Book') + ' cover');
+      b.coverUrl = stored.url;
+      await bkSaveProject(true);
+      toast('Book cover uploaded.');
+    } catch (err) {
+      toast(err?.message || 'Cover upload failed.', true);
+    } finally {
+      BK_RT.busy = ''; t.value = ''; render();
+    }
+    return;
+  }
+  if (t.id === 'bk-title') b.title = t.value;
+  else if (t.id === 'bk-author') b.author = t.value;
+  else if (t.id === 'bk-lang') b.language = t.value;
+  else if (t.id === 'bk-lic') b.license = t.value;
+  else if (t.id === 'bk-srcauth') b.srcAuthor = t.value;
+  else if (t.id === 'bk-raw') b.rawText = t.value;
+  else if (t.id === 'bk-vmode') { b.voiceMode = t.value; render(); }
+  else if (t.id === 'bk-v1') b.voiceName = t.value;
+  else if (t.id === 'bk-v2') b.secondVoice = t.value;
+  else if (t.id === 'bk-style') b.voiceStyle = t.value;
+  else if (t.id === 'bk-vtheme') b.videoTheme = t.value;
+  else if (t.id === 'bk-vasp') b.videoAspect = t.value;
+  else if (t.id === 'bk-burn') b.burnCaptions = t.checked;
+  else if (ch) {
+    if (t.id === 'bk-ctitle') ch.title = t.value;
+    else if (t.id === 'bk-csum') ch.summary = t.value;
+    else if (t.id === 'bk-cnar') {
+      if (b.voiceMode === 'dialogue') ch.dialogueScript = t.value;
+      else ch.narration = t.value;
+      ch.scenes = bkScenesFromText(ch.title, ch.narration || ch.summary, ch.keyTakeaways);
+    }
+    else if (t.id === 'bk-cpts') ch.keyTakeaways = t.value.split('\n').map(x => x.trim()).filter(Boolean);
+    else if (t.id === 'bk-cref') ch.reflectionQuestion = t.value;
+  }
+});
+
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (!t || S.tab !== 'books') return;
+  const b = bkCur(), ch = b.chapters[b.sel];
+  if (t.id === 'bk-title') b.title = t.value;
+  else if (t.id === 'bk-author') b.author = t.value;
+  else if (t.id === 'bk-srcauth') b.srcAuthor = t.value;
+  else if (t.id === 'bk-raw') b.rawText = t.value;
+  else if (ch) {
+    if (t.id === 'bk-ctitle') ch.title = t.value;
+    else if (t.id === 'bk-csum') ch.summary = t.value;
+    else if (t.id === 'bk-cnar') { if (b.voiceMode === 'dialogue') ch.dialogueScript = t.value; else ch.narration = t.value; }
+    else if (t.id === 'bk-cpts') ch.keyTakeaways = t.value.split('\n').map(x => x.trim()).filter(Boolean);
+    else if (t.id === 'bk-cref') ch.reflectionQuestion = t.value;
+  }
+});
+
+document.addEventListener('click', async e => {
+  const btn = e.target.closest?.('[data-bk]');
+  if (!btn || !canTab('books')) return;
+  const act = btn.dataset.bk, idx = Number(btn.dataset.i);
+  const b = bkCur();
+  try {
+    if (act === 'cancel') { BK_RT.cancel = true; return; }
+    if (act === 'new') { S.bk = bkDefault(); render(); return; }
+    if (act === 'save') { await bkSaveProject(false); return; }
+    if (act === 'clrfile') { b.bookFileUrl = ''; b.bookFileName = ''; b.bookFileMime = ''; b.bookFileSize = 0; await bkSaveProject(true); render(); return; }
+    if (act === 'clrcover') { b.coverUrl = ''; await bkSaveProject(true); render(); return; }
+    if (act === 'openlib') {
+      const found = (S.books || []).find(x => x.id === btn.dataset.v);
+      if (found) { S.bk = JSON.parse(JSON.stringify(found)); render(); scrollTo(0, 0); toast(`Opened “${found.title || 'Book'}”.`); }
+      return;
+    }
+    if (act === 'delbook') {
+      const id = btn.dataset.v;
+      if (!confirm2('bkdel' + id, 'Click Delete again to remove this uploaded book from the library.')) return;
+      await db.collection('books').doc(id).delete();
+      if (b.id === id) S.bk = bkDefault();
+      toast('Book removed from library.');
+      render();
+      return;
+    }
+    if (act === 'loadcourse') { const cid = $('bk-fromc')?.value; bkLoadFromCourse(cid); return; }
+    if (act === 'split') {
+      const txt = ($('bk-raw')?.value || b.rawText || '').trim();
+      if (txt.length < 20) return toast('Paste or upload book text first.', true);
+      b.rawText = txt;
+      b.chapters = bkSplitVerbatim(txt, b.title);
+      b.sel = 0;
+      await bkSaveProject(true);
+      render();
+      toast(`Split book into ${b.chapters.length} verbatim chapters.`);
+      return;
+    }
+    if (act === 'aisplit') { await bkStructureAI(); return; }
+    if (act === 'sel') { b.sel = idx; render(); return; }
+    if (act === 'addch') {
+      b.chapters.push({ id: gid('ch'), title: `Chapter ${b.chapters.length + 1}`, summary: '', narration: '', dialogueScript: '', keyTakeaways: [], reflectionQuestion: '', scenes: [], aUrl: '', aDuration: 0, aModel: '', aVoice: '', vtt: '', vUrl: '', vDuration: 0, vMime: '' });
+      b.sel = b.chapters.length - 1;
+      render();
+      return;
+    }
+    if (act === 'delch') {
+      if (b.chapters.length <= 1) return;
+      b.chapters.splice(idx, 1);
+      b.sel = Math.max(0, Math.min(b.sel, b.chapters.length - 1));
+      render();
+      return;
+    }
+    if (act === 'audio1') { await bkSynthAudioChapter(idx, false); return; }
+    if (act === 'audioall') { await bkSynthAllAudio(); return; }
+    if (act === 'video1') { await renderBookVideoChapter(idx, false); return; }
+    if (act === 'videoall') { await bkRenderAllVideos(); return; }
+    if (act === 'zip') { await bkDownloadZip(); return; }
+    if (act === 'vtt1') {
+      const ch = b.chapters[idx];
+      if (!ch?.vtt) return;
+      deliver(`${bkSlug(b.title)}-ch${idx + 1}.vtt`, ch.vtt);
+      return;
+    }
+    if (act === 'dla1') {
+      const ch = b.chapters[idx];
+      if (!ch?.aUrl) return;
+      const bytes = new Uint8Array(await (await fetch(ch.aUrl)).arrayBuffer());
+      deliver(`${bkSlug(b.title)}-ch${idx + 1}.wav`, bytes);
+      return;
+    }
+    if (act === 'dlv1') {
+      const ch = b.chapters[idx];
+      if (!ch?.vUrl) return;
+      const res = await fetch(ch.vUrl);
+      const ext = (ch.vMime || '').includes('mp4') ? 'mp4' : 'webm';
+      deliver(`${bkSlug(b.title)}-ch${idx + 1}.${ext}`, new Uint8Array(await res.arrayBuffer()));
+      return;
+    }
+    if (act === 'pubdraft') { await bkPublishCourse(false); return; }
+    if (act === 'publish') { await bkPublishCourse(true); return; }
+  } catch (err) {
+    if (err?.code !== 'cancelled') toast(err?.message || 'Book conversion failed.', true);
+    BK_RT.busy = ''; render();
+  }
+});
+
+SYSMAP.push(['24 · Book to Audio Book & Video Book Studio', 'Built', 'Upload PDF, ePub, Word, Markdown, or Academy courses; split verbatim or AI-structure chapters; generate Gemini neural Audiobooks (.wav, .vtt, .zip) and synced Video Books (.mp4/.webm); submit through Admin approval.', 'books']);
+}
+

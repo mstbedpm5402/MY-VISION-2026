@@ -1,4 +1,4 @@
-export type RoleId = 'owner' | 'instructor' | 'learner';
+export type RoleId = 'owner' | 'instructor' | 'learner' | 'applicant';
 
 interface RoleProfile {
   id: string;
@@ -16,7 +16,7 @@ const ROLE_PROFILES: Record<RoleId, RoleProfile> = {
     email: 'owner@llva.edu',
     canEdit: true,
     isOwner: true,
-    label: 'Owner (Full Admin)',
+    label: 'Admin / Owner (Full Control)',
   },
   instructor: {
     id: 'instructor-1',
@@ -24,7 +24,7 @@ const ROLE_PROFILES: Record<RoleId, RoleProfile> = {
     email: 'selam@llva.edu',
     canEdit: true,
     isOwner: false,
-    label: 'Instructor',
+    label: 'Instructor (Approved)',
   },
   learner: {
     id: 'learner-1',
@@ -32,14 +32,22 @@ const ROLE_PROFILES: Record<RoleId, RoleProfile> = {
     email: 'dawit@llva.edu',
     canEdit: false,
     isOwner: false,
-    label: 'Learner',
+    label: 'Learner (Approved)',
+  },
+  applicant: {
+    id: 'applicant-1',
+    name: 'Hana Girma',
+    email: 'hana@llva.edu',
+    canEdit: false,
+    isOwner: false,
+    label: 'New Applicant (Register Learner / Instructor)',
   },
 };
 
 export function getActiveRole(): RoleId {
   try {
     const saved = localStorage.getItem('llva-role');
-    if (saved === 'owner' || saved === 'instructor' || saved === 'learner') {
+    if (saved === 'owner' || saved === 'instructor' || saved === 'learner' || saved === 'applicant') {
       return saved;
     }
   } catch {
@@ -246,7 +254,21 @@ const userCap = {
     return ROLE_PROFILES[getActiveRole()].id;
   },
   async canEdit() {
-    return ROLE_PROFILES[getActiveRole()].canEdit;
+    const role = getActiveRole();
+    const prof = ROLE_PROFILES[role];
+    if (prof.isOwner) return true;
+    try {
+      const resp = await fetch(`/api/db/doc?path=${encodeURIComponent('grants/' + prof.id)}`);
+      if (resp.ok) {
+        const payload = (await resp.json()) as { exists?: boolean; data?: { instructor?: boolean } };
+        if (payload.exists && payload.data && typeof payload.data.instructor === 'boolean') {
+          return payload.data.instructor;
+        }
+      }
+    } catch {
+      // fall back to static profile
+    }
+    return prof.canEdit;
   },
   async isOwner() {
     return ROLE_PROFILES[getActiveRole()].isOwner;
