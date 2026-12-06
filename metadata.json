@@ -1,0 +1,6 @@
+{
+  "name": "Long Life Vision Academy",
+  "description": "Learning for life — with mentors, AI and you. Full-stack online learning academy with AI course authoring, adaptive tutoring, narrated video lessons, Open Badges 3.0 credentials, and multilingual support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

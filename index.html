@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Long Life Vision Academy</title>
+    <meta
+      name="description"
+      content="Learning for life — with mentors, AI and you. Interactive courses, narrated video lessons, AI tutoring, competency tracking, and Open Badges 3.0 credentials."
+    />
+    <meta property="og:title" content="Long Life Vision Academy" />
+    <meta
+      property="og:description"
+      content="Learning for life — with mentors, AI and you. Interactive courses, narrated video lessons, AI tutoring, competency tracking, and Open Badges 3.0 credentials."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/brand/icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,600&family=Public+Sans:wght@400;600;700&family=Noto+Sans+Ethiopic:wght@400;600&family=Noto+Naskh+Arabic:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <div class="top">
+        <div class="brand">
+          <img class="crest" src="/brand/crest.jpg" alt="" width="56" height="56" />
+          <div>
+            <h1>Long Life Vision Academy</h1>
+            <small id="tagline">Learning for life — with mentors, AI and you</small>
+          </div>
+        </div>
+        <div class="who">
+          <button id="focusbtn" class="btn ghost sm" data-act="focustoggle" hidden aria-pressed="false">
+            Focus mode
+          </button>
+          <div id="who"></div>
+          <div class="sync" id="sync" role="status"><i></i><span>Connecting…</span></div>
+        </div>
+      </div>
+      <nav id="nav" aria-label="Sections"></nav>
+    </header>
+    <main id="main" tabindex="-1"><p class="note">Loading the academy…</p></main>
+    <dialog id="vid" aria-label="Video lesson">
+      <div class="stage">
+        <div class="slide" id="slide" aria-live="polite"></div>
+        <div class="vbar"><i id="vprog"></i></div>
+        <div class="vctl">
+          <button data-v="prev">Previous</button>
+          <button data-v="play" id="vplay">Play</button>
+          <button data-v="next">Next</button>
+          <button data-v="close">Close</button>
+          <span id="vcount"></span>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="pkgdlg" aria-label="Interactive course">
+      <div class="pw">
+        <div class="pbar">
+          <img src="/brand/crest.jpg" alt="" width="32" height="32" style="border-radius:8px" />
+          <strong id="pkgtitle">Interactive course</strong>
+          <span style="font-size:13px;color:#cfe0ec">Runs in a secure sandbox</span>
+          <span style="flex:1"></span>
+          <button data-p="full" id="pkgfullbtn" aria-pressed="false">⛶ Full screen</button>
+          <button data-p="reload">↻ Reload</button>
+          <button data-p="done" id="pkgdone">✓ Mark lesson complete</button>
+          <button data-p="close" id="pkgclose">Close</button>
+        </div>
+        <iframe
+          id="pkgframe"
+          sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"
+          title="Interactive course package"
+          referrerpolicy="no-referrer"
+        ></iframe>
+      </div>
+    </dialog>
+    <input type="file" id="file" class="sr" tabindex="-1" aria-label="Course file" />
+    <input
+      type="file"
+      id="replfile"
+      class="sr"
+      tabindex="-1"
+      aria-label="New version of the course package"
+      accept=".html,.htm,.zip,.jsx,.tsx,.js,.ts,.mjs"
+    />
+    <div id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
