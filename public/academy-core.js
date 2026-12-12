@@ -44,6 +44,7 @@ const S = { comps:[], cbeAll:[], masteryAll:[], cbeMine:null, masteryMine:null, 
   turns:[], tq:'', asking:false, claims:[], myClaims:null, issuer:null, revoked:{}, shares:[], vres:'', recip:'', verifyId:null, diff:{}, practice:{}, tlang:'Amharic', refs:null, hint:{}, plan:{topic:'',who:'',min:'',ctx:''}, checks:{}, code:{}, pyout:{}, wb:null, sup:null, inbox:[], rep:{}, fb:null, fbAll:[], logs:[], talk:[], post:'', stats:{courses:{}}, all:[], refl:{}, pts:{}, ptsBusy:false, lab:{}, rate:1, names:{}, rej:{}, sync:'ok', research:[], proposals:[], scenarios:[], improve:[], apBusy:null, evtext:'', impc:'', verBusy:null, linkUrl:'', goals:undefined, dz:null, dzMode:'new', dzOut:'', dzRev:'', dzBusy:null, dzc:'', designs:[], asks:{}, askAns:{}, askStep:{}, prefs:{}, offers:[], allClk:[], conversions:[], clk:{}, grant:null, monCfg:null, offerEd:null, recon:'', whyOffer:null, programs:[], progEd:null, monLog:[], paused:{}, payclaims:[], allPay:[], payref:'', regCfg:null, myReg:null, allRegs:[], regForm:null, regFilter:'pending', regWhy:{}, books:[], bk:null };
 let db=null, sample=null, tts=null, dl=null, ucap=null, askCtl=null;
 const $ = id => document.getElementById(id);
+const apiHdrs = (h = {}) => S.uid ? {'X-LLVA-Actor': S.uid, ...h} : h;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const gid = p => p + '-' + Math.random().toString(36).slice(2,10);
 let tt;
@@ -95,7 +96,7 @@ async function saveProg(cid, data){
     if (!cid.startsWith('_')) {
       fetch('/api/xapi/statements', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: apiHdrs({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           actor: { mbox: 'mailto:' + (S.me?.email || 'learner@llva.edu'), name: S.myName || S.uid || 'Learner' },
           verb: { id: 'http://adlnet.gov/expapi/verbs/progressed', display: { 'en-US': 'progressed' } },
@@ -164,36 +165,14 @@ function nav(){
   const tabs = [['catalog','Course catalogue'],['learning',`My learning (${Object.keys(S.prog).filter(id=>course(id)).length})`],['xlearn','Language exchange']];
   if (S.uid) tabs.push(['toolkit','Toolkit'],['mycomp','My competencies']);
   tabs.push(['about','About the founder']);
-  if (S.isOwner) {
-    tabs.push(['admin', adminLocked() && LOCK.doc ? 'Admin login' : 'Admin Control']);
-    if (S.staff) {
-      tabs.push(
-        ['regs','Registrations' + (pendRegs ? `<span class="count">${pendRegs}</span>` : '')],
-        ['approvals','Approvals' + (pending ? `<span class="count">${pending}</span>` : '')],
-        ['studio','Instructor studio'],
-        ['questions','Questions' + (pendQs ? `<span class="count">${pendQs}</span>` : '')]
-      );
-    }
-  } else if (S.isStaff) {
-    if (adminLocked() && LOCK.doc) tabs.push(['admin','Instructor login']);
-    if (S.staff) {
-      const instrTabs = [
-        ['studio','Instructor studio'],
-        ['books','Audio & Video Books'],
-        ['questions','Questions' + (pendQs ? `<span class="count">${pendQs}</span>` : '')],
-        ['inbox','Inbox'],
-        ['design','Design assistant'],
-        ['teach','Teaching tools'],
-        ['vroom','Video room'],
-        ['global','Global resources'],
-        ['tools','Free AI tools'],
-        ['prompts','Prompt lab']
-      ];
-      for (const item of instrTabs) if (canTab(item[0])) tabs.push(item);
-      if (canTab('admin')) tabs.push(['admin','Admin Control']);
-    }
+  if (S.isOwner || S.isStaff) {
+    const adminBadge = S.isOwner ? (pending + pendRegs + pendQs) : (S.staff ? pendQs : 0);
+    const adminLabel = (adminLocked() && LOCK.doc)
+      ? (S.isOwner ? 'Admin login' : 'Instructor login')
+      : ('Admin Control' + (adminBadge ? `<span class="count">${adminBadge}</span>` : ''));
+    tabs.push(['admin', adminLabel]);
   }
-  $('nav').innerHTML = tabs.map(([k,v]) => `<button data-act="tab" data-v="${k}" aria-current="${(S.tab===k || (k==='admin' && S.isOwner && !LEARNER_TABS.has(S.tab) && !['regs','approvals','studio','questions'].includes(S.tab))) && !S.cid}">${['approvals','inbox','creds','autopilot','questions','regs'].includes(k)?v:esc(v)}</button>`).join('') + uiPicker();
+  $('nav').innerHTML = tabs.map(([k,v]) => `<button data-act="tab" data-v="${k}" aria-current="${(S.tab===k || (k==='admin' && !LEARNER_TABS.has(S.tab) && S.tab!=='links')) && !S.cid}">${k==='admin'?v:esc(v)}</button>`).join('') + uiPicker();
 }
 const openDet = {};
 function detKey(dt){ const sm = dt.querySelector('summary'); return (S.tab||'') + '|' + (S.cid||'') + '|' + (sm ? sm.textContent.trim().slice(0, 80) : '') + '|' + [...dt.parentNode.children].indexOf(dt); }
@@ -211,7 +190,7 @@ function render(){
     else if (canTab('admin')) m.innerHTML = adminConsole();
     else { S.tab = canTab('studio') ? 'studio' : 'catalog'; m.innerHTML = canTab('studio') ? (S.d ? editor() : studio()) : (catalogShell()); if (S.tab === 'catalog') grid(); }
   }
-  else if (S.cid && course(S.cid)) m.innerHTML = reader();
+  else if (S.cid && course(S.cid) && (statusOf(course(S.cid)) === 'published' || S.staff)) m.innerHTML = reader();
   else if (S.tab === 'learning') m.innerHTML = learning();
   else if (S.tab === 'about') m.innerHTML = aboutView();
   else if (S.tab === 'links') m.innerHTML = linksHub();
@@ -250,7 +229,7 @@ function render(){
   else if (S.tab === 'questions' && canTab('questions')) m.innerHTML = questionsView();
   else if (S.tab === 'design' && canTab('design')) { wantNames(S.designs.map(x => x.by)); m.innerHTML = designer(); }
   else { m.innerHTML = catalogShell(); grid(); }
-  if (S.ready && S.owner && !S.cid && !LEARNER_TABS.has(S.tab) && S.tab !== 'admin') {
+  if (S.ready && S.staff && canTab('admin') && !S.cid && !LEARNER_TABS.has(S.tab) && S.tab !== 'admin') {
     m.insertAdjacentHTML('afterbegin', `<div class="actions" style="margin:0 0 12px"><button class="btn ghost sm" data-act="tab" data-v="admin">← Back to Admin Control</button></div>`);
   }
   try { m.querySelectorAll('details').forEach(dt => { const k = detKey(dt); if (k in openDet) dt.open = openDet[k]; }); } catch {}
@@ -600,7 +579,7 @@ function freeAiRow(id){
     const href = a.q && enc.length < 6000 ? a.q + enc : a.url;
     return a.url ? `<a class="btn ghost sm" href="${esc(href)}" target="_blank" rel="noopener" data-freeai="${esc(id)}" data-ai="${esc(a.id)}" data-pre="${a.q && enc.length < 6000 ? 1 : 0}" title="${esc(a.note)}">${esc(a.n)} ↗</a>` : `<button class="btn ghost sm" data-freeai="${esc(id)}" data-ai="local" title="${esc(a.note)}">${esc(a.n)} — copy</button>`; }).join('')}</div></details>`;
 }
-document.addEventListener('click', async e => { const a = e.target.closest?.('[data-freeai]'); if (!a) return;
+document.addEventListener('click', async e => { const a = e.target.closest?.('[data-freeai]'); if (!a || !canTab('prompts')) return;
   const ai = FREE_AIS.find(x => x.id === a.dataset.ai), text = promptText(a.dataset.freeai) || '';
   let copied = false; try { await navigator.clipboard.writeText(text); copied = true; } catch {}
   toast(a.dataset.pre === '1' ? `Opened ${ai.n} with the prompt filled in${copied ? ' (also copied)' : ''}. Replace the placeholders before sending.` : copied ? `Prompt copied — paste it into ${ai.n} (Ctrl+V or long-press).` : `Opened ${ai.n}. Copy the prompt with the Copy button and paste it there.`);
@@ -2036,7 +2015,7 @@ async function tryUnlock(code){
   logDeploy({file:'admin login', format:'security', mode:'admin', outcome:'unlocked'});
   toast(LOCK.mustChange ? 'Unlocked. Set a new admin code to continue.' : 'Admin unlocked.'); if (!LOCK.mustChange && S.tab === 'admin') S.tab = 'admin'; render();
 }
-function lockNow(msg){ LOCK.until = 0; LOCK.mustChange = false; saveLockSession(); logDeploy({file:'admin login', format:'security', mode:'admin', outcome:'locked'}); toast(msg || 'Admin locked.'); if (!['catalog','learning','toolkit','mycomp'].includes(S.tab)) S.tab = 'admin'; S.cid = S.cid && course(S.cid) ? S.cid : null; render(); }
+function lockNow(msg){ LOCK.until = 0; LOCK.mustChange = false; saveLockSession(); logDeploy({file:'admin login', format:'security', mode:'admin', outcome:'locked'}); toast(msg || 'Admin locked.'); if (!LEARNER_TABS.has(S.tab)) S.tab = 'admin'; S.cid = S.cid && course(S.cid) ? S.cid : null; render(); }
 ['pointerdown','keydown'].forEach(t => addEventListener(t, () => { if (LOCK.doc && !adminLocked()) { LOCK.until = Math.max(LOCK.until, Date.now() + autoLockMin() * 60000); } }, {passive:true}));
 setInterval(() => { if (LOCK.doc && S.isStaff && LOCK.until && Date.now() > LOCK.until && !LOCK.mustChange) { lockNow('Admin locked after ' + autoLockMin() + ' minutes without activity.'); } else if (LOCK.until) saveLockSession(); }, 20000);
 function codeProblem(c){ c = String(c||''); if (c.length < 8) return 'Use at least 8 characters.'; if (/^(.)\1+$/.test(c)) return 'Don’t repeat one character.'; if (/^(0123|1234|2345|3456|4567|5678|6789)/.test(c) && /^\d+$/.test(c)) return 'Avoid simple sequences.'; if (c === '54025402') return 'Choose a code that hasn’t been shared in a chat.'; return ''; }
@@ -2118,10 +2097,10 @@ function adminConsole(){
   <div class="stats"><div class="stat"><b>${pub}</b><span>live courses (${pend} awaiting approval, ${drafts} drafts)</span></div><div class="stat"><b>${regsA}</b><span>approved members (${regsP} waiting${regsInstP ? ', ' + regsInstP + ' instructor' + (regsInstP>1?'s':'') : ''})</span></div>
     <div class="stat"><b>${payP}</b><span>payments to confirm</span></div><div class="stat"><b>${qs}</b><span>questions for you</span></div><div class="stat"><b>${S.offers.filter(o => o.active).length}</b><span>active offers (${monCfg().enabled ? 'shown' : 'switched off'})</span></div></div>
   <div class="grid" style="margin:14px 0">${groups.map(([title, items]) => `<section class="card" style="margin:0"><h3 style="font-size:19px;margin-bottom:8px">${esc(title)}</h3><div class="actions" style="flex-wrap:wrap">${items.filter(([k]) => canTab(k)).map(([k, v]) => `<button class="btn ghost sm" data-act="tab" data-v="${k}">${esc(v)}</button>`).join('')}</div></section>`).join('')}</div>
-  <div class="actions" style="margin:10px 0 18px"><button class="btn sm" data-act="tab" data-v="regs">Approve Learners &amp; Instructors</button><button class="btn ghost sm" data-act="tab" data-v="approvals">Approve Courses</button><button class="btn ghost sm" data-act="tab" data-v="books">Upload Books &amp; Convert to Audio/Video</button><button class="btn ghost sm" data-act="backup">Download full backup (.json)</button></div>
-  ${finishSetup()}
+  <div class="actions" style="margin:10px 0 18px">${canTab('regs') ? '<button class="btn sm" data-act="tab" data-v="regs">Approve Learners &amp; Instructors</button>' : ''}${canTab('approvals') ? '<button class="btn ghost sm" data-act="tab" data-v="approvals">Approve Courses</button>' : ''}${canTab('books') ? '<button class="btn ghost sm" data-act="tab" data-v="books">Upload Books &amp; Convert to Audio/Video</button>' : ''}${S.isOwner ? '<button class="btn ghost sm" data-act="backup">Download full backup (.json)</button>' : ''}</div>
+  ${S.isOwner ? finishSetup() : ''}
   <section class="page"><h3 style="font-size:22px">Who has Admin &amp; Instructor access</h3><p class="note">Signed in as <strong>${esc(S.myName || 'admin')}</strong> (${S.isOwner ? 'Admin / Owner — Full Control' : 'Instructor'}). Learners and instructors both register for approval under <strong>Registrations</strong>; approved instructors receive authoring access while all governance, approval, finance, and system controls remain exclusively under Admin Control.</p></section>
-  ${S.isOwner ? `${changeCodeForm(false)}<section class="page"><h3 style="font-size:22px">Auto-lock</h3><label class="f" for="autolock">Lock admin screens after</label><select id="autolock" style="max-width:220px">${[10,15,30,60,120].map(m => `<option value="${m}" ${autoLockMin()===m?'selected':''}>${m} minutes without activity</option>`).join('')}</select></section>` : '<p class="note">Only the owner can change the admin code.</p>'}
+  ${S.isOwner ? `${founderEditor(founder())}${changeCodeForm(false)}<section class="page"><h3 style="font-size:22px">Auto-lock</h3><label class="f" for="autolock">Lock admin screens after</label><select id="autolock" style="max-width:220px">${[10,15,30,60,120].map(m => `<option value="${m}" ${autoLockMin()===m?'selected':''}>${m} minutes without activity</option>`).join('')}</select></section>` : '<p class="note">Only the owner can change admin settings, founder details, or the admin code.</p>'}
   <section class="page"><h3 style="font-size:22px">Recent admin activity</h3>${logs.length ? `<div class="list">${logs.map(l => `<div class="item"><div>${esc(l.file || '')} — ${esc(l.format || '')}: <strong>${esc(l.outcome || '')}</strong><br><span class="note">${esc(nameOf(l.by) || 'someone')} · ${esc(new Date(l.at).toLocaleString())}</span></div></div>`).join('')}</div>` : '<p class="note">No activity yet.</p>'}</section>`;
 }
 function finishSetup(){
@@ -2473,7 +2452,7 @@ async function ttSave(asset){
   await db.collection('assets').doc(a.id).set(JSON.parse(JSON.stringify(a))); logDeploy({file:a.title || a.type, format:a.type, mode:'teaching tools', outcome:'added', courseId:a.cid});
   toast('Added — learners see it in the lesson.');
 }
-document.addEventListener('change', e => { const t = e.target;
+document.addEventListener('change', e => { if (!S.staff) return; const t = e.target;
   if (t.dataset?.tt) { S[t.dataset.tt] = t.value; render(); }
   if (t.id === 'wbbg') { WB.bg = t.value; if (WB.bg === 'chalk' && WB.color === '#1a1a1a') WB.color = '#ffffff'; wbPaint(); }
   if (t.id === 'wbsize') WB.size = +t.value;
@@ -2481,7 +2460,7 @@ document.addEventListener('change', e => { const t = e.target;
   if (t.dataset?.ttlookChk) { S.ttlook = {...(S.ttlook || {skin:3, hair:'short', hairc:0, cloth:0}), [t.dataset.ttlookChk]:t.checked}; render(); }
 });
 document.addEventListener('click', async e => {
-  const t = e.target.closest?.('[data-wbtool],[data-wbcolor],[data-wbact],[data-ttlook],[data-act^="tt"]'); if (!t) return;
+  const t = e.target.closest?.('[data-wbtool],[data-wbcolor],[data-wbact],[data-ttlook],[data-act^="tt"]'); if (!t || !S.staff) return;
   if (t.dataset.wbtool) { WB.tool = t.dataset.wbtool; document.querySelectorAll('[data-wbtool]').forEach(x => { const on = x.dataset.wbtool === WB.tool; x.classList.toggle('ghost', !on); x.setAttribute('aria-pressed', on); }); return; }
   if (t.dataset.wbcolor) { WB.color = t.dataset.wbcolor; document.querySelectorAll('[data-wbcolor]').forEach(x => { const on = x.dataset.wbcolor === WB.color; x.style.border = on ? '3px solid #f2c14e' : '1px solid #999'; x.setAttribute('aria-pressed', on); }); return; }
   if (t.dataset.wbact) { const a = t.dataset.wbact;
@@ -2605,11 +2584,12 @@ async function portraitPhoto(file){ // keep 512 px, preserve aspect
     img.onload = () => { const s = Math.min(1, 512 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.85)); };
     img.onerror = () => rej(new Error('That photo could not be read')); img.src = url; });
 }
-document.addEventListener('change', async e => { const t = e.target;
+document.addEventListener('change', async e => { if (!S.staff) return; const t = e.target;
   if (t.id === 'pephoto' && t.files?.[0]) { try { PE.photo = await portraitPhoto(t.files[0]); PE.libId = null; PE.pts = {}; PE.talk = false; render(); } catch (er) { toast(er.message, true); } }
   if (t.name === 'pekind') { PE.kind = t.value; render(); }
 });
 document.addEventListener('click', e => {
+  if (!S.staff) return;
   const im = e.target.closest?.('#peimg'); if (im) { const r = im.getBoundingClientRect(), q = [+((e.clientX - r.left) / r.width).toFixed(4), +((e.clientY - r.top) / r.height).toFixed(4)];
     if (!PE.photo) { const cur = presenterFor($('ttcourse')?.value); PE.photo = cur?.photo; PE.pts = {}; }
     const keys = ['eyeL','eyeR','mouth'], n = Object.keys(PE.pts).length; if (n >= 3) PE.pts = {}; PE.pts[keys[Object.keys(PE.pts).length]] = q;
@@ -3048,8 +3028,7 @@ function aboutView(){
   return `<div class="row"><div><h2>About the founder</h2></div><div class="actions"><button class="btn ${am ? 'ghost' : ''} sm" data-act="flang" data-v="en">English</button><button class="btn ${am ? '' : 'ghost'} sm" data-act="flang" data-v="am">አማርኛ</button></div></div>
   <section class="page" style="display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap">${founderPhoto(f, 140)}<div style="flex:1;min-width:260px"><h3 style="font-size:28px;margin:0">${esc(f.name)}</h3><p class="note">${esc(f.title)} · ${esc(f.role)}</p>
     <h4>${am ? 'ራዕይ' : 'Vision'}</h4><p>${esc(am ? (f.visionAm || f.vision) : f.vision)}</p><h4>${am ? 'ስለ መሥራቹ' : 'Biography'}</h4><p>${esc(am ? (f.bioAm || f.bioEn) : f.bioEn)}</p>${am && !f.bioAm ? '<p class="note">The Amharic version is being prepared.</p>' : ''}
-    ${/^https:\/\//.test(f.linkedin) ? `<p><a href="${esc(f.linkedin)}" target="_blank" rel="noopener">LinkedIn profile ↗</a></p>` : ''}<p class="note">${esc(f.name)} signs every Long Life Vision Academy certificate.</p></div></section>
-  ${S.owner ? founderEditor(f) : ''}`;
+    ${/^https:\/\//.test(f.linkedin) ? `<p><a href="${esc(f.linkedin)}" target="_blank" rel="noopener">LinkedIn profile ↗</a></p>` : ''}<p class="note">${esc(f.name)} signs every Long Life Vision Academy certificate.</p></div></section>`;
 }
 function founderEditor(f){
   return `<details class="lesson-ed"><summary>Edit the founder page (owner)</summary>
@@ -3102,7 +3081,7 @@ function ageFields(f){
 /* ---------- Admin roles (Pillar 3) ---------- */
 const ROLES = {
   super:{n:'Super admin (Full Control)', tabs:null},
-  instructor:{n:'Approved instructor (Studio & teaching only)', tabs:['studio','books','design','questions','inbox','teach','vroom','vdesign','aiedit','factory','global','tools','prompts','about']},
+  instructor:{n:'Approved instructor (Studio & teaching only)', tabs:['admin','studio','books','design','questions','inbox','teach','vroom','vdesign','aiedit','factory','global','tools','prompts','about']},
   content:{n:'Content admin', tabs:['admin','books','teach','vroom','factory','global','langs','depts','aiedit','vdesign','sysmap','workspace','comps','aistudio','questions','studio','design','approvals','autopilot','tools','prompts','analytics','insights','about']},
   finance:{n:'Finance admin', tabs:['admin','regs','revenue','reports','about','insights']},
   support:{n:'Support admin', tabs:['admin','regs','questions','inbox','analytics','insights','about']}
@@ -3151,7 +3130,7 @@ const FREE_EXT = [
   {n:'Acumen Academy — Nonprofit Fundraising Essentials', lic:'Free to take; not openly licensed — link only', url:'https://acumenacademy.org/course/nonprofit-fundraising-essentials/'},
   {n:'NonprofitReady — Grant Writing Courses', lic:'Free to take; not openly licensed — link only', url:'https://get.nonprofitready.org/grant-courses/'},
   {n:'Candid Learning — Course Catalog', lic:'Free and paid; not openly licensed — link only', url:'https://learning.candid.org/page/course-catalog'}];
-function freeExtBlock(){ return `<details class="page" style="margin-top:14px"><summary><strong>Free courses from other institutions</strong> — fundraising &amp; grant writing</summary><ul>${FREE_EXT.map(x => `<li style="margin:6px 0"><a href="${x.url}" target="_blank" rel="noopener">${esc(x.n)} ↗</a><br><span class="note">${esc(x.lic)}</span></li>`).join('')}</ul><p class="note">These open on their own websites. Openly licensed ones can be imported and adapted under AI Studio → Open courses.</p></details>`; }
+function freeExtBlock(){ return `<details class="page" style="margin-top:14px"><summary><strong>Free courses from other institutions</strong> — fundraising &amp; grant writing</summary><ul>${FREE_EXT.map(x => `<li style="margin:6px 0"><a href="${x.url}" target="_blank" rel="noopener">${esc(x.n)} ↗</a><br><span class="note">${esc(x.lic)}</span></li>`).join('')}</ul><p class="note">These open on their own websites.${S.staff ? ' Openly licensed ones can be imported and adapted under Admin Control → AI Studio.' : ''}</p></details>`; }
 /* ---------- Learner insights (Section 12, estimates only) ---------- */
 function learnerInsights(){
   const rows = []; wantNames((S.all||[]).map(s => s.id));
@@ -3166,7 +3145,7 @@ function learnerInsights(){
 }
 /* ---------- events ---------- */
 document.addEventListener('change', async e => { const t = e.target;
-  if (t.id === 'fd-photo' && t.files?.[0]) { try { S.fdPhoto = await libPhoto(URL.createObjectURL(t.files[0])); toast('Photo ready — save the page to use it.'); } catch (er) { toast(er.message, true); } }
+  if (t.id === 'fd-photo' && t.files?.[0]) { if (!S.owner) return; try { S.fdPhoto = await libPhoto(URL.createObjectURL(t.files[0])); toast('Photo ready — save the page to use it.'); } catch (er) { toast(er.message, true); } }
   if (t.id === 'payproof' && t.files?.[0]) { try { S.payProof = await proofImage(t.files[0]); toast('Proof attached.'); } catch (er) { S.payProof = null; toast(er.message, true); } }
   if (t.dataset?.rerenderReg) { const f = {...(S.regForm||{})}; t.form?.querySelectorAll('[data-rg]').forEach(x => f[x.dataset.rg] = x.type === 'checkbox' ? x.checked : String(x.value).trim()); S.regForm = f; render(); }
 });
@@ -3293,7 +3272,7 @@ function ttRules(){
     <p class="note">Until a signature image is uploaded, the name is shown in a handwriting style.</p>
     <div class="actions" style="margin-top:8px"><button class="btn sm" data-act="rlsave" ${S.owner ? '' : 'disabled'}>Save rules and signature</button>${S.sigDraft || C.sig ? '<button class="btn ghost sm" data-act="rlsigclear">Remove signature image</button>' : ''}<button class="btn ghost sm" data-act="rlpreview">Preview a certificate</button></div></div>`;
 }
-document.addEventListener('change', async e => { if (e.target.id !== 'cs-sig' || !e.target.files?.[0]) return; const f = e.target.files[0];
+document.addEventListener('change', async e => { if (e.target.id !== 'cs-sig' || !e.target.files?.[0] || !S.owner) return; const f = e.target.files[0];
   try { if (!/^image\//.test(f.type)) throw new Error('Choose an image'); const img = await vsImage(URL.createObjectURL(f)); const s = Math.min(1, 600 / img.width), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); S.sigDraft = c.toDataURL('image/png'); if (S.sigDraft.length > 400000) throw new Error('That image is too large — crop it to just the signature'); render(); } catch (er) { S.sigDraft = null; toast(er.message, true); } });
 document.addEventListener('click', async e => { const t = e.target.closest?.('[data-act^="rl"]'); if (!t || !S.staff) return; const a = t.dataset.act;
   try {
@@ -3335,7 +3314,7 @@ function avatarGenerator(){
     <p class="note">Use only AI-generated, fictional people — never a photo of a real person without their written consent. Check the result looks natural before using it.</p></details>`;
 }
 document.addEventListener('click', async e => {
-  const op = e.target.closest?.('[data-agopen]'); if (op) { const p = ($('agPrompt')?.value || '').trim() || avatarPrompt(); if ($('agPrompt') && !$('agPrompt').value.trim()) $('agPrompt').value = p; try { await navigator.clipboard.writeText(p); toast('Prompt copied — paste it there, then download the image.'); } catch { toast('Copy the prompt from the box and paste it there.'); } return; }
+  const op = e.target.closest?.('[data-agopen]'); if (op) { if (!S.staff) return; const p = ($('agPrompt')?.value || '').trim() || avatarPrompt(); if ($('agPrompt') && !$('agPrompt').value.trim()) $('agPrompt').value = p; try { await navigator.clipboard.writeText(p); toast('Prompt copied — paste it there, then download the image.'); } catch { toast('Copy the prompt from the box and paste it there.'); } return; }
   const t = e.target.closest?.('[data-act="pelib"],[data-act="peaddlib"],[data-act="agpolish"],[data-act="agshow"]'); if (!t || !S.staff) return;
   const a = t.dataset.act;
   try {
@@ -5124,7 +5103,7 @@ document.addEventListener('click', async e => { const t = e.target.closest?.('[d
       const q = ($('gr-q')?.value || '').trim(); if (!q) return toast('Enter search terms first.', true);
       S.grQ = q; S.grSrc = $('gr-src')?.value || 'all'; S.grBusy = true; S.grSearched = false; render();
       try {
-        const resp = await fetch(`/api/resources/search?source=${encodeURIComponent(S.grSrc)}&q=${encodeURIComponent(q)}`);
+        const resp = await fetch(`/api/resources/search?source=${encodeURIComponent(S.grSrc)}&q=${encodeURIComponent(q)}`, { headers: apiHdrs() });
         const data = await resp.json();
         if (!resp.ok) throw new Error(data?.error || 'Search failed');
         S.grHits = data.results || []; S.grSearched = true;
@@ -5637,8 +5616,8 @@ function departmentsView(){
   <div class="card" style="margin:12px 0"><div class="row"><h3>Assign courses</h3><div class="actions">${ds.length && unassigned ? `<button class="btn ghost sm" data-dpt="guess">Suggest for ${unassigned} unassigned</button>` : ''}<button class="btn sm" data-dpt="assign" ${ds.length ? '' : 'disabled'}>Save assignments</button></div></div>
     ${ds.length ? `<div class="table-wrap"><table class="stack"><thead><tr><th>Course</th><th>Status</th><th>Category</th><th>Department</th></tr></thead><tbody>${cs.map(c => { const v = DEPT.pick[c.id] ?? c.dept ?? ''; return `<tr><td><strong>${esc(c.title)}</strong></td><td>${esc(statusOf(c))}</td><td>${esc(c.category || '')}</td><td><select data-dsel="${esc(c.id)}" aria-label="Department for ${esc(c.title)}"><option value="">— not assigned —</option>${ds.map(d => `<option value="${esc(d.id)}" ${v === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>${DEPT.pick[c.id] !== undefined && DEPT.pick[c.id] !== (c.dept || '') ? ' <span class="note">changed</span>' : ''}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="note">Add departments first.</p>'}</div>`;
 }
-document.addEventListener('change', e => { const s = e.target.closest?.('[data-dsel]'); if (s) DEPT.pick[s.dataset.dsel] = s.value; });
-document.addEventListener('click', async e => { const b = e.target.closest?.('[data-dpt]'); if (!b) return; const w = b.dataset.dpt, ds = deptList().map(d => ({...d}));
+document.addEventListener('change', e => { if (!S.staff) return; const s = e.target.closest?.('[data-dsel]'); if (s) DEPT.pick[s.dataset.dsel] = s.value; });
+document.addEventListener('click', async e => { const b = e.target.closest?.('[data-dpt]'); if (!b || !S.staff) return; const w = b.dataset.dpt, ds = deptList().map(d => ({...d}));
   const saveList = async (list, msg) => { if (!S.isOwner) return toast('Only the owner can change departments.', true); await write(() => db.doc('config/departments').set({list, updatedAt:Date.now(), by:S.uid}), msg); };
   const readEdits = () => ds.forEach((d, i) => { const n = $('dn-' + i)?.value.trim(); if (n) d.name = n.slice(0, 80); d.desc = ($('dd-' + i)?.value || '').trim().slice(0, 200); d.icon = ($('di-' + i)?.value || '').trim().slice(0, 4); d.head = ($('dhd-' + i)?.value || '').trim().slice(0, 80); });
   if (w === 'add') { const n = $('dnew').value.trim(); if (!n) return toast('Type a department name.', true); if (ds.some(d => d.name.toLowerCase() === n.toLowerCase())) return toast('That department already exists.', true); readEdits(); await saveList([...ds, {id:deptSlug(n), name:n.slice(0, 80), icon:$('dnewi').value.trim().slice(0, 4) || '🏛', desc:'', head:''}], 'Department added.'); }
@@ -6254,7 +6233,7 @@ function aiEditor(){
     ${aiePreview()}</div>
   ${c && revs.length ? `<div class="card" style="margin:12px 0"><h3>Undo</h3><p class="note">Saved versions of “${esc(c.title)}”: ${revs.length}. The newest was saved ${esc(fmtDate(revs[revs.length - 1].at))}.</p><button class="btn ghost sm" data-aie="undo">Restore the version before the last change</button></div>` : ''}`;
 }
-document.addEventListener('change', e => { const t = e.target;
+document.addEventListener('change', e => { if (!S.staff) return; const t = e.target;
   if (t.id === 'aie-c') { AIE.cid = t.value; AIE.lids = null; AIE.answer = ''; AIE.pick = {}; render(); }
   else if (t.id === 'aie-t') { AIE.task = t.value; render(); }
   else if (t.id === 'aie-keep') { AIE.keep = t.checked; AIE.pick = {}; render(); }
@@ -8678,7 +8657,7 @@ async function ingestLink(){
   try {
     const resp = await fetch('/api/ingest/url', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: apiHdrs({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ url }),
     });
     const data = await resp.json();
@@ -8712,7 +8691,7 @@ async function ingestLink(){
 /* ---------- events ---------- */
 function openCourse(id){
   const c = course(id), p = S.prog[id];
-  if (!c) return toast('Course not found.', true);
+  if (!c || (statusOf(c) !== 'published' && !S.staff)) return toast(c ? 'This course is not published yet.' : 'Course not found.', true);
   if (tts?.active()) tts.stop().catch(()=>{});
   if ($('vid')?.open) $('vid').close();
   if ($('pkgdlg')?.open) $('pkgdlg').close();
@@ -8735,15 +8714,18 @@ document.addEventListener('click', async e => {
   else if (a === 'enroll') { const st = enrolState(course(v) || {id:v}); if (!st.can) return toast(st.why || 'You can’t enroll yet.', true); await saveProg(v, {completed:[], scores:{}, enrolledAt:Date.now(), updatedAt:Date.now()}); toast('Enrolled — enjoy the course!'); openCourse(v); }
   else if (a === 'submit') submitLesson();
   else if (a === 'launch') launchPkg();
-  else if (a === 'impai') importAI();
-  else if (a === 'imphead') importHeadings();
-  else if (a === 'imppkg') importPackage();
-  else if (a === 'replpick') S.replIdx = li;
-  else if (a === 'impnow') { importPackage(); saveDraft(true); }
-  else if (a === 'impjson') importJSON();
-  else if (a === 'impbook') { if (!S.imp?.text) return toast('Load a book document first.', true); openBookFromText({title:S.imp.title || S.imp.name.replace(/\.[^.]+$/, ''), author:S.imp.author || '', license:S.imp.license || 'Own work', text:S.imp.text, file:S._impFile || null}); }
-  else if (a === 'impmedia') { importHeadings(); saveDraft(true); }
-  else if (a === 'impclear') { S.imp = null; render(); }
+  else if (['impai','imphead','imppkg','replpick','impnow','impjson','impbook','impmedia','impclear'].includes(a)) {
+    if (!canTab('studio') && !canTab('books')) return toast('Admin control required.', true);
+    if (a === 'impai') importAI();
+    else if (a === 'imphead') importHeadings();
+    else if (a === 'imppkg') importPackage();
+    else if (a === 'replpick') S.replIdx = li;
+    else if (a === 'impnow') { importPackage(); saveDraft(true); }
+    else if (a === 'impjson') importJSON();
+    else if (a === 'impbook') { if (!S.imp?.text) return toast('Load a book document first.', true); openBookFromText({title:S.imp.title || S.imp.name.replace(/\.[^.]+$/, ''), author:S.imp.author || '', license:S.imp.license || 'Own work', text:S.imp.text, file:S._impFile || null}); }
+    else if (a === 'impmedia') { importHeadings(); saveDraft(true); }
+    else if (a === 'impclear') { S.imp = null; render(); }
+  }
 });
 async function submitLesson(){
     const c = course(S.cid), l = curLesson(), p = S.prog[c.id]; if (!l || !p) return;
@@ -8768,9 +8750,9 @@ document.addEventListener('click', async e => {
     if (await write(() => db.doc('claims/' + S.uid).set({items}), 'Requested — the Academy will sign your credential.')) { S.myClaims = {items}; render(); } }
   else if (a === 'credjson') { const st = credStatus(v), [, b] = st.jwt.split('.'), body = JSON.parse(new TextDecoder().decode(unb64u(b)));
     deliver(`credential-${course(v)?.title.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40) || 'llva'}.json`, JSON.stringify({...body.vc, proof:{type:'JWT', jwt:st.jwt}}, null, 2)); }
-  else if (a === 'issuerset') write(setupIssuer, 'Signing key created. You can now issue credentials.');
-  else if (a === 'credissue') { const cl = S.claims.find(x => x.id === v), it = cl?.items?.[t.dataset.c]; if (it) write(() => issueCredential(v, t.dataset.c, it.name), 'Credential signed and issued.'); }
-  else if (a === 'credrevoke') write(() => db.doc('creds/' + v).update({revoked:true}), 'Credential revoked.');
+  else if (a === 'issuerset') { if (!S.owner) return toast('Only the admin owner can configure credentials.', true); write(setupIssuer, 'Signing key created. You can now issue credentials.'); }
+  else if (a === 'credissue') { if (!canTab('creds')) return toast('Admin control required.', true); const cl = S.claims.find(x => x.id === v), it = cl?.items?.[t.dataset.c]; if (it) write(() => issueCredential(v, t.dataset.c, it.name), 'Credential signed and issued.'); }
+  else if (a === 'credrevoke') { if (!canTab('creds')) return toast('Admin control required.', true); write(() => db.doc('creds/' + v).update({revoked:true}), 'Credential revoked.'); }
   else if (a === 'verify') verifyInput();
   else if (a === 'verifyid') { S.vin = v; verifyInput(); }
   else if (a === 'exp') exportReport(v);
@@ -8799,8 +8781,8 @@ document.addEventListener('click', async e => {
   else if (a === 'runpy') { const l = curLesson(), x = l.code[+t.dataset.i], k = v; S.pyout[k] = {busy:true}; render();
     const r = await runPy(S.code[k] ?? x.src); S.pyout[k] = r; render(); }
   else if (a === 'resetcode') { delete S.code[v]; delete S.pyout[v]; render(); }
-  else if (a === 'addcode') { (S.d.lessons[li].code ||= []).push({id:gid('x'), title:'', src:'print("Hello from Python")'}); render(); }
-  else if (a === 'delcode') { S.d.lessons[li].code.splice(Number(v), 1); render(); }
+  else if (a === 'addcode') { if (!canTab('studio')) return; (S.d.lessons[li].code ||= []).push({id:gid('x'), title:'', src:'print("Hello from Python")'}); render(); }
+  else if (a === 'delcode') { if (!canTab('studio')) return; S.d.lessons[li].code.splice(Number(v), 1); render(); }
   else if (a === 'askhuman') { const q = [...S.turns].reverse().find(x => x.role === 'user'); S.iq = q ? q.content : ''; render(); $('iq')?.focus(); }
   else if (a === 'goto') { openCourse(v); S.lid = t.dataset.l2; S.answers = {}; S.result = null; render(); }
   else if (a === 'mood') { S.mood = Number(v); render(); }
@@ -8827,22 +8809,22 @@ document.addEventListener('click', async e => {
     write(() => db.doc('talk/' + by).set({posts:mine}), 'Post deleted.'); }
   else if (a === 'video') openVideo();
   else if (a === 'genpts') genPoints();
-  else if (a === 'savepts') { const c = course(S.cid), l = curLesson(); write(() => db.collection('courses').doc(c.id).update({lessons:lessonsOf(c).map(x => x.id === l.id ? {...x, points:S.pts[l.id]} : x)}), 'Key points saved.'); }
+  else if (a === 'savepts') { if (!canTab('studio')) return; const c = course(S.cid), l = curLesson(); if (!c || !canManage(c)) return toast('Permission required.', true); write(() => db.collection('courses').doc(c.id).update({lessons:lessonsOf(c).map(x => x.id === l.id ? {...x, points:S.pts[l.id]} : x)}), 'Key points saved.'); }
   else if (a === 'stopask') askCtl?.abort();
   else if (a === 'cert') certificate(v);
-  else if (a === 'new') { S.d = blankD(); render(); scrollTo(0,0); }
-  else if (a === 'edit') { S.d = toDraft(course(v)); render(); scrollTo(0,0); }
-  else if (a === 'cancel') { S.d = null; render(); }
-  else if (a === 'gencourse') genCourse();
-  else if (a === 'addl') { S.d.lessons.push(blankL()); render(); }
-  else if (a === 'dell') { S.d.lessons.splice(li, 1); render(); }
-  else if (a === 'up') { const L = S.d.lessons; [L[li-1], L[li]] = [L[li], L[li-1]]; render(); }
-  else if (a === 'addq') { S.d.lessons[li].quiz.push(blankQ()); render(); }
-  else if (a === 'delq') { S.d.lessons[li].quiz.splice(Number(v), 1); render(); }
-  else if (a === 'aipts') aiLesson(li, 'pts');
-  else if (a === 'aiquiz') aiLesson(li, 'quiz');
-  else if (a === 'savedraft') saveDraft(false);
-  else if (a === 'submitc') { const c = course(v); { const lc = licenseCheck(c); if (!lc.ok) return toast(lc.why, true); const mp = courseMediaProblem(c); if (mp) return toast(mp, true); } write(() => db.collection('courses').doc(v).update(S.levels === 0 ? {status:'published', published:true, approvals:[{by:S.uid, at:Date.now(), auto:true}], required:0, rejection:null} : {status:'pending', approvals:[], required:S.levels, rejection:null}), S.levels === 0 ? 'Course published.' : 'Submitted for approval.'); }
+  else if (a === 'new') { if (!canTab('studio')) return toast('Admin control required.', true); S.d = blankD(); render(); scrollTo(0,0); }
+  else if (a === 'edit') { if (!canTab('studio')) return toast('Admin control required.', true); const c = course(v); if (!c || !canManage(c)) return toast('Permission required.', true); S.d = toDraft(c); render(); scrollTo(0,0); }
+  else if (a === 'cancel') { if (!canTab('studio')) return; S.d = null; render(); }
+  else if (a === 'gencourse') { if (!canTab('studio')) return toast('Admin control required.', true); genCourse(); }
+  else if (a === 'addl') { if (!canTab('studio')) return; S.d.lessons.push(blankL()); render(); }
+  else if (a === 'dell') { if (!canTab('studio')) return; S.d.lessons.splice(li, 1); render(); }
+  else if (a === 'up') { if (!canTab('studio')) return; const L = S.d.lessons; [L[li-1], L[li]] = [L[li], L[li-1]]; render(); }
+  else if (a === 'addq') { if (!canTab('studio')) return; S.d.lessons[li].quiz.push(blankQ()); render(); }
+  else if (a === 'delq') { if (!canTab('studio')) return; S.d.lessons[li].quiz.splice(Number(v), 1); render(); }
+  else if (a === 'aipts') { if (!canTab('studio')) return; aiLesson(li, 'pts'); }
+  else if (a === 'aiquiz') { if (!canTab('studio')) return; aiLesson(li, 'quiz'); }
+  else if (a === 'savedraft') { if (!canTab('studio')) return toast('Admin control required.', true); saveDraft(false); }
+  else if (a === 'submitc') { if (!canTab('studio')) return toast('Admin control required.', true); const c = course(v); if (!c || !canManage(c)) return toast('Permission required.', true); { const lc = licenseCheck(c); if (!lc.ok) return toast(lc.why, true); const mp = courseMediaProblem(c); if (mp) return toast(mp, true); } write(() => db.collection('courses').doc(v).update(S.levels === 0 ? {status:'published', published:true, approvals:[{by:S.uid, at:Date.now(), auto:true}], required:0, rejection:null} : {status:'pending', approvals:[], required:S.levels, rejection:null}), S.levels === 0 ? 'Course published.' : 'Submitted for approval.'); }
   else if (a === 'approve') {
     if (!canTab('approvals')) return toast('Admin control required.', true);
     const c = course(v), ap = c.approvals || [];
@@ -8859,9 +8841,9 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'override') { if (!S.isOwner) return toast('Only the admin owner can escalate & publish.', true); const c = course(v); { const lc = licenseCheck(c); if (!lc.ok) return toast('Can’t publish yet: ' + lc.why, true); } write(() => db.collection('courses').doc(v).update({status:'published', published:true, approvals:[...(c.approvals||[]), {by:S.uid, at:Date.now(), override:true}]}), 'Escalated and published.'); }
   else if (a === 'copy' || a === 'copyout') { try { await navigator.clipboard.writeText(a === 'copy' ? promptText(v) : S.lab[v].text); toast('Copied.'); } catch { toast('Copy was blocked — select the text and copy it.', true); } }
-  else if (a === 'run') runPrompt(v);
-  else if (a === 'analyse') analyseEvidence();
-  else if (a === 'restorecancel') { S.restoreAsk = null; render(); }
+  else if (a === 'run') { if (!canTab('prompts')) return; runPrompt(v); }
+  else if (a === 'analyse') { if (!canTab('autopilot')) return; analyseEvidence(); }
+  else if (a === 'restorecancel') { if (!canTab('studio')) return; S.restoreAsk = null; render(); }
   else if (a === 'payok' || a === 'payno') { if (!canTab('regs') && !canTab('revenue')) return toast('Admin control required.', true); const at = Number(t.dataset.at); if (a === 'payok' && !confirm2('pay' + v + at, 'Click again to confirm you found this payment — access will be switched on.')) return; S.busy = true; try { toast(await decidePay(v, at, a === 'payok')); } catch { toast('That didn’t work — nothing was changed.', true); } S.busy = false; render(); }
   else if (a === 'regcfg') { if (!S.owner) return toast('Only the admin owner can change registration rules.', true);
     const cfg = {...regCfg(), required:$('rc-req').checked, instructorRequired:$('rc-ireq') ? $('rc-ireq').checked : true, enrol:$('rc-enrol').value, telebirr:String($('rc-tb').value||'').trim().slice(0, 20), payName:String($('rc-tbn').value||'').trim().slice(0, 80), payNote:String($('rc-note').value||'').trim().slice(0, 200)};
@@ -8881,56 +8863,56 @@ document.addEventListener('click', async e => {
   else if (a === 'asksend') askSubmit(v);
   else if (a === 'focustoggle') { const on = !S.wb?.focus; await saveWb({focus:on}); try { localStorage.setItem('llva-focus', on ? '1' : '0'); } catch {} toast(on ? 'Focus mode on — no offers anywhere until you turn it off.' : 'Focus mode off.'); render(); }
   else if (a === 'distract') { (S.clk.fb ||= []).push({offer:v, slot:t.dataset.slot, at:Date.now()}); S.clk.fb = S.clk.fb.slice(-50); clkDirty = true; pushClk(); (S.paused ||= {})[v] = true; toast('Thanks — we’ve hidden it for you and told the Academy.'); render(); }
-  else if (a === 'monexp') monExport(v);
-  else if (a === 'rulesave') { const rules = {}; document.querySelectorAll('[data-rule]').forEach(x => { const [k, tr] = x.dataset.rule.split('|'); (rules[k] ||= {})[tr] = x.value.split(/[,→>]/).map(s => s.trim().toLowerCase()).filter(m => MON_MODELS[m]); });
+  else if (a === 'monexp') { if (!canTab('revenue')) return; monExport(v); }
+  else if (a === 'rulesave') { if (!S.owner) return toast('Only the admin owner can change routing rules.', true); const rules = {}; document.querySelectorAll('[data-rule]').forEach(x => { const [k, tr] = x.dataset.rule.split('|'); (rules[k] ||= {})[tr] = x.value.split(/[,→>]/).map(s => s.trim().toLowerCase()).filter(m => MON_MODELS[m]); });
     write(() => db.doc('config/monet').set({...monCfg(), rules, sessCap:Math.min(20, Math.max(1, parseInt($('mon-sess')?.value)||6))}), 'Routing rules saved.').then(ok => ok && logDeploy({file:'routing rules', format:'settings', mode:'revenue', outcome:'saved'})); }
-  else if (a === 'pgnew') { S.progEd = {}; render(); }
-  else if (a === 'pgedit') { S.progEd = {...(S.programs.find(g => g.id === v) || {})}; render(); }
-  else if (a === 'pgcancel') { S.progEd = null; render(); }
-  else if (a === 'flagok' || a === 'flagno') setClickStatus(v, a === 'flagok' ? 'valid' : 'invalid');
+  else if (a === 'pgnew') { if (!canTab('revenue')) return; S.progEd = {}; render(); }
+  else if (a === 'pgedit') { if (!canTab('revenue')) return; S.progEd = {...(S.programs.find(g => g.id === v) || {})}; render(); }
+  else if (a === 'pgcancel') { if (!canTab('revenue')) return; S.progEd = null; render(); }
+  else if (a === 'flagok' || a === 'flagno') { if (!canTab('revenue')) return; setClickStatus(v, a === 'flagok' ? 'valid' : 'invalid'); }
   else if (a === 'consent') { await saveWb({adConsent:v}); toast(v === 'personal' ? 'Thanks — offers may now match your courses and goals.' : 'Offers will only match the page you are on.'); render(); }
   else if (a === 'focuson') { focusLocal(true); await saveWb({focus:true}); toast('Focus mode on — no offers. Turn it off in My learning.'); render(); }
   else if (a === 'whyoffer') { S.whyOffer = S.whyOffer === v ? null : v; render(); }
   else if (a === 'clkclear') { S.clk = {imps:S.clk.imps, pv:S.clk.pv, events:[]}; clkDirty = true; await pushClk(); toast('Your offer-click history was deleted.'); render(); }
-  else if (a === 'monsave') { const g = id => $(id); const cfg = {...monCfg(), enabled:g('mon-enabled').checked, youth:g('mon-youth').checked, maxPerPage:Math.min(3, Math.max(0, parseInt(g('mon-max').value)||0)), capPerDay:Math.min(10, Math.max(1, parseInt(g('mon-cap').value)||1)), quietFrom:Math.min(23, Math.max(0, parseInt(g('mon-qf').value)||0)), quietTo:Math.min(23, Math.max(0, parseInt(g('mon-qt').value)||0)), currency:(g('mon-cur').value || 'USD').toUpperCase().slice(0,3), models:Object.fromEntries([...document.querySelectorAll('[data-monmodel]')].map(x => [x.dataset.monmodel, x.checked]))};
+  else if (a === 'monsave') { if (!S.owner) return toast('Only the admin owner can change monetisation settings.', true); const g = id => $(id); const cfg = {...monCfg(), enabled:g('mon-enabled').checked, youth:g('mon-youth').checked, maxPerPage:Math.min(3, Math.max(0, parseInt(g('mon-max').value)||0)), capPerDay:Math.min(10, Math.max(1, parseInt(g('mon-cap').value)||1)), quietFrom:Math.min(23, Math.max(0, parseInt(g('mon-qf').value)||0)), quietTo:Math.min(23, Math.max(0, parseInt(g('mon-qt').value)||0)), currency:(g('mon-cur').value || 'USD').toUpperCase().slice(0,3), models:Object.fromEntries([...document.querySelectorAll('[data-monmodel]')].map(x => [x.dataset.monmodel, x.checked]))};
     try { const st = monStats(), G = st.group(e => e.model || 'sales'); cfg.epc = Object.fromEntries(Object.entries(G).filter(([,g]) => g.valid >= 20).map(([k,g]) => [k, +(g.earn / g.valid).toFixed(3)])); } catch {}
     write(() => db.doc('config/monet').set(cfg), 'Monetisation settings saved.').then(ok => ok && logDeploy({file:'monetisation settings', format:'settings', mode:'revenue', outcome:cfg.enabled ? 'enabled' : 'disabled'})); }
-  else if (a === 'ofnew') { S.offerEd = {model:'affiliate', placements:['catalog'], subParam:'subid', payType:'cpa', active:true}; render(); }
-  else if (a === 'ofedit') { S.offerEd = JSON.parse(JSON.stringify(S.offers.find(o => o.id === v) || {})); render(); }
-  else if (a === 'ofcancel') { S.offerEd = null; render(); }
-  else if (a === 'ofdel') write(() => db.doc('offers/' + v).delete(), 'Offer deleted.');
-  else if (a === 'reconimp') importRecon();
-  else if (a === 'grant') { const u = $('gr-u').value, cid = $('gr-c').value; const cur = (await db.doc('grants/' + u).get().catch(() => null))?.data?.() || {};
+  else if (a === 'ofnew') { if (!canTab('revenue')) return; S.offerEd = {model:'affiliate', placements:['catalog'], subParam:'subid', payType:'cpa', active:true}; render(); }
+  else if (a === 'ofedit') { if (!canTab('revenue')) return; S.offerEd = JSON.parse(JSON.stringify(S.offers.find(o => o.id === v) || {})); render(); }
+  else if (a === 'ofcancel') { if (!canTab('revenue')) return; S.offerEd = null; render(); }
+  else if (a === 'ofdel') { if (!canTab('revenue')) return; write(() => db.doc('offers/' + v).delete(), 'Offer deleted.'); }
+  else if (a === 'reconimp') { if (!canTab('revenue')) return; importRecon(); }
+  else if (a === 'grant') { if (!canTab('revenue')) return toast('Admin control required.', true); const u = $('gr-u').value, cid = $('gr-c').value; const cur = (await db.doc('grants/' + u).get().catch(() => null))?.data?.() || {};
     write(() => db.doc('grants/' + u).set(cid === '*' ? {...cur, all:true, at:Date.now(), by:S.uid} : {...cur, courses:{...(cur.courses||{}), [cid]:true}, at:Date.now(), by:S.uid}), 'Access granted.').then(ok => ok && logDeploy({file:nameOf(u) || u, format:'premium access', mode:'revenue', outcome:'granted', courseId:cid === '*' ? '' : cid})); }
-  else if (a === 'askgo') askSubmit(v);
-  else if (a === 'askback') { S.askStep[v] = null; render(); }
-  else if (a === 'asklater') { const q = askList().find(x => x.id === v); write(() => db.doc('asks/' + v).set({status:'snoozed', until:Date.now() + 7 * DAYMS, at:Date.now(), by:S.uid, title:q?.title || ''}), 'Okay — I’ll ask again in a week. Nothing changes meanwhile.'); }
-  else if (a === 'askreopen') write(() => db.doc('asks/' + v).delete(), 'Question reopened.');
-  else if (a === 'dzmode') { S.dzMode = v; render(); }
-  else if (a === 'dzmake') makeDesign();
-  else if (a === 'dzreview') { S.dzc ||= $('dzc')?.value || ''; reviewCourse(); }
-  else if (a === 'dzcourse') designToCourse();
-  else if (a === 'dzcopy') { try { await navigator.clipboard.writeText(S.dzOut); toast('Copied.'); } catch { toast('Copy was blocked — select the text and copy it.', true); } }
-  else if (a === 'dzdl') deliver((String(S.dz.topic||'learning-design').toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40) || 'learning-design') + '.md', `# ${S.dz.topic}\n\n${DZ_FIELDS.map(([k,l]) => `- **${l}:** ${S.dz[k]||'—'}`).join('\n')}\n\n${S.dzOut}`);
-  else if (a === 'dzsave') { const id = S.dzSaved || gid('dz'); if (await write(() => db.doc('designs/' + id).set({at:Date.now(), by:S.uid, title:String(S.dz.topic||'Learning design').slice(0,150), brief:{...S.dz}, text:S.dzOut.slice(0, 200000)}), 'Saved to the shared library.')) { S.dzSaved = id; render(); } }
-  else if (a === 'dzopen') { const x = S.designs.find(y => y.id === v); if (x) { S.dz = {...dzDefault(), ...(x.brief||{})}; S.dzOut = x.text || ''; S.dzSaved = x.id; S.dzMode = 'new'; render(); scrollTo(0,0); } }
-  else if (a === 'dzdel') write(() => db.doc('designs/' + v).delete(), 'Design deleted.');
+  else if (a === 'askgo') { if (!canTab('questions')) return; askSubmit(v); }
+  else if (a === 'askback') { if (!canTab('questions')) return; S.askStep[v] = null; render(); }
+  else if (a === 'asklater') { if (!canTab('questions')) return; const q = askList().find(x => x.id === v); write(() => db.doc('asks/' + v).set({status:'snoozed', until:Date.now() + 7 * DAYMS, at:Date.now(), by:S.uid, title:q?.title || ''}), 'Okay — I’ll ask again in a week. Nothing changes meanwhile.'); }
+  else if (a === 'askreopen') { if (!canTab('questions')) return; write(() => db.doc('asks/' + v).delete(), 'Question reopened.'); }
+  else if (a === 'dzmode') { if (!canTab('design')) return; S.dzMode = v; render(); }
+  else if (a === 'dzmake') { if (!canTab('design')) return; makeDesign(); }
+  else if (a === 'dzreview') { if (!canTab('design')) return; S.dzc ||= $('dzc')?.value || ''; reviewCourse(); }
+  else if (a === 'dzcourse') { if (!canTab('design')) return; designToCourse(); }
+  else if (a === 'dzcopy') { if (!canTab('design')) return; try { await navigator.clipboard.writeText(S.dzOut); toast('Copied.'); } catch { toast('Copy was blocked — select the text and copy it.', true); } }
+  else if (a === 'dzdl') { if (!canTab('design')) return; deliver((String(S.dz.topic||'learning-design').toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40) || 'learning-design') + '.md', `# ${S.dz.topic}\n\n${DZ_FIELDS.map(([k,l]) => `- **${l}:** ${S.dz[k]||'—'}`).join('\n')}\n\n${S.dzOut}`); }
+  else if (a === 'dzsave') { if (!canTab('design')) return; const id = S.dzSaved || gid('dz'); if (await write(() => db.doc('designs/' + id).set({at:Date.now(), by:S.uid, title:String(S.dz.topic||'Learning design').slice(0,150), brief:{...S.dz}, text:S.dzOut.slice(0, 200000)}), 'Saved to the shared library.')) { S.dzSaved = id; render(); } }
+  else if (a === 'dzopen') { if (!canTab('design')) return; const x = S.designs.find(y => y.id === v); if (x) { S.dz = {...dzDefault(), ...(x.brief||{})}; S.dzOut = x.text || ''; S.dzSaved = x.id; S.dzMode = 'new'; render(); scrollTo(0,0); } }
+  else if (a === 'dzdel') { if (!canTab('design')) return; write(() => db.doc('designs/' + v).delete(), 'Design deleted.'); }
   else if (a === 'offpack') offlinePack(course(v));
-  else if (a === 'propbuild') buildProposal(v);
-  else if (a === 'propdecline') write(() => db.doc('proposals/' + v).update({status:'declined', decidedBy:S.uid, decidedAt:Date.now()}), 'Proposal declined.');
-  else if (a === 'improve') { S.impc ||= $('impc')?.value || ''; proposeImprovements(); }
-  else if (a === 'impab' || a === 'impapply') { const x = S.improve.find(y => y.id === v); if (!x) return;
+  else if (a === 'propbuild') { if (!canTab('autopilot')) return; buildProposal(v); }
+  else if (a === 'propdecline') { if (!canTab('autopilot')) return; write(() => db.doc('proposals/' + v).update({status:'declined', decidedBy:S.uid, decidedAt:Date.now()}), 'Proposal declined.'); }
+  else if (a === 'improve') { if (!canTab('autopilot')) return; S.impc ||= $('impc')?.value || ''; proposeImprovements(); }
+  else if (a === 'impab' || a === 'impapply') { if (!canTab('autopilot')) return; const x = S.improve.find(y => y.id === v); if (!x) return;
     if (!confirm2(a + v, a === 'impab' ? 'Half of learners will see the rewrite. Click again to start the test.' : 'Every learner will see the rewrite. Click again to apply it.')) return;
     const ok = await applyLessonChange(x.courseId, x.lessonId, l => a === 'impab' ? {...l, ab:{content:x.proposal.content, startedAt:Date.now(), from:v}} : (({ab, ...r}) => ({...r, content:x.proposal.content}))(l), a === 'impab' ? 'A/B test started — half of learners now see the new version.' : 'Change applied. You can roll back from the course editor.');
     if (ok) { db.doc('improve/' + v).update({status:a === 'impab' ? 'testing' : 'applied', decidedBy:S.uid, decidedAt:Date.now()}).catch(() => {}); logDeploy({file:course(x.courseId)?.title || '', format:'lesson improvement', mode:'autopilot', outcome:a === 'impab' ? 'A/B test' : 'applied', courseId:x.courseId}); } }
-  else if (a === 'impdecline') write(() => db.doc('improve/' + v).update({status:'declined', decidedBy:S.uid, decidedAt:Date.now()}), 'Declined.');
-  else if (a === 'abadopt' || a === 'abstop') { const lid = t.dataset.l; if (a === 'abadopt' && !confirm2(a + v + lid, 'Every learner will see version B. Click again to adopt it.')) return; applyLessonChange(v, lid, l => { const {ab, ...r} = l; return a === 'abadopt' ? {...r, content:ab.content} : r; }, a === 'abadopt' ? 'Version B adopted for everyone.' : 'Test stopped — everyone sees version A.').then(ok => { if (ok) logDeploy({file:course(v)?.title || '', format:'A/B test', mode:'autopilot', outcome:a === 'abadopt' ? 'B adopted' : 'stopped', courseId:v}); }); }
-  else if (a === 'rate') { const x = S.scenarios.find(y => y.id === v); if (x) write(() => db.doc('scenarios/' + v).update({ratings:{...(x.ratings||{}), [S.uid]:{v:Number(t.dataset.r), at:Date.now()}}}), 'Rating saved.'); }
-  else if (a === 'scen') draftScenarios();
-  else if (a === 'impfeed') importFeed();
-  else if (a === 'linkact') linkActivity();
-  else if (a === 'linkingest') ingestLink();
-  else if (a === 'restore') { const c = course(v), revs = c?.revisions || []; if (!revs.length) return; const last = revs[revs.length-1];
+  else if (a === 'impdecline') { if (!canTab('autopilot')) return; write(() => db.doc('improve/' + v).update({status:'declined', decidedBy:S.uid, decidedAt:Date.now()}), 'Declined.'); }
+  else if (a === 'abadopt' || a === 'abstop') { if (!canTab('autopilot')) return; const lid = t.dataset.l; if (a === 'abadopt' && !confirm2(a + v + lid, 'Every learner will see version B. Click again to adopt it.')) return; applyLessonChange(v, lid, l => { const {ab, ...r} = l; return a === 'abadopt' ? {...r, content:ab.content} : r; }, a === 'abadopt' ? 'Version B adopted for everyone.' : 'Test stopped — everyone sees version A.').then(ok => { if (ok) logDeploy({file:course(v)?.title || '', format:'A/B test', mode:'autopilot', outcome:a === 'abadopt' ? 'B adopted' : 'stopped', courseId:v}); }); }
+  else if (a === 'rate') { if (!canTab('autopilot')) return; const x = S.scenarios.find(y => y.id === v); if (x) write(() => db.doc('scenarios/' + v).update({ratings:{...(x.ratings||{}), [S.uid]:{v:Number(t.dataset.r), at:Date.now()}}}), 'Rating saved.'); }
+  else if (a === 'scen') { if (!canTab('autopilot')) return; draftScenarios(); }
+  else if (a === 'impfeed') { if (!canTab('studio')) return; importFeed(); }
+  else if (a === 'linkact') { if (!canTab('studio')) return; linkActivity(); }
+  else if (a === 'linkingest') { if (!canTab('studio')) return; ingestLink(); }
+  else if (a === 'restore') { if (!canTab('studio')) return; const c = course(v), revs = c?.revisions || []; if (!revs.length) return; const last = revs[revs.length-1];
     if (S.restoreAsk !== v) { S.restoreAsk = v; render(); return; } S.restoreAsk = null;
     const up = {lessons:last.lessons, updatedAt:Date.now()}; fitRevs(up, [...revs.slice(0, -1), {at:Date.now(), by:S.uid, lessons:lessonsOf(c), note:'before rollback'}], c);
     if (await write(() => db.collection('courses').doc(v).update(up), 'Rolled back. The version you replaced is kept, so you can undo this.')) { logDeploy({file:c.title, format:'rollback', mode:'manual', outcome:'rolled back', courseId:v}); S.d = toDraft({...c, lessons:last.lessons}); render(); } }
@@ -8939,31 +8921,31 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
   if (d.act === 'answer') { S.answers[d.q] = Number(d.v); S.result = null; render(); }
-  else if (d.act === 'key') S.d.lessons[Number(d.l)].quiz[Number(d.q)].answer = Number(d.v);
-  else if (t.id === 'replfile') { const f = t.files?.[0]; t.value = ''; if (f && S.d) replacePkg(S.replIdx || 0, f); }
-  else if (t.id === 'file') { const f = t.files?.[0]; if (f) readUpload(f); t.value = ''; }
-  else if (d.act === 'export') { if (t.value) exportFile(course(d.v), t.value); t.value = ''; }
+  else if (d.act === 'key') { if (!canTab('studio')) return; S.d.lessons[Number(d.l)].quiz[Number(d.q)].answer = Number(d.v); }
+  else if (t.id === 'replfile') { if (!canTab('studio')) { t.value = ''; return; } const f = t.files?.[0]; t.value = ''; if (f && S.d) replacePkg(S.replIdx || 0, f); }
+  else if (t.id === 'file') { if (!canTab('studio')) { t.value = ''; return; } const f = t.files?.[0]; if (f) readUpload(f); t.value = ''; }
+  else if (d.act === 'export') { if (!canTab('studio')) return; if (t.value) exportFile(course(d.v), t.value); t.value = ''; }
   else if (t.id === 'wbhelp') S.wbhelp = t.checked;
   else if (t.id === 'tlang') S.tlang = t.value;
   else if (t.id === 'citeStyle') { S.citeStyle = t.value; render(); }
   else if (d.check) { if (!S.owner) return; const done = {...S.checks, [d.check]:t.checked}; S.checks = done; db.doc('config/checklist').set({done}).catch(() => toast('Couldn’t save the checklist.', true)); render(); }
-  else if (d.kindsel !== undefined) { const L = S.d.lessons[+d.kindsel]; if (t.value === 'external') { L.kind = 'external'; L.ext ||= {tool:'', url:'', evidence:'text'}; } else { delete L.kind; delete L.ext; } render(); }
+  else if (d.kindsel !== undefined) { if (!canTab('studio')) return; const L = S.d.lessons[+d.kindsel]; if (t.value === 'external') { L.kind = 'external'; L.ext ||= {tool:'', url:'', evidence:'text'}; } else { delete L.kind; delete L.ext; } render(); }
   else if (t.id === 'pace') saveWb({pace:Number(t.value)}).then(render);
   else if (t.id === 'toolcat' || t.id === 'toolplat') { S[t.id] = t.value; render(); }
-  else if (t.id === 'acid') { S.acid = t.value; render(); }
+  else if (t.id === 'acid') { if (!canTab('analytics')) return; S.acid = t.value; render(); }
   else if (t.id === 'rate') { S.rate = Number(t.value); tts?.setRate?.(S.rate); }
   else if (t.id === 'levels') { if (!S.isOwner) return toast('Only the admin owner can change approval rules.', true); write(() => db.doc('config/approval').set({levels:Number(t.value)}), 'Approval rule updated.'); }
-  else if (d.act === 'version') { const [k, lang] = t.value.split(':'); t.value = ''; if (k) makeVersion(d.v, k, lang); }
-  else if (t.id === 'impc') S.impc = t.value;
+  else if (d.act === 'version') { if (!canTab('studio')) return; const [k, lang] = t.value.split(':'); t.value = ''; if (k) makeVersion(d.v, k, lang); }
+  else if (t.id === 'impc') { if (!canTab('autopilot')) return; S.impc = t.value; }
   else if (d.act === 'consentr') saveWb({adConsent:t.value}).then(render);
   else if (t.id === 'focusmode') (focusLocal(t.checked), saveWb({focus:t.checked})).then(() => { toast(t.checked ? 'Focus mode on — no offers.' : 'Focus mode off.'); render(); });
-  else if (d.ask) { const id = d.ask; if (t.type === 'file') S.askAns[id] = t.files?.[0];
+  else if (d.ask) { if (!canTab('questions')) return; const id = d.ask; if (t.type === 'file') S.askAns[id] = t.files?.[0];
     else if (d.many) S.askAns[id] = [...document.querySelectorAll(`[data-ask="${CSS.escape(id)}"][data-many]`)].filter(x => x.checked).map(x => x.value);
     else S.askAns[id] = t.value;
     if (['radio','checkbox','file'].includes(t.type)) render(); }
-  else if (t.id === 'dzc') { S.dzc = t.value; S.dzRev = ''; render(); }
-  else if (d.dz) S.dz[d.dz] = t.value;
-  else if (d.f) { setPath(d.f, t.value); if (d.rerender) render(); }
+  else if (t.id === 'dzc') { if (!canTab('design')) return; S.dzc = t.value; S.dzRev = ''; render(); }
+  else if (d.dz) { if (!canTab('design')) return; S.dz[d.dz] = t.value; }
+  else if (d.f) { if (!S.staff) return; setPath(d.f, t.value); if (d.rerender) render(); }
 });
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
@@ -9002,7 +8984,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('submit', e => {
   e.preventDefault();
-  if (e.target.id === 'fd') saveDraft(true);
+  if (e.target.id === 'fd') { if (!canTab('studio')) return toast('Admin control required.', true); saveDraft(true); }
   else if (e.target.id === 'fask') ask();
   else if (e.target.id === 'funlock') { const c = $('admincode')?.value || ''; if (!c) return; tryUnlock(c); }
   else if (e.target.id === 'fcode') { const cur = $('code-cur').value, n1 = $('code-new').value, n2 = $('code-new2').value; if (n1 !== n2) return toast('The two new codes don’t match.', true); if (!S.isOwner) return toast('Only the owner can change the admin code.', true); setCode(cur, n1); }
@@ -9020,15 +9002,15 @@ document.addEventListener('submit', e => {
   else if (e.target.id === 'fpay') { const cid = e.target.dataset.c, ref = String($('payref')?.value || '').trim().slice(0, 80); if (ref.length < 4) return toast('Enter the payment reference from your receipt or SMS.', true);
     const ev = [...(S.clk.events||[])].reverse().find(x => x.slot === 'premium-gate' && x.course === cid), items = [...(S.payclaims||[]).map(({proof, ...y}) => y), {cid, ref, at:Date.now(), status:'pending', method:$('paymethod')?.value || '', ...(srcCode() ? {src:srcCode()} : {}), ...(S.payProof ? {proof:S.payProof} : {}), ...(ev ? {clickId:ev.id} : {})}].slice(-20); S.payProof = null;
     write(() => db.doc('payclaims/' + S.uid).set({items}), 'Thanks — the Academy will confirm your payment and switch on your access.').then(ok => { if (ok) { S.payclaims = items; S.payref = ''; render(); } }); }
-  else if (e.target.id === 'fprog') { const g = {}; e.target.querySelectorAll('[data-pg]').forEach(x => g[x.dataset.pg] = x.value.trim());
+  else if (e.target.id === 'fprog') { if (!canTab('revenue')) return toast('Admin control required.', true); const g = {}; e.target.querySelectorAll('[data-pg]').forEach(x => g[x.dataset.pg] = x.value.trim());
     if (!g.name) return toast('Name the programme.', true); if (g.deeplink && !/^https:\/\//.test(g.deeplink)) return toast('The deep-link format must start with https://', true);
     const id = S.progEd.id || gid('pg'); write(() => db.doc('programs/' + id).set({name:g.name.slice(0,80), commission:(g.commission||'').slice(0,60), cookieDays:Number(g.cookieDays)||0, terms:(g.terms||'').slice(0,120), estConv:Number(g.estConv)||0, avgCommission:Number(g.avgCommission)||0, deeplink:(g.deeplink||'').slice(0,400), updatedAt:Date.now()}), 'Programme saved.').then(ok => { if (ok) { S.progEd = null; render(); } }); }
-  else if (e.target.id === 'foffer') { const o = offerFromForm(); if (!o) return; const id = S.offerEd.id || gid('of'); write(() => db.doc('offers/' + id).set(o), 'Offer saved.').then(ok => { if (ok) { logDeploy({file:o.title, format:'offer', mode:'revenue', outcome:'saved'}); S.offerEd = null; render(); } }); }
+  else if (e.target.id === 'foffer') { if (!canTab('revenue')) return toast('Admin control required.', true); const o = offerFromForm(); if (!o) return; const id = S.offerEd.id || gid('of'); write(() => db.doc('offers/' + id).set(o), 'Offer saved.').then(ok => { if (ok) { logDeploy({file:o.title, format:'offer', mode:'revenue', outcome:'saved'}); S.offerEd = null; render(); } }); }
   else if (e.target.id === 'fgoal') { S.stats.profile = {...(S.stats.profile||{}), goals:String(S.goals ?? '').trim().slice(0,300)}; statsDirty = true; pushStats(); toast('Goals saved — recommendations updated.'); render(); }
   else if (e.target.id === 'fref') addRef();
   else if (e.target.id === 'fiq') { sendMsg(S.iq, {cid:S.cid, lid:curLesson()?.id || ''}).then(ok => { if (ok) { S.iq = ''; render(); } }); }
   else if (e.target.id === 'fmsg') { sendMsg(S.msgtext).then(ok => { if (ok) { S.msgtext = ''; render(); } }); }
-  else if (e.target.dataset.reply) { const uid = e.target.dataset.reply, text = String(S.rep[uid]||'').trim(); if (!text) return;
+  else if (e.target.dataset.reply) { if (!canTab('inbox')) return toast('Admin control required.', true); const uid = e.target.dataset.reply, text = String(S.rep[uid]||'').trim(); if (!text) return;
     const th = S.inbox.find(x => x.id === uid), msgs = [...(th?.msgs||[]), {id:gid('m'), from:'staff', by:S.uid, text:text.slice(0,2000), at:Date.now()}].slice(-200);
     write(() => db.doc('support/' + uid).set({msgs, updatedAt:Date.now(), open:false}), 'Reply sent.').then(ok => { if (ok) { S.rep[uid] = ''; render(); } }); }
   else if (e.target.id === 'fpost') { const text = S.post.trim(); if (!text) return;
@@ -9225,7 +9207,7 @@ async function bkUploadBlob(file, kind, metaTitle){
   if (file.size > 50 * 1048576) throw new Error(`“${file.name}” is ${MB(file.size)} MB — maximum upload size is 50 MB.`);
   const resp = await fetch('/api/assets/upload', {
     method: 'POST',
-    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    headers: apiHdrs({ 'Content-Type': file.type || 'application/octet-stream' }),
     body: file,
   });
   if (!resp.ok) throw new Error('File upload failed on server.');
@@ -9247,6 +9229,7 @@ async function bkUploadBlob(file, kind, metaTitle){
 }
 
 async function bkHandleFiles(fileList){
+  if (!canTab('books')) return toast('Admin control required.', true);
   const files = [...(fileList || [])].filter(Boolean);
   if (!files.length) return;
   BK_RT.cancel = false;
@@ -9509,7 +9492,7 @@ async function bkStructureAI(){
   try {
     const r = await fetch('/api/books/structure', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: apiHdrs({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ title: b.title, author: b.author, language: b.language, text: txt }),
     });
     const data = await r.json();
@@ -9561,7 +9544,7 @@ async function bkSynthAudioChapter(idx, keepBusy){
   try {
     const r = await fetch('/api/tts', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: apiHdrs({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         text: script,
         mode: b.voiceMode === 'dialogue' ? 'dialogue' : 'single',
@@ -10150,7 +10133,7 @@ function booksStudio(){
 
 document.addEventListener('change', async e => {
   const t = e.target;
-  if (!t || S.tab !== 'books') return;
+  if (!t || S.tab !== 'books' || !canTab('books')) return;
   const b = bkCur(), ch = b.chapters[b.sel];
   if (t.id === 'bk-saved' && t.value) {
     const found = (S.books || []).find(x => x.id === t.value);
@@ -10205,7 +10188,7 @@ document.addEventListener('change', async e => {
 
 document.addEventListener('input', e => {
   const t = e.target;
-  if (!t || S.tab !== 'books') return;
+  if (!t || S.tab !== 'books' || !canTab('books')) return;
   const b = bkCur(), ch = b.chapters[b.sel];
   if (t.id === 'bk-title') b.title = t.value;
   else if (t.id === 'bk-author') b.author = t.value;

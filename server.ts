@@ -1129,6 +1129,279 @@ const DEMO_USERS: Record<string, { id: string; name: string; role: 'owner' | 'in
   'applicant-1': { id: 'applicant-1', name: 'Hana Girma', role: 'learner', email: 'hana@llva.edu' },
 };
 
+interface ActorInfo {
+  uid: string;
+  isOwner: boolean;
+  isStaff: boolean;
+  adminRole: string;
+}
+
+function resolveActor(req: express.Request): ActorInfo {
+  const raw = String(req.headers['x-llva-actor'] || '').trim();
+  const demo = DEMO_USERS[raw];
+  if (!demo) {
+    return { uid: '', isOwner: false, isStaff: false, adminRole: 'none' };
+  }
+  const uid = demo.id;
+  if (demo.role === 'owner') {
+    return { uid, isOwner: true, isStaff: true, adminRole: 'super' };
+  }
+  const grant = (dbData['grants/' + uid] || {}) as { instructor?: boolean };
+  const reg = (dbData['regs/' + uid] || {}) as { role?: string; status?: string };
+  const ireq = (dbData['config/reg'] as { instructorRequired?: boolean } | undefined)?.instructorRequired !== false;
+  const isStaff = typeof grant.instructor === 'boolean'
+    ? grant.instructor
+    : (ireq ? (reg.role === 'instructor' && reg.status === 'approved') : demo.role === 'instructor');
+  const roleCfg = (dbData['config/roles'] as Record<string, { role?: string }> | undefined)?.[uid]?.role || 'instructor';
+  return {
+    uid,
+    isOwner: false,
+    isStaff,
+    adminRole: isStaff ? roleCfg : 'none',
+  };
+}
+
+function hasAdminRole(actor: ActorInfo, allowed: string[]): boolean {
+  return actor.isOwner || (actor.isStaff && allowed.includes(actor.adminRole));
+}
+
+const isPublishedDoc = (doc: unknown): boolean => {
+  if (!doc || typeof doc !== 'object') return false;
+  const d = doc as { status?: string; published?: boolean };
+  return d.status === 'published' || (!d.status && d.published !== false);
+};
+
+const USER_OWNED_DOC_PREFIXES = [
+  'regs/', 'grants/', 'payclaims/', 'claims/', 'support/', 'feedback/',
+  'clicks/', 'stats/', 'pm/', 'pmfb/', 'cbe/', 'mastery/', 'xfb/', 'peers/',
+];
+
+const STAFF_ONLY_DOC_PREFIXES = [
+  'jobs/', 'oer/', 'logs/', 'asks/', 'tmem/', 'vlib/', 'designs/',
+  'books/', 'proposals/', 'scenarios/', 'improve/', 'conversions/',
+];
+
+const STAFF_ONLY_COLLECTIONS = new Set([
+  'claims', 'creds', 'support', 'feedback', 'logs', 'clicks', 'regs', 'payclaims',
+  'conversions', 'asks', 'tmem', 'xfb', 'pm', 'pmfb', 'svisits', 'vlib', 'cbe',
+  'mastery', 'jobs', 'oer', 'designs', 'books', 'proposals', 'scenarios', 'improve', 'stats',
+]);
+
+function canReadDoc(actor: ActorInfo, docPath: string): boolean {
+  if (actor.isOwner) return true;
+  if (docPath === 'secure/adminlock' || docPath === 'config/ai' || docPath === 'config/roles') {
+    return actor.isStaff;
+  }
+  if (docPath.startsWith('data/users/')) {
+    const rest = docPath.slice('data/users/'.length);
+    const ownerUid = rest.split('/')[0];
+    return !!actor.uid && (actor.uid === ownerUid || actor.isStaff);
+  }
+  for (const pfx of USER_OWNED_DOC_PREFIXES) {
+    if (docPath.startsWith(pfx)) {
+      const targetUid = docPath.slice(pfx.length);
+      return !!actor.uid && (actor.uid === targetUid || actor.isStaff);
+    }
+  }
+  if (STAFF_ONLY_DOC_PREFIXES.some((p) => docPath.startsWith(p))) {
+    return actor.isStaff;
+  }
+  if (docPath.startsWith('courses/')) {
+    if (actor.isStaff) return true;
+    return !Object.prototype.hasOwnProperty.call(dbData, docPath) || isPublishedDoc(dbData[docPath]);
+  }
+  if (docPath.startsWith('assets/')) {
+    if (actor.isStaff) return true;
+    return !Object.prototype.hasOwnProperty.call(dbData, docPath) || isPublishedDoc(dbData[docPath]);
+  }
+  return true;
+}
+
+const OWNER_ONLY_CONFIGS = new Set([
+  'config/reg', 'config/approval', 'config/roles', 'config/monet', 'config/pay',
+  'config/founder', 'config/cert', 'config/issuer', 'config/learning',
+  'config/departments', 'config/checklist', 'config/social', 'config/engine',
+  'config/assistant', 'config/prefs', 'config/langs', 'config/glossary',
+  'config/xling', 'config/airoute', 'config/toolreg',
+]);
+
+function authorizeDocMutation(
+  actor: ActorInfo,
+  docPath: string,
+  method: string,
+  incoming: Record<string, unknown>
+): { ok: true; sanitized?: Record<string, unknown> } | { ok: false; status: number; error: string } {
+  if (!actor.uid) {
+    return { ok: false, status: 401, error: 'Authentication required' };
+  }
+  if (actor.isOwner) {
+    return { ok: true };
+  }
+
+  // Admin lock & governance config paths are owner-only (AI autopilot runtime may update config/ai by content/super admin)
+  if (docPath === 'secure/adminlock' || OWNER_ONLY_CONFIGS.has(docPath)) {
+    return { ok: false, status: 403, error: 'Only the admin owner can modify academy governance settings' };
+  }
+  if (docPath === 'config/ai') {
+    if (!hasAdminRole(actor, ['content', 'super'])) {
+      return { ok: false, status: 403, error: 'Admin control required' };
+    }
+    return { ok: true };
+  }
+
+  // Self-owned learner workspace & telemetry paths
+  if (docPath.startsWith(`data/users/${actor.uid}/`)) return { ok: true };
+  const selfExact = [
+    `stats/${actor.uid}`,
+    `feedback/${actor.uid}`,
+    `clicks/${actor.uid}`,
+    `svisits/${actor.uid}`,
+    `peers/${actor.uid}`,
+    `talk/${actor.uid}`,
+    `pm/${actor.uid}`,
+    `xfb/${actor.uid}`,
+    `support/${actor.uid}`,
+  ];
+  if (selfExact.includes(docPath)) return { ok: true };
+
+  // Support replies by authorized staff
+  if (docPath.startsWith('support/') && hasAdminRole(actor, ['support', 'super', 'instructor'])) {
+    return { ok: true };
+  }
+  if ((docPath.startsWith('pmfb/') || docPath.startsWith('cbe/') || docPath.startsWith('mastery/')) && actor.isStaff) {
+    return { ok: true };
+  }
+
+  // Registration & course enrolment request path (regs/<uid>)
+  if (docPath.startsWith('regs/')) {
+    const targetUid = docPath.slice(5);
+    const existing = (dbData[docPath] && typeof dbData[docPath] === 'object' ? dbData[docPath] : {}) as Record<string, unknown>;
+    if (hasAdminRole(actor, ['finance', 'support', 'super'])) {
+      return { ok: true };
+    }
+    if (method !== 'DELETE' && targetUid === actor.uid) {
+      // Applicant / learner self-registration or enrolment request: prevent self-approval or role escalation
+      const reqRole = incoming.role === 'instructor' ? 'instructor' : 'learner';
+      const existingReqs = Array.isArray(existing.requests) ? existing.requests as Array<{ cid?: string; at?: number; status?: string }> : [];
+      const incomingReqs = Array.isArray(incoming.requests) ? incoming.requests as Array<Record<string, unknown>> : [];
+      const sanitizedReqs = incomingReqs.map((r) => {
+        const prevMatch = existingReqs.find((x) => x.cid === r.cid && x.at === r.at && x.status === 'approved');
+        return {
+          ...r,
+          status: prevMatch ? 'approved' : 'pending',
+        };
+      });
+      const existingStatus = existing.status === 'approved' ? 'approved' : 'pending';
+      const canKeepApproved = existingStatus === 'approved' && existing.role === reqRole;
+      const sanitized: Record<string, unknown> = {
+        ...incoming,
+        role: reqRole,
+        status: canKeepApproved ? 'approved' : 'pending',
+        requests: sanitizedReqs,
+      };
+      if (canKeepApproved) {
+        if (existing.studentId) sanitized.studentId = existing.studentId;
+        if (existing.instructorId) sanitized.instructorId = existing.instructorId;
+        if (existing.decidedBy) sanitized.decidedBy = existing.decidedBy;
+        if (existing.decidedAt) sanitized.decidedAt = existing.decidedAt;
+      } else {
+        delete sanitized.decidedBy;
+        delete sanitized.decidedAt;
+        delete sanitized.studentId;
+        delete sanitized.instructorId;
+      }
+      return { ok: true, sanitized };
+    }
+    if (method === 'DELETE' && targetUid === actor.uid) {
+      return { ok: true };
+    }
+    return { ok: false, status: 403, error: 'Admin control required to approve or edit registrations' };
+  }
+
+  // Claims (certificate requests by own learner, never self-issued)
+  if (docPath.startsWith('claims/')) {
+    const targetUid = docPath.slice(7);
+    if (method !== 'DELETE' && targetUid === actor.uid) {
+      const existing = (dbData[docPath] && typeof dbData[docPath] === 'object' ? dbData[docPath] : {}) as { items?: Record<string, Record<string, unknown>> };
+      const prevItems = existing.items || {};
+      const nextItems: Record<string, unknown> = {};
+      const rawItems = (incoming.items && typeof incoming.items === 'object' ? incoming.items : {}) as Record<string, Record<string, unknown>>;
+      for (const [cid, item] of Object.entries(rawItems)) {
+        if (prevItems[cid]?.status === 'issued') {
+          nextItems[cid] = prevItems[cid];
+        } else {
+          nextItems[cid] = { ...item, status: 'requested' };
+        }
+      }
+      return { ok: true, sanitized: { ...incoming, items: nextItems } };
+    }
+    if (method === 'DELETE' && targetUid === actor.uid) return { ok: true };
+    if (actor.isStaff) return { ok: true };
+    return { ok: false, status: 403, error: 'Forbidden' };
+  }
+
+  // Payment claims (learner submits pending, finance/super admin approves)
+  if (docPath.startsWith('payclaims/')) {
+    const targetUid = docPath.slice(10);
+    if (hasAdminRole(actor, ['finance', 'super'])) return { ok: true };
+    if (method === 'DELETE' && targetUid === actor.uid) return { ok: true };
+    if (targetUid === actor.uid) {
+      const existing = (dbData[docPath] && typeof dbData[docPath] === 'object' ? dbData[docPath] : {}) as { items?: Array<Record<string, unknown>> };
+      const prevItems = Array.isArray(existing.items) ? existing.items : [];
+      const rawItems = Array.isArray(incoming.items) ? incoming.items as Array<Record<string, unknown>> : [];
+      const sanitizedItems = rawItems.map((it) => {
+        const match = prevItems.find((p) => p.cid === it.cid && p.at === it.at);
+        return { ...it, status: match?.status === 'approved' ? 'approved' : 'pending' };
+      });
+      return { ok: true, sanitized: { ...incoming, items: sanitizedItems } };
+    }
+    return { ok: false, status: 403, error: 'Admin control required' };
+  }
+
+  // Courses (staff/instructors can author drafts/submit; publishing requires content/super role unless levels === 0)
+  if (docPath.startsWith('courses/')) {
+    if (!actor.isStaff) {
+      return { ok: false, status: 403, error: 'Admin or approved instructor access required' };
+    }
+    if (method === 'DELETE') {
+      return { ok: false, status: 403, error: 'Only the admin owner can delete courses' };
+    }
+    const existing = dbData[docPath] as { authorId?: string; status?: string } | undefined;
+    if (method === 'PATCH' && Object.prototype.hasOwnProperty.call(incoming, 'status') && incoming.status === 'published') {
+      const reqLevels = Number((dbData['config/approval'] as { levels?: number } | undefined)?.levels ?? 1);
+      if (reqLevels > 0 && existing?.status !== 'published' && !hasAdminRole(actor, ['content', 'super'])) {
+        return { ok: false, status: 403, error: 'Admin approval is required before publishing' };
+      }
+    }
+    return { ok: true };
+  }
+
+  // Finance & grants
+  if (docPath.startsWith('grants/') || docPath.startsWith('offers/') || docPath.startsWith('programs/') || docPath.startsWith('conversions/')) {
+    if (hasAdminRole(actor, ['finance', 'super'])) return { ok: true };
+    return { ok: false, status: 403, error: 'Admin control required for finance and access grants' };
+  }
+
+  // Credentials
+  if (docPath.startsWith('creds/')) {
+    return { ok: false, status: 403, error: 'Only the admin owner can issue or revoke credentials' };
+  }
+
+  // General staff production & studio docs (books, designs, vlib, resources, assets, logs, asks, xlv, tmem, slinks, oer, research, proposals, scenarios, improve, jobs)
+  const staffProductionPrefixes = [
+    'books/', 'designs/', 'vlib/', 'resources/', 'assets/', 'logs/', 'asks/',
+    'xlv/', 'tmem/', 'slinks/', 'oer/', 'research/', 'proposals/', 'scenarios/', 'improve/', 'jobs/',
+  ];
+  if (staffProductionPrefixes.some((p) => docPath.startsWith(p))) {
+    if (!actor.isStaff) {
+      return { ok: false, status: 403, error: 'Admin control required' };
+    }
+    return { ok: true };
+  }
+
+  return { ok: false, status: 403, error: 'Forbidden' };
+}
+
 function extractJsonText(raw: string): unknown {
   const cleaned = String(raw || '')
     .trim()
@@ -1201,6 +1474,10 @@ async function startServer() {
   // Raw body for binary asset uploads (audio, video, books, covers) must come before express.json()
   app.post('/api/assets/upload', express.raw({ type: '*/*', limit: '50mb' }), async (req, res) => {
     try {
+      const actor = resolveActor(req);
+      if (!actor.isStaff) {
+        return res.status(403).json({ error: 'Admin or approved instructor control required to upload assets' });
+      }
       const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body || '');
       if (!buf.length) {
         return res.status(400).json({ error: 'Empty upload' });
@@ -1221,6 +1498,10 @@ async function startServer() {
   });
 
   app.delete('/api/assets/:id', async (req, res) => {
+    const actor = resolveActor(req);
+    if (!actor.isStaff) {
+      return res.status(403).json({ error: 'Admin or approved instructor control required to delete assets' });
+    }
     const id = req.params.id.replace(/[^a-zA-Z0-9_-]/g, '');
     if (!id) return res.status(400).json({ error: 'Invalid asset id' });
     await fsp.rm(path.join(BLOBS_DIR, id + '.bin'), { force: true });
@@ -1290,6 +1571,10 @@ async function startServer() {
   app.get('/api/db/doc', (req, res) => {
     const docPath = sanitizePath(req.query.path);
     if (!docPath) return res.status(400).json({ error: 'Invalid path' });
+    const actor = resolveActor(req);
+    if (!canReadDoc(actor, docPath)) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
     const exists = Object.prototype.hasOwnProperty.call(dbData, docPath);
     const id = docPath.split('/').pop() || docPath;
     return res.json({ exists, id, data: exists ? dbData[docPath] : null });
@@ -1298,12 +1583,24 @@ async function startServer() {
   app.get('/api/db/collection', (req, res) => {
     const colPath = sanitizePath(req.query.path);
     if (!colPath) return res.status(400).json({ error: 'Invalid path' });
+    const actor = resolveActor(req);
+    if (colPath.startsWith('data/users/')) {
+      const targetUid = colPath.slice('data/users/'.length).split('/')[0];
+      if (!actor.uid || (actor.uid !== targetUid && !actor.isStaff)) {
+        return res.status(403).json({ error: 'Forbidden' });
+      }
+    } else if (STAFF_ONLY_COLLECTIONS.has(colPath) && !actor.isStaff) {
+      return res.status(403).json({ error: 'Admin control required' });
+    }
     const prefix = colPath + '/';
     const docs: Array<{ id: string; data: unknown }> = [];
     for (const [k, v] of Object.entries(dbData)) {
       if (k.startsWith(prefix)) {
         const rest = k.slice(prefix.length);
         if (rest && !rest.includes('/')) {
+          if ((colPath === 'courses' || colPath === 'assets') && !actor.isStaff && !isPublishedDoc(v)) {
+            continue;
+          }
           docs.push({ id: rest, data: v });
         }
       }
@@ -1314,7 +1611,11 @@ async function startServer() {
   app.post('/api/db/doc', async (req, res) => {
     const docPath = sanitizePath(req.body?.path);
     if (!docPath) return res.status(400).json({ error: 'Invalid path' });
-    dbData[docPath] = req.body?.data ?? {};
+    const actor = resolveActor(req);
+    const rawData = (req.body?.data && typeof req.body.data === 'object' ? req.body.data : {}) as Record<string, unknown>;
+    const auth = authorizeDocMutation(actor, docPath, 'POST', rawData);
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    dbData[docPath] = auth.sanitized ?? (req.body?.data ?? {});
     await persistDb();
     broadcastDbChange(docPath);
     return res.json({ ok: true });
@@ -1323,9 +1624,12 @@ async function startServer() {
   app.patch('/api/db/doc', async (req, res) => {
     const docPath = sanitizePath(req.body?.path);
     if (!docPath) return res.status(400).json({ error: 'Invalid path' });
+    const actor = resolveActor(req);
     const existing = (dbData[docPath] && typeof dbData[docPath] === 'object' ? dbData[docPath] : {}) as Record<string, unknown>;
     const patch = (req.body?.patch && typeof req.body.patch === 'object' ? req.body.patch : {}) as Record<string, unknown>;
-    dbData[docPath] = { ...existing, ...patch };
+    const auth = authorizeDocMutation(actor, docPath, 'PATCH', patch);
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    dbData[docPath] = { ...existing, ...(auth.sanitized ?? patch) };
     await persistDb();
     broadcastDbChange(docPath);
     return res.json({ ok: true });
@@ -1334,6 +1638,9 @@ async function startServer() {
   app.delete('/api/db/doc', async (req, res) => {
     const docPath = sanitizePath(req.query.path);
     if (!docPath) return res.status(400).json({ error: 'Invalid path' });
+    const actor = resolveActor(req);
+    const auth = authorizeDocMutation(actor, docPath, 'DELETE', {});
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
     delete dbData[docPath];
     await persistDb();
     broadcastDbChange(docPath);
@@ -1342,6 +1649,8 @@ async function startServer() {
 
   // Users / profiles lookup
   app.get('/api/users', (req, res) => {
+    const actor = resolveActor(req);
+    if (!actor.uid) return res.status(401).json({ error: 'Authentication required' });
     const idsParam = typeof req.query.ids === 'string' ? req.query.ids.split(',').filter(Boolean) : [];
     const profiles: Record<string, { name: string; role?: string }> = {};
     for (const [id, user] of Object.entries(DEMO_USERS)) {
@@ -1365,6 +1674,10 @@ async function startServer() {
   // Gemini AI endpoint
   app.post('/api/ai/generate', async (req, res) => {
     try {
+      const actor = resolveActor(req);
+      if (!actor.uid) {
+        return res.status(401).json({ error: 'Sign in required to use Academy AI', code: 'session_expired' });
+      }
       const ai = getGeminiClient();
       const { input, json = false, modelTier = 'default', stream = false, images = [] } = req.body || {};
       const contents = buildContents(input, Array.isArray(images) ? images : []);
@@ -1428,6 +1741,10 @@ async function startServer() {
   const ALLOWED_VOICES = new Set(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']);
   app.post('/api/tts', async (req, res) => {
     try {
+      const actor = resolveActor(req);
+      if (!actor.isStaff) {
+        return res.status(403).json({ error: 'Admin or approved instructor control required for audiobook TTS generation' });
+      }
       const ttsAi = getTtsClient();
       const rawText = String(req.body?.text || '').trim().slice(0, 24000);
       if (!rawText) {
@@ -1558,6 +1875,10 @@ async function startServer() {
   // AI Book-to-Chapters, Audiobook Narration & Video Book Storyboard Structurer
   app.post('/api/books/structure', async (req, res) => {
     try {
+      const actor = resolveActor(req);
+      if (!actor.isStaff) {
+        return res.status(403).json({ error: 'Admin or approved instructor control required for book structuring' });
+      }
       const ai = getGeminiClient();
       const rawText = String(req.body?.text || '').trim().slice(0, 60000);
       const titleHint = String(req.body?.title || '').trim().slice(0, 150);
@@ -1655,6 +1976,10 @@ ${rawText}`;
 
   // Live Academic & OER Repository Search (arXiv, Crossref, OERSI, Semantic Scholar)
   app.get('/api/resources/search', async (req, res) => {
+    const actor = resolveActor(req);
+    if (!actor.isStaff) {
+      return res.status(403).json({ error: 'Admin or approved instructor control required for repository search' });
+    }
     const q = String(req.query.q || '').trim().slice(0, 200);
     const source = String(req.query.source || 'all').toLowerCase();
     const limit = Math.min(12, Math.max(2, Number(req.query.limit) || 6));
@@ -1904,6 +2229,10 @@ ${rawText}`;
 
   app.post('/api/ingest/url', async (req, res) => {
     try {
+      const actor = resolveActor(req);
+      if (!actor.isStaff) {
+        return res.status(403).json({ error: 'Admin or approved instructor control required for URL ingestion' });
+      }
       const rawUrl = String(req.body?.url || '').trim();
       let parsed: URL;
       try {
@@ -1996,6 +2325,8 @@ ${rawText}`;
 
   // xAPI Learning Record Store (LRS) endpoint
   app.get('/api/xapi/statements', (req, res) => {
+    const actor = resolveActor(req);
+    if (!actor.isStaff) return res.status(403).json({ error: 'Admin control required' });
     const courseId = typeof req.query.courseId === 'string' ? req.query.courseId : '';
     const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
     const list: Array<Record<string, unknown>> = [];
@@ -2010,6 +2341,8 @@ ${rawText}`;
   });
 
   app.post('/api/xapi/statements', async (req, res) => {
+    const actor = resolveActor(req);
+    if (!actor.uid) return res.status(401).json({ error: 'Authentication required' });
     const incoming = Array.isArray(req.body) ? req.body : [req.body];
     const ids: string[] = [];
     for (const item of incoming) {
@@ -2019,6 +2352,7 @@ ${rawText}`;
       dbData['xapi/' + id] = {
         ...rec,
         id,
+        uid: actor.uid,
         storedAt: Date.now(),
       };
       ids.push(id);
@@ -2032,8 +2366,12 @@ ${rawText}`;
 
   // Cross-device learner progress merge endpoint
   app.get('/api/sync/progress', (req, res) => {
+    const actor = resolveActor(req);
     const uid = sanitizePath(String(req.query.uid || ''));
     if (!uid) return res.status(400).json({ error: 'Invalid uid' });
+    if (!actor.uid || (actor.uid !== uid && !actor.isStaff)) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
     const prefix = `data/users/${uid}/`;
     const courses: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(dbData)) {
@@ -2048,10 +2386,14 @@ ${rawText}`;
   });
 
   app.post('/api/sync/progress', async (req, res) => {
+    const actor = resolveActor(req);
     const uid = sanitizePath(String(req.body?.uid || ''));
     const incoming = req.body?.courses;
     if (!uid || !incoming || typeof incoming !== 'object') {
       return res.status(400).json({ error: 'uid and courses map required' });
+    }
+    if (!actor.uid || (actor.uid !== uid && !actor.isStaff)) {
+      return res.status(403).json({ error: 'Forbidden' });
     }
     let updated = 0;
     for (const [cidRaw, val] of Object.entries(incoming as Record<string, unknown>)) {

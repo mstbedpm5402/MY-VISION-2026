@@ -64,6 +64,10 @@ export function setActiveRole(role: RoleId): void {
   }
 }
 
+function actorHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return { 'X-LLVA-Actor': ROLE_PROFILES[getActiveRole()].id, ...extra };
+}
+
 type SnapshotListener = {
   kind: 'doc' | 'collection';
   path: string;
@@ -119,7 +123,9 @@ function makeDocRef(docPath: string) {
   const id = cleanPath.split('/').pop() || cleanPath;
 
   const fetchDoc = async () => {
-    const resp = await fetch(`/api/db/doc?path=${encodeURIComponent(cleanPath)}`);
+    const resp = await fetch(`/api/db/doc?path=${encodeURIComponent(cleanPath)}`, {
+      headers: actorHeaders(),
+    });
     if (!resp.ok) {
       throw Object.assign(new Error('Database read failed'), { code: 'unavailable' });
     }
@@ -138,7 +144,7 @@ function makeDocRef(docPath: string) {
     async set(data: unknown) {
       const resp = await fetch('/api/db/doc', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: actorHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ path: cleanPath, data }),
       });
       if (!resp.ok) {
@@ -149,7 +155,7 @@ function makeDocRef(docPath: string) {
     async update(patch: Record<string, unknown>) {
       const resp = await fetch('/api/db/doc', {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: actorHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ path: cleanPath, patch }),
       });
       if (!resp.ok) {
@@ -160,6 +166,7 @@ function makeDocRef(docPath: string) {
     async delete() {
       const resp = await fetch(`/api/db/doc?path=${encodeURIComponent(cleanPath)}`, {
         method: 'DELETE',
+        headers: actorHeaders(),
       });
       if (!resp.ok) {
         throw Object.assign(new Error('Database delete failed'), { code: 'unavailable' });
@@ -196,7 +203,9 @@ function makeCollectionRef(colPath: string) {
   const cleanPath = colPath.replace(/^\/+|\/+$/g, '');
 
   const fetchCollection = async () => {
-    const resp = await fetch(`/api/db/collection?path=${encodeURIComponent(cleanPath)}`);
+    const resp = await fetch(`/api/db/collection?path=${encodeURIComponent(cleanPath)}`, {
+      headers: actorHeaders(),
+    });
     if (!resp.ok) {
       throw Object.assign(new Error('Database collection read failed'), { code: 'unavailable' });
     }
@@ -258,7 +267,9 @@ const userCap = {
     const prof = ROLE_PROFILES[role];
     if (prof.isOwner) return true;
     try {
-      const resp = await fetch(`/api/db/doc?path=${encodeURIComponent('grants/' + prof.id)}`);
+      const resp = await fetch(`/api/db/doc?path=${encodeURIComponent('grants/' + prof.id)}`, {
+        headers: actorHeaders(),
+      });
       if (resp.ok) {
         const payload = (await resp.json()) as { exists?: boolean; data?: { instructor?: boolean } };
         if (payload.exists && payload.data && typeof payload.data.instructor === 'boolean') {
@@ -279,7 +290,9 @@ const userCap = {
   },
   async profiles(ids: string[]) {
     try {
-      const resp = await fetch(`/api/users?ids=${encodeURIComponent((ids || []).join(','))}`);
+      const resp = await fetch(`/api/users?ids=${encodeURIComponent((ids || []).join(','))}`, {
+        headers: actorHeaders(),
+      });
       if (!resp.ok) return {};
       const payload = (await resp.json()) as { profiles?: Record<string, { name: string }> };
       return payload.profiles || {};
@@ -327,7 +340,7 @@ async function callAi(input: unknown, opts: SampleOptions = {}, expectJson = fal
   const stream = !expectJson && typeof opts.onText === 'function';
   const resp = await fetch('/api/ai/generate', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: actorHeaders({ 'Content-Type': 'application/json' }),
     signal: opts.signal,
     body: JSON.stringify({
       input,
@@ -554,9 +567,9 @@ const assetsCap = {
   async upload(blob: Blob) {
     const resp = await fetch('/api/assets/upload', {
       method: 'POST',
-      headers: {
+      headers: actorHeaders({
         'Content-Type': blob.type || 'application/octet-stream',
-      },
+      }),
       body: blob,
     });
     if (!resp.ok) {
@@ -565,7 +578,10 @@ const assetsCap = {
     return (await resp.json()) as { id: string; sizeBytes: number; contentType: string };
   },
   async delete(id: string) {
-    await fetch(`/api/assets/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    await fetch(`/api/assets/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: actorHeaders(),
+    });
   },
 };
 
