@@ -57,6 +57,23 @@ const live = () => S.courses.filter(c => statusOf(c) === 'published');
 const doneCount = (c,p) => lessonsOf(c).filter(l => p?.completed?.includes(l.id)).length;
 const canManage = c => S.owner || !c.authorId || c.authorId === S.uid;
 const nameOf = id => S.names[id] || 'a colleague';
+const normLicense = lic => {
+  const s = String(lic || '').trim();
+  if (!s || /^original\s+academy/i.test(s)) return 'Own work';
+  if (typeof LICENSES !== 'undefined' && LICENSES[s]) return s;
+  const cc = s.match(/^CC\s+(BY(?:-NC)?(?:-SA|-ND)?)\b/i);
+  if (cc) return 'CC ' + cc[1].toUpperCase();
+  if (/^cc0\b/i.test(s)) return 'CC0';
+  if (/public domain/i.test(s)) return 'Public domain';
+  if (/permission/i.test(s)) return 'Permission';
+  return s;
+};
+const rubricText = r => {
+  if (!r) return '';
+  if (Array.isArray(r)) return r.map(x => typeof x === 'string' ? x.trim() : [x?.criterion || x?.name || '', x?.emerging || x?.beginning || '', x?.developing || '', x?.proficient || '', x?.advanced || ''].map(s => String(s || '').trim()).join(' | ')).filter(Boolean).join('\n');
+  if (typeof r === 'object') return [r.criterion || r.name || '', r.emerging || r.beginning || '', r.developing || '', r.proficient || '', r.advanced || ''].map(s => String(s || '').trim()).join(' | ');
+  return String(r);
+};
 
 /* ---------- sync & offline queue ---------- */
 let Q = {};
@@ -307,10 +324,12 @@ function grid(){
   $('grid').innerHTML = !all.length ? `<div class="empty">No courses are live yet.${S.staff ? ' Build one in the Instructor studio — the AI course builder can draft a whole course from your notes.' : ' Check back soon.'}</div>`
     : !list.length ? `<div class="empty">No courses match “${esc(S.q)}”.</div>`
     : `<div class="grid">${list.map(c => {
-      const p = S.prog[c.id], mins = lessonsOf(c).reduce((s,l) => s + (Number(l.minutes)||0), 0);
+      const p = S.prog[c.id], ls = lessonsOf(c), mins = ls.reduce((s,l) => s + (Number(l.minutes)||0), 0);
+      const done = p ? doneCount(c, p) : 0, pct = ls.length ? Math.round(done / ls.length * 100) : 0;
       return `<article class="card">${c.coverUrl ? `<img src="${esc(c.coverUrl)}" alt="${esc(c.title)} cover" style="width:100%;height:140px;object-fit:cover;border-radius:10px;margin-bottom:10px">` : ''}<div class="meta"><span class="tag">${esc(c.category)}</span><span>${c.bookFileUrl ? '<span class="tag">Book</span> ' : ''}${c.nqf?.level ? `<span class="tag" title="${esc(c.nqf.framework||'')}">${/nqf/i.test(c.nqf.framework||'') ? 'NQF' : 'Level'} ${esc(c.nqf.level)}</span> ` : ''}${sponsorTag(c)}${c.premium ? `<span class="tag">Premium${c.price ? ' · ' + esc(c.price) : ''}</span> ` : ''}${c.audience === 'youth' ? '<span class="tag">Youth 8–17</span> ' : ''}${esc(c.level)} · ${mins} min</span></div>
-      <h3>${esc(c.title)}</h3><p>${esc(c.description)}</p>
-      <div class="foot"><span>${lessonsOf(c).length} lessons${c.byline ? ' · ' + esc(c.byline) : ''}</span>
+      <h3><button type="button" class="link" style="text-align:left;padding:0;min-height:auto;font:inherit;color:inherit" data-act="preview" data-v="${esc(c.id)}">${esc(c.title)}</button></h3><p>${esc(c.description)}</p>
+      ${p ? `<div style="margin:6px 0 8px"><div class="note" style="display:flex;justify-content:space-between;margin-bottom:3px"><span>${done}/${ls.length} lesson${ls.length===1?'':'s'} completed</span><strong>${pct}%</strong></div><div style="height:6px;background:#e2e8f0;border-radius:999px;overflow:hidden"><div style="height:100%;width:${pct}%;background:#1f8f5f"></div></div></div>` : ''}
+      <div class="foot"><span>${ls.length} lessons${c.byline ? ' · ' + esc(c.byline) : ''}</span>
       ${enrolButton(c)}</div></article>`;
     }).join('')}</div>`;
 }
@@ -351,7 +370,7 @@ function reader(){
   const youthAnon = c.audience === 'youth' && !S.staff, anonIds = [...new Set(posts.map(x => x.by))], who = u => youthAnon ? 'Learner ' + (anonIds.indexOf(u) + 1) : nameOf(u);
   if (!youthAnon) wantNames(posts.map(x => x.by));
   return `<div class="reader">${side}<article class="page">
-    ${preview ? `<p class="note">${statusOf(c)==='published' ? 'Preview — enroll from the catalogue to save progress.' : 'Reviewer preview — this course is not live yet.'}</p>` : ''}
+    ${preview ? `<div class="offbox" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px"><div><strong>${statusOf(c)==='published' ? 'Previewing course' : 'Reviewer preview'}</strong><br><span class="note">${statusOf(c)==='published' ? (enrolState(c).can ? 'Enroll to save quiz scores, track progress, and unlock your certificate.' : enrolState(c).why || 'Register in the catalogue to enroll.') : 'This course is not live to learners yet.'}</span></div>${statusOf(c)==='published' ? `<div>${enrolButton(c, 'btn sm', true)}</div>` : ''}</div>` : ''}
     <div class="kick">${l.module ? esc(l.module) + ' · ' : ''}Lesson ${idx+1} of ${ls.length} · ${esc(l.minutes)} min${best!==undefined?` · best score ${esc(best)}%`:''}</div>
     <h2>${esc(l.title)}</h2>
     ${l.objective ? `<p class="objective"><strong>Why it matters:</strong> ${esc(l.objective)}</p>` : ''}
@@ -387,7 +406,7 @@ function reader(){
     <div class="actions">
       <button class="btn" data-act="submit" ${(quiz.length && !all) || preview ? 'disabled' : ''}>${quiz.length ? 'Submit answers' : done ? 'Completed ✓' : 'Mark lesson complete'}</button>
       ${next && (done || r?.passed || preview) ? `<button class="btn ghost" data-act="lesson" data-v="${esc(next.id)}">Next: ${esc(next.title)} →</button>` : ''}
-      ${quiz.length && !all && !preview ? '<span class="note">Answer every question to submit.</span>' : ''}
+      ${preview ? '<span class="note">Previewing — enroll above to submit answers and save progress.</span>' : quiz.length && !all ? '<span class="note">Answer every question to submit.</span>' : ''}
       ${!next && (done || r?.passed) ? '<span class="ok">You’ve reached the end of the course.</span>' : ''}
     </div>
     ${done && !preview && l.kind !== 'package' && !quizBusy() && !S.turns.length && !S.asking && !tts?.active?.() ? monSlot('lesson-end', {course:c}) : ''}
@@ -594,7 +613,8 @@ const blankD = () => ({premium:'', price:'', buyUrl:'', sponsor:'', context:'', 
 const sessText = c => (c.sessions||[]).map(x => `${x.when} | ${x.title}${x.url ? ' | ' + x.url : ''}`).join('\n');
 const pad = o => [...o, '', '', '', ''].slice(0, Math.max(4, o.length));
 function toDraft(c){
-  return {dept:c.dept||'', premium:c.premium ? '1' : '', price:c.price||'', buyUrl:c.buyUrl||'', sponsor:c.sponsor||'', context:c.context||'', language:c.language||'', rubric:c.rubric||'', aiUse:c.aiUse||'', teacherGuide:c.teacherGuide||'', evalPlan:c.evalPlan||'', license:c.license||'Own work', srcTitle:c.srcTitle||'', srcAuthor:c.srcAuthor||'', srcUrl:c.srcUrl||'', srcChanges:c.srcChanges||'', ...(c.versionOf ? {versionOf:c.versionOf} : {}), nqfFramework:c.nqf?.framework||'', nqfLevel:c.nqf?.level||'', nqfCredits:c.nqf?.credits||'', skills:(c.skills||[]).map(x => [x.framework, x.code, x.name, x.url].join(' | ')).join('\n'), audience:c.audience||'all',id:c.id,title:c.title||'',category:c.category||'',level:c.level||'Beginner',description:c.description||'',byline:c.byline||'',
+  const nLic = normLicense(c.license || 'Own work');
+  return {dept:c.dept||'', premium:c.premium ? '1' : '', price:c.price||'', buyUrl:c.buyUrl||'', sponsor:c.sponsor||'', context:c.context||'', language:c.language||'', rubric:rubricText(c.rubric), aiUse:c.aiUse||'', teacherGuide:c.teacherGuide||'', evalPlan:c.evalPlan||'', license:LICENSES[nLic] ? nLic : (c.license||'Own work'), srcTitle:c.srcTitle||'', srcAuthor:c.srcAuthor||'', srcUrl:c.srcUrl||'', srcChanges:c.srcChanges||'', ...(c.versionOf ? {versionOf:c.versionOf} : {}), nqfFramework:c.nqf?.framework||'', nqfLevel:c.nqf?.level||'', nqfCredits:c.nqf?.credits||'', skills:(c.skills||[]).map(x => [x.framework, x.code, x.name, x.url].join(' | ')).join('\n'), audience:c.audience||'all',id:c.id,title:c.title||'',category:c.category||'',level:c.level||'Beginner',description:c.description||'',byline:c.byline||'',
     outcomes:(c.outcomes||[]).join('\n'),drip:c.drip||0,sessions:sessText(c),
     lessons:lessonsOf(c).map(l => ({vUrl:l.vUrl||'', vTitle:l.vTitle||'', aUrl:l.aUrl||'', aTitle:l.aTitle||'', offline:l.offline||'', teacherNotes:l.teacherNotes||'', ...(l.ab ? {ab:l.ab} : {}), ...(l.kind === 'package' ? {kind:'package', pkg:l.pkg, pkgName:l.pkgName, pkgSize:l.pkgSize} : {}), ...(l.kind === 'external' ? {kind:'external', ext:{tool:l.ext?.tool||'', url:l.ext?.url||'', evidence:l.ext?.evidence||'text'}} : {}), id:l.id||gid('l'),module:l.module||'',title:l.title||'',minutes:l.minutes||15,objective:l.objective||'',practice:l.practice||'',content:l.content||'',points:(l.points||[]).join('\n'),
       quiz:(l.quiz||[]).map(q => ({id:q.id||gid('q'),prompt:q.prompt||'',options:pad(q.options||[]),answer:Number.isInteger(q.answer)?q.answer:-1,explain:q.explain||'',outcome:Number.isInteger(q.outcome)?q.outcome:-1})), code:(l.code||[]).map(x => ({id:x.id||gid('x'), title:x.title||'', src:x.src||''}))}))};
@@ -638,8 +658,9 @@ function cleanDraft(d){
     if (!name) return `Skills alignment “${line}” needs: framework | code | name | link`; if (url && !/^https:\/\//.test(url)) return 'Skills alignment links must start with https://'; skills.push({framework, code, name, url:url||''}); }
   const cr = String(d.nqfCredits||'').trim(); if (cr && !(Number(cr) >= 0)) return 'Credits must be a number.';
   const nqf = String(d.nqfFramework||'').trim() || String(d.nqfLevel||'').trim() ? {framework:String(d.nqfFramework).trim().slice(0,80), level:String(d.nqfLevel).trim().slice(0,20), ...(cr ? {credits:Number(cr)} : {})} : null;
-  const lic = LICENSES[d.license] ? d.license : 'Own work', su = String(d.srcUrl||'').trim(); if (su && !/^https:\/\//.test(su)) return 'The source link must start with https://';
-  const T = (k, n) => String(d[k]||'').trim().slice(0, n);
+  const nLic = normLicense(d.license);
+  const lic = LICENSES[nLic] ? nLic : 'Own work', su = String(d.srcUrl||'').trim(); if (su && !/^https:\/\//.test(su)) return 'The source link must start with https://';
+  const T = (k, n) => String(k === 'rubric' ? rubricText(d[k]) : (d[k]||'')).trim().slice(0, n);
   const bu = T('buyUrl', 500); if (bu && !/^https:\/\//.test(bu)) return 'The payment link must start with https://';
   if (d.premium && !bu && !regCfg().telebirr) return 'A premium course needs a payment link, or a telebirr number in Registrations settings, so learners can pay.';
   const cUrl = isAsset(d.coverUrl) || /^https:\/\//.test(String(d.coverUrl || '')) ? String(d.coverUrl).trim().slice(0, 500) : '';
@@ -705,7 +726,7 @@ ${S.gen.slice(0, 120000)}
 """`);
     if (!c || !Array.isArray(c.lessons) || !c.lessons.length) throw {code:'invalid_json'};
     S.d = {id:null, title:String(c.title||''), category:String(c.category||'General'), level:LEVELS.includes(c.level)?c.level:'Beginner',
-      description:String(c.description||''), byline:S.myName, context:String(c.context||''), rubric:String(c.rubric||''), aiUse:String(c.aiUse||''), teacherGuide:String(c.teacherGuide||''), evalPlan:'', language:'', outcomes:(Array.isArray(c.outcomes)?c.outcomes:[]).map(String).join('\n'), drip:0, sessions:'',
+      description:String(c.description||''), byline:S.myName, context:String(c.context||''), rubric:rubricText(c.rubric), aiUse:String(c.aiUse||''), teacherGuide:String(c.teacherGuide||''), evalPlan:'', language:'', outcomes:(Array.isArray(c.outcomes)?c.outcomes:[]).map(String).join('\n'), drip:0, sessions:'',
       lessons:c.lessons.map(l => ({code:[], offline:String(l.offline||''), teacherNotes:String(l.teacherNotes||''), id:gid('l'), module:String(l.module||''), objective:String(l.objective||''), practice:String(l.practice||''), title:String(l.title||''), minutes:Math.min(600,Math.max(1,Math.round(Number(l.minutes)||15))), content:String(l.content||''),
         points:(Array.isArray(l.points)?l.points:[]).map(String).join('\n'), quiz:fromAI(l.quiz)}))};
     toast('Draft ready — review and edit before submitting.');
@@ -822,7 +843,7 @@ async function playVideo(){
   try { await tts.speak(V.slides.slice(V.i).map((s,k) => ({text:s.say, id:'s'+(V.i+k)})), {rate:S.rate}); if (V.playing) stopVideo(); }
   catch (e) { if (e?.code !== 'stopped') { tts = e?.code === 'not_granted' ? null : tts; autoNext(); } }
 }
-function openVideo(){ const c = course(S.cid), l = curLesson(); V.slides = buildSlides(c, l); V.playing = false; showSlide(0); $('vplay').textContent = tts ? 'Play with narration' : 'Play'; $('vid').showModal(); }
+function openVideo(noScroll){ const c = course(S.cid), l = curLesson(); V.slides = buildSlides(c, l); V.playing = false; showSlide(0); $('vplay').textContent = tts ? 'Play with narration' : 'Play'; $('vid').showModal(noScroll); }
 $('vid').addEventListener('close', stopVideo);
 $('vid').addEventListener('click', e => {
   const b = e.target.closest('[data-v]'); if (!b) return; const v = b.dataset.v;
@@ -839,7 +860,7 @@ function exportFile(c, kind){
   if (kind === 'offline') return offlinePack(c);
   if (kind === 'scorm') { return crestBytes().catch(() => null).then(logo => { const z = scormPackage(c, logo); if (dl) { dl.save({filename:slug + '-scorm12.zip', data:z}).then(() => toast('Saved SCORM package. Upload it as a SCORM activity in Moodle, or via a SCORM tool in Canvas.')).catch(e => { if (e?.code !== 'declined') toast('Couldn’t save the package.', true); }); } else toast('Downloads aren’t available in this view.', true); logDeploy({file:slug + '-scorm12.zip', format:'SCORM 1.2 export', mode:'export', outcome:'exported', courseId:c.id}); }); }
   let data, filename;
-  if (kind === 'json') { data = JSON.stringify({title:c.title,category:c.category,level:c.level,description:c.description,byline:c.byline,license:c.license||'Own work',srcTitle:c.srcTitle||'',srcAuthor:c.srcAuthor||'',srcUrl:c.srcUrl||'',srcChanges:c.srcChanges||'',attribution:attributionText(c),context:c.context||'',language:c.language||'',outcomes:c.outcomes||[],rubric:c.rubric||'',aiUse:c.aiUse||'',lessons:lessonsOf(c).map(({ab, ...l}) => l)}, null, 2); filename = slug + '.json'; }
+  if (kind === 'json') { data = JSON.stringify({title:c.title,category:c.category,level:c.level,description:c.description,byline:c.byline,license:normLicense(c.license||'Own work'),srcTitle:c.srcTitle||'',srcAuthor:c.srcAuthor||'',srcUrl:c.srcUrl||'',srcChanges:c.srcChanges||'',attribution:attributionText(c),context:c.context||'',language:c.language||'',outcomes:c.outcomes||[],rubric:rubricText(c.rubric),aiUse:c.aiUse||'',lessons:lessonsOf(c).map(({ab, ...l}) => l)}, null, 2); filename = slug + '.json'; }
   else if (kind === 'gift') {
     data = lessonsOf(c).flatMap((l,i) => (l.quiz||[]).map((q,j) => `// ${giftEsc(l.title)}\n::L${i+1}Q${j+1}:: ${giftEsc(q.prompt)} {\n${q.options.map((o,k) => (k===q.answer?'=':'~') + giftEsc(o)).join('\n')}\n${q.explain ? '#### ' + giftEsc(q.explain) + '\n' : ''}}\n`)).join('\n') || '// This course has no quiz questions.\n';
     filename = slug + '-quiz-gift.txt';
@@ -2366,7 +2387,7 @@ function mountPresenter(){
   const stage = $('vid').querySelector('.stage'); stage.style.position = 'relative'; stage.appendChild(el); if (p.mode === 'portrait' && p.photo) mountPortrait(el, p); else startFace();
 }
 const _openVideo = openVideo;
-openVideo = function(){ _openVideo(); try { mountPresenter(); } catch {} startSlideAnim(); };
+openVideo = function(noScroll){ _openVideo(noScroll); try { mountPresenter(); } catch {} startSlideAnim(); };
 const _buildSlides = buildSlides;
 buildSlides = function(c, l){
   const s = _buildSlides(c, l), il = (S.assets||[]).find(a => a.type === 'illustration' && a.status === 'published' && a.cid === c.id && a.lid === l.id);
@@ -3170,7 +3191,7 @@ document.addEventListener('click', async e => { const t = e.target.closest?.('[d
 });
 
 /* ===================== Completion rules, external media, founder-signed certificate ===================== */
-const LRN_DEFAULT = {strict:true, needReflection:true, needMedia:true, needCourseMedia:true, present:true};
+const LRN_DEFAULT = {strict:true, needReflection:true, needMedia:true, needCourseMedia:false, present:true};
 const lrnCfg = () => ({...LRN_DEFAULT, ...(S.lrncfg || {})});
 const CERT_DEFAULT = {name:'Mohammed Tura', title:'Founder, Long Life Vision Academy', creds:'MBA (Project Management) · MA (Educational Leadership)', sig:''};
 const certCfg = () => ({...CERT_DEFAULT, ...(S.certcfg || {})});
@@ -4311,10 +4332,13 @@ function enrolState(c){
   if (cfg.enrol === 'all' && !S.staff && !S.grant?.enrol?.[c.id] && !S.grant?.courses?.[c.id]) return req ? {can:false, label:'Request sent', why:'Waiting for approval to join.'} : {can:true, request:true, label:'Request to join'};
   return {can:true, label:'Enroll'};
 }
-function enrolButton(c, cls = 'btn'){
+function enrolButton(c, cls = 'btn', noPreview = false){
   const st = enrolState(c);
-  if (st.open) return `<button class="btn alt" data-act="open" data-v="${esc(c.id)}">Continue</button>`;
-  return `<button class="${cls}" data-act="${st.request ? 'enrolreq' : 'enroll'}" data-v="${esc(c.id)}" ${st.can ? '' : 'disabled'} ${st.why ? `title="${esc(st.why)}"` : ''}>${esc(st.label)}</button>${!st.can && st.why ? `<span class="note" style="display:block">${esc(st.why)}</span>` : ''}`;
+  if (st.open) {
+    const ls = lessonsOf(c), done = doneCount(c, S.prog[c.id]);
+    return `<button class="btn alt" data-act="open" data-v="${esc(c.id)}">${ls.length && done === ls.length ? 'Review' : 'Continue'}</button>`;
+  }
+  return `<div class="actions" style="gap:8px;flex-wrap:wrap">${noPreview ? '' : `<button class="btn ghost sm" data-act="preview" data-v="${esc(c.id)}">Preview</button>`}<button class="${cls}" data-act="${st.request ? 'enrolreq' : 'enroll'}" data-v="${esc(c.id)}" ${st.can ? '' : 'disabled'} ${st.why ? `title="${esc(st.why)}"` : ''}>${esc(st.label)}</button></div>${!st.can && st.why ? `<span class="note" style="display:block;margin-top:4px">${esc(st.why)}</span>` : ''}`;
 }
 function regBlock(){
   if (!S.uid || S.owner) return '';
@@ -4434,11 +4458,11 @@ const MB = n => (n / 1048576).toFixed(1);
 /* ---------- docking: the video lesson and interactive packages open inside the lesson page, not over it ---------- */
 const DOCK = {dlg:null, raf:0, key:'', h:0, pkgFor:''};
 function dockKey(){ return S.cid ? S.cid + '/' + (curLesson()?.id || '') : ''; }
-function dockShow(dlg){
+function dockShow(dlg, noScroll){
   const slot = $('dock'); if (!slot) { HTMLDialogElement.prototype.showModal.call(dlg); return; }
   if (DOCK.dlg && DOCK.dlg !== dlg && DOCK.dlg.open) DOCK.dlg.close();
   dlg.classList.add('docked'); if (!dlg.open) dlg.show(); DOCK.dlg = dlg; DOCK.key = dockKey(); dockLoop();
-  setTimeout(() => { const s = $('dock'); if (s) s.scrollIntoView({behavior:'smooth', block:dlg.id === 'pkgdlg' ? 'start' : 'nearest'}); }, 60);
+  if (!noScroll) setTimeout(() => { const s = $('dock'); if (s) s.scrollIntoView({behavior:'smooth', block:dlg.id === 'pkgdlg' ? 'start' : 'nearest'}); }, 60);
 }
 function dockLoop(){
   cancelAnimationFrame(DOCK.raf);
@@ -4456,7 +4480,7 @@ function dockLoop(){
   step();
 }
 for (const id of ['vid', 'pkgdlg']) { const d = $(id); if (!d) continue;
-  d.showModal = function(){ dockShow(this); };
+  d.showModal = function(noScroll){ dockShow(this, noScroll); };
   d.addEventListener('close', () => { d.classList.remove('docked'); d.removeAttribute('style'); if (DOCK.dlg === d) { DOCK.dlg = null; DOCK.h = 0; const s = $('dock'); if (s) s.style.height = '0px'; } });
 }
 function afterRenderDock(){
@@ -4658,7 +4682,7 @@ function courseQA(c){
     chk('3 · Cognitive load', ls.length && ls.every(l => (l.minutes || 15) <= 20 && words(l) <= 1200), 'Every lesson is 20 minutes or less and under 1,200 words.', `Split long lessons: ${ls.filter(l => (l.minutes || 15) > 20 || words(l) > 1200).map(l => l.title).slice(0, 3).join(', ')}.`),
     chk('4 · Active learning', ls.length && ls.every(l => (l.practice || '').trim().length > 20 || l.kind === 'external'), 'Every lesson has a practice activity.', `Add practice to ${ls.filter(l => (l.practice || '').trim().length <= 20 && l.kind !== 'external').length} lesson(s).`),
     chk('5 · Assessment & feedback', ls.length && ls.every(l => (l.quiz || []).length >= 2 && (l.quiz || []).every(q => (q.explain || '').length > 10)), 'Every lesson has 2+ questions with feedback explanations.', 'Give each lesson at least 2 questions, each with a “why” explanation.'),
-    chk('5 · Authentic task & rubric', (c.rubric || '').length > 40, 'A rubric for an authentic task is in place.', 'Add a project or performance task with a rubric (Rubric field).'),
+    chk('5 · Authentic task & rubric', rubricText(c.rubric).length > 40, 'A rubric for an authentic task is in place.', 'Add a project or performance task with a rubric (Rubric field).'),
     chk('6 · Multimedia', ls.length && ls.filter(l => l.vUrl || l.aUrl).length / ls.length >= 0.3, 'Video or audio supports at least 30% of lessons.', 'Add video or audio to more lessons (Video room).'),
     chk('7 · Engagement & presence', (c.sessions || []).length || (c.teacherGuide || '').length > 40, 'Live sessions or a teacher guide support instructor presence.', 'Schedule a live session or write a short teacher guide.'),
     chk('8 · Accessibility & UDL', ls.length && ls.every(l => (l.points || []).length >= 2) && ls.filter(l => l.vUrl || l.aUrl).every(l => (l.content || '').length > 100), 'Key points on every lesson; media lessons carry text alternatives.', 'Add key points to every lesson and a text summary or transcript for each video/audio.'),
@@ -4999,13 +5023,13 @@ function scorecard(c){
       ck('Optimised engagement (3+ learning types, interaction)', typesUsed >= 3 && mix.find(m => m.k === 'discussion').count + mix.find(m => m.k === 'collaboration').count > 0, 'Add discussion or group work and vary activity types.')]},
     {id:'oxford-backward', n:'Oxford-style backward design', src:'https://www.ctl.ox.ac.uk', checks:[
       ck('Outcomes defined first and measurable', qa[1].ok, qa[1].msg),
-      ck('Authentic assessment (task with rubric)', (c.rubric || '').length > 40, 'Add a real-world task with a rubric.'),
+      ck('Authentic assessment (task with rubric)', rubricText(c.rubric).length > 40, 'Add a real-world task with a rubric.'),
       ck('Materials and activities mapped to outcomes', ls.length && ls.every(l => (l.objective || '').length > 5) && quiz.some(q => Number.isInteger(q.outcome)), 'Give every lesson an objective and link questions to outcomes.')]},
     {id:'qm', n:'QM-aligned self-check (8 General Standards) — not an official QM review', src:'https://qualitymatters.org/qa-resources/rubric-standards/higher-ed-rubric', checks:[
       ck('1 Course overview and introduction', (c.description || '').length >= 120 && (c.teacherGuide || ls[0]?.title), 'Strengthen the overview and first lesson.'),
       ck('2 Learning objectives (competencies)', qa[1].ok, qa[1].msg),
       ck('3 Assessment and measurement', qa[2].ok && qa[5].ok, 'Align and explain assessments.'),
-      ck('4 Instructional materials (cited, licensed)', lic && (c.license === 'Own work' || attributionText(c)), 'Record sources and licences.'),
+      ck('4 Instructional materials (cited, licensed)', lic && (normLicense(c.license) === 'Own work' || attributionText(c)), 'Record sources and licences.'),
       ck('5 Activities and learner interaction', qa[4].ok && typesUsed >= 3, 'Add practice, discussion or group work.'),
       ck('6 Course technology (works in the platform)', !media.some(l => /^https:\/\//.test(l.vUrl || l.aUrl || '')) || media.length === 0 || media.some(l => isAsset(l.vUrl) || isAsset(l.aUrl)), 'Put Academy copies of key videos in the Video room so they play inside lessons.'),
       ck('7 Learner support', true, ''),
@@ -5037,7 +5061,7 @@ function licDecision(r, c){ const L = RLIC[r.license] || RLIC.Unknown;
 const tasl = r => `“${r.title}”${r.creator ? ' by ' + r.creator : ''}${r.source ? ', ' + r.source : ''}${r.year ? ' (' + r.year + ')' : ''}, ${r.license}${r.url ? ' — ' + r.url : ''}`;
 function licRegistry(){
   const out = [];
-  for (const c of S.courses) { if (c.license && c.license !== 'Own work') out.push({cid:c.id, course:c.title, item:c.srcTitle || '(course source)', license:c.license, use:'adapted', attribution:attributionText(c) || '', from:'course source'}); }
+  for (const c of S.courses) { const nl = normLicense(c.license); if (nl && nl !== 'Own work') out.push({cid:c.id, course:c.title, item:c.srcTitle || '(course source)', license:nl, use:'adapted', attribution:attributionText(c) || '', from:'course source'}); }
   for (const r of S.resources || []) out.push({cid:r.cid, course:course(r.cid)?.title || r.cid, item:r.title, license:r.license, use:r.use === 'adapt' ? 'adapted' : 'linked', attribution:tasl(r), from:'resource'});
   for (const v of S.vlib || []) if (v.credit) { const u = S.courses.flatMap(c => lessonsOf(c).filter(l => l.vUrl === '/_blob/' + v.id || l.aUrl === '/_blob/' + v.id).map(l => c)); for (const c of u) out.push({cid:c.id, course:c.title, item:v.name, license:{cc:'Creative Commons', perm:'Permission', own:'Own work'}[v.source] || v.source, use:'hosted', attribution:v.credit, from:'media library'}); }
   return out; }
@@ -5467,8 +5491,9 @@ reader = (f => function(){ let h = f(); const c = course(S.cid), l = c && curLes
   return h.slice(0, d - 5) + pvBar(c, l) + h.slice(d - 5, b) + `<div id="pvtext"${open ? '' : ' hidden'}>` + h.slice(b).replace(/<\/div>/, '</div></div>');
 })(reader);
 afterRenderDock = (f => function(){ f(); const slot = $('dock'), c = S.cid && course(S.cid), l = c ? curLesson() : null;
-  if (!slot || !pvMode(l)) return; const k = S.cid + '/' + l.id;
-  if (PV.vidFor !== k && !DOCK.dlg?.open) { PV.vidFor = k; try { openVideo(); } catch {} }
+  if (!slot) { PV.vidFor = ''; DOCK.pkgFor = ''; return; }
+  if (!pvMode(l)) return; const k = S.cid + '/' + l.id;
+  if (PV.vidFor !== k && !DOCK.dlg?.open) { PV.vidFor = k; try { openVideo(true); } catch {} }
 })(afterRenderDock);
 async function pvSave(name, data){ if (!dl) return toast('Downloads aren’t available in this view.', true);
   try { await dl.save({filename:name, data}); toast('Saved ' + name + ' — opens in PowerPoint, Google Slides, Keynote or LibreOffice.'); } catch (e) { if (e?.code !== 'declined') toast('Couldn’t save the file.', true); } }
@@ -5583,8 +5608,12 @@ grid = (f => function(){
       const d = deptById(id);
       out += `<section class="dsec" aria-labelledby="dh-${esc(id)}"><div class="dhead"><h3 id="dh-${esc(id)}">${d ? esc(d.icon || '🏛') + ' ' + esc(d.name) : 'Other courses'}</h3>${d?.head ? `<span class="note">Head of department: ${esc(d.head)}</span>` : ''}</div>${d?.desc ? `<p class="note" style="margin:0 0 8px">${esc(d.desc)}</p>` : ''}${h}</section>`;
     }
+    if (!out) {
+      S.courses = sel ? all.filter(c => statusOf(c) !== 'published' || (sel === '_none' ? !deptById(c.dept) : c.dept === sel)) : all;
+      f();
+      out = $('grid').innerHTML;
+    }
   } finally { S.courses = all; }
-  if (!out) { f(); out = $('grid').innerHTML; }
   $('grid').innerHTML = chips + out;
 })(grid);
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-dept]'); if (!b) return; S.dept = b.dataset.dept; grid(); });
@@ -5860,7 +5889,7 @@ setInterval(() => { if (!V.playing || NARR.mode === 'web' || !NARR.capText) retu
 function soundChip(){ const bar = $('vid')?.querySelector('.vctl'); if (!bar) return; let c = $('vsnd'); if (!c) { bar.insertAdjacentHTML('beforeend', `<button id="vcc" aria-pressed="${NARR.cc}" title="Captions">CC</button><span id="vsnd" role="status"></span>`); c = $('vsnd'); }
   c.textContent = NARR.mode === 'claude' ? '🔊 Narrator voice' : NARR.mode === 'web' ? '🔊 Device voice' : NARR.mode === 'none' ? '🔇 No voice here — read the captions' : (tts ? '🔊 Sound on' : webVoice() ? '🔊 Device voice' : '🔇 Captions only'); }
 document.addEventListener('click', e => { if (e.target.id !== 'vcc') return; NARR.cc = !NARR.cc; e.target.setAttribute('aria-pressed', NARR.cc); try { localStorage.setItem('llva-cc', NARR.cc ? 'on' : 'off'); } catch {} const c = $('vcapt'); if (c) c.hidden = !NARR.cc || !NARR.capText; });
-openVideo = (f => function(){ f(); NARR.mode = ''; soundChip(); capShow(''); fitSoon(); })(openVideo);
+openVideo = (f => function(noScroll){ f(noScroll); NARR.mode = ''; soundChip(); capShow(''); fitSoon(); })(openVideo);
 /* layout: narrow stage puts the teacher in the control bar; text shrinks to fit instead of being cut off */
 function fitSlide(){ const box = $('slide'), sin = box?.querySelector('.sin'); if (!sin) return; sin.style.zoom = '';
   const cs = getComputedStyle(box), avail = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
@@ -5927,7 +5956,7 @@ function plyPaint(){ const v = $('vid'); if (!v?.open || !$('vply')) return; con
   v.classList.toggle('pplaying', on); }
 function plyLoop(){ cancelAnimationFrame(PLY.raf); const f = () => { if (!$('vid').open) return; plyPaint(); PLY.raf = requestAnimationFrame(f); }; PLY.raf = requestAnimationFrame(f); }
 function plySeek(i, resume){ const was = resume ?? V.playing; stopVideo(); showSlide(Math.max(0, Math.min(V.slides.length - 1, i))); if (was) setTimeout(() => playVideo(), 60); }
-openVideo = (f => function(){ f(); try { plyBuild(); plyChapters(); plyLoop(); } catch {} })(openVideo);
+openVideo = (f => function(noScroll){ f(noScroll); try { plyBuild(); plyChapters(); plyLoop(); } catch {} })(openVideo);
 showSlide = (f => function(i){ f(i); try { if ($('vply')) { plyChapters(); plyPaint(); } } catch {} })(showSlide);
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-pl]'); if (!b) { if (e.target.closest?.('#slide') && !e.target.closest('button,a,video,audio,select,input') && $('vid').classList.contains('player')) playVideo(); return; }
   const w = b.dataset.pl;
@@ -6026,12 +6055,15 @@ function appSide(c, p){ const ls = lessonsOf(c), done = ls.filter(x => p?.comple
 function appTop(c, title){ return `<div class="apptop"><strong class="apptt">${esc(title)}</strong>${S.uid ? `<span class="lbadge">Learner: ${esc(S.myName || 'You')}</span>` : ''}<span class="appsp"></span>
   <input type="search" id="appq" placeholder="Search ${lessonsOf(c).length} lessons…" value="${esc(APPV.q)}" aria-label="Search this course"><button class="appthm" data-appv="theme" aria-label="Dark or light mode" title="Dark / light">${APPV.dark ? '☀' : '☾'}</button></div>`; }
 function appOverview(c, p){ const ls = lessonsOf(c), [tt, sub] = appTitle(c), done = ls.filter(x => p?.completed?.includes(x.id)).length, nextL = ls.find(x => !p?.completed?.includes(x.id)) || ls[0]; let mod = null;
-  return `<div class="acard"><div class="arow"><div><span class="apill">Course code: ${esc(appCode(c))}</span><h2>${esc(tt)}</h2>${sub ? `<p class="asub">${esc(sub)}</p>` : ''}<p class="note">${esc(c.description || '')}</p></div>
-    <div class="abtns">${ls.length > 1 ? `<button class="abtn teal" data-appv="all">Read all ${ls.length} lessons (one page)</button>` : ''}${nextL ? `<button class="abtn" data-act="lesson" data-v="${esc(nextL.id)}">${done ? 'Continue' : 'Begin'}: ${esc(nextL.title.slice(0, 40))} →</button>` : ''}</div></div></div>
+  const preview = !p, liveC = statusOf(c) === 'published';
+  return `${preview && liveC ? `<div class="acard" style="border-left:4px solid #f2c14e"><div class="arow"><div><strong>Previewing course</strong><p class="note" style="margin:4px 0 0">${enrolState(c).can ? 'Enroll to save quiz scores, reflections, and earn your certificate.' : enrolState(c).why || 'Register in the catalogue to enroll.'}</p></div><div>${enrolButton(c, 'abtn', true)}</div></div></div>` : ''}
+  <div class="acard"><div class="arow"><div><span class="apill">Course code: ${esc(appCode(c))}</span><h2>${esc(tt)}</h2>${sub ? `<p class="asub">${esc(sub)}</p>` : ''}<p class="note">${esc(c.description || '')}</p></div>
+    <div class="abtns">${ls.length > 1 ? `<button class="abtn teal" data-appv="all">Read all ${ls.length} lessons (one page)</button>` : ''}${nextL ? `<button class="abtn" data-act="lesson" data-v="${esc(nextL.id)}">${done ? 'Continue' : preview ? 'Preview Lesson 1' : 'Begin'}: ${esc(nextL.title.slice(0, 40))} →</button>` : ''}</div></div></div>
   <div class="acard"><h3>How to use this course</h3><ul class="rdots">
     <li>Each lesson opens with a short video lesson — press play to hear the teacher; captions are on.</li><li>Below it you’ll find the lesson text, a “Try it now” task with your private notes, key points to remember, and the videos and readings.</li>
     <li>Answer the quick check and mark each lesson complete; your progress shows in the sidebar and unlocks your certificate.</li>
     ${(c.outcomes || []).length ? `<li>By the end you will be able to: ${c.outcomes.map(esc).join('; ')}.</li>` : ''}<li>No internet later? Use “Download offline pack” in the sidebar.</li></ul></div>
+  ${c.rubric ? `<div class="acard"><h3>How you’ll be assessed</h3>${rubricTable(c.rubric)}</div>` : ''}
   <div class="acard"><div class="arow"><h3>Contents (lessons 1–${ls.length})</h3><span class="note">${done} of ${ls.length} completed</span></div><div class="alist">
     ${ls.map((x, i) => { const d = p?.completed?.includes(x.id), head = x.module && x.module !== mod ? `<div class="amod">${esc(mod = x.module)}</div>` : ''; return head + `<div class="aitem"><span class="achip ${d ? 'ok' : ''}">${d ? 'Done' : 'Lesson ' + (i + 1)}</span><span class="aname">${esc(x.title)}</span><span class="note">${esc(x.minutes || '')} min</span><button class="abtn sm" data-act="lesson" data-v="${esc(x.id)}">Open</button></div>`; }).join('')}</div></div>`; }
 function appAll(c, p){ const ls = lessonsOf(c);
@@ -6063,8 +6095,8 @@ reader = (f => function(){ let h = f(); const c = course(S.cid); if (!c) return 
   h = h.replace('<div class="kick">', `<div class="kick"><span class="apill">${esc(appCode(c))} • Lesson ${idx + 1} of ${ls.length}</span><span class="achip ${p?.completed?.includes(l.id) ? 'ok' : ''}" style="margin-inline-start:6px">${p?.completed?.includes(l.id) ? '✓ Completed' : 'In progress'}</span><br>`);
   h = h.replace(/<div id="pvtext" hidden>/, '<div id="pvtext">').replace(/<button class="btn ghost sm" data-pv="text"[^>]*>[^<]*<\/button>/, '');
   if (l.kind !== 'package') { const d = h.indexOf('id="dock"'), b = d < 0 ? -1 : h.indexOf('<div class="body"', d); if (b >= 0) { const gt = h.indexOf('>', b), e = h.indexOf('</div>', gt); const rich = richBody(l); if (rich) h = h.slice(0, b) + `<div class="acard alesson"><h3 class="alh">Lesson text</h3><div class="body rich">${rich}</div></div>` + h.slice(e + 6); } }
-  const prev = ls[idx - 1], next = ls[idx + 1], end = h.lastIndexOf('</article>');
-  h = h.slice(0, end) + `<div class="afoot">${prev ? `<button class="abtn ghost" data-act="lesson" data-v="${esc(prev.id)}">← Lesson ${idx}</button>` : '<button class="abtn ghost" data-appv="overview">← Contents</button>'}${next ? (p?.completed?.includes(l.id) || S.staff || !p ? `<button class="abtn" data-act="lesson" data-v="${esc(next.id)}">Lesson ${idx + 2} →</button>` : '<span class="note">Complete this lesson to open the next one.</span>') : `<button class="abtn teal" data-appv="cert">View certificate →</button>`}</div>` + h.slice(end);
+  const prev = ls[idx - 1], next = ls[idx + 1], end = h.lastIndexOf('</article>'), canNext = next && (!seqLocked(c, p, idx + 1) || S.staff || !p);
+  h = h.slice(0, end) + `<div class="afoot">${prev ? `<button class="abtn ghost" data-act="lesson" data-v="${esc(prev.id)}">← Lesson ${idx}</button>` : '<button class="abtn ghost" data-appv="overview">← Contents</button>'}${next ? (canNext ? `<button class="abtn" data-act="lesson" data-v="${esc(next.id)}">Lesson ${idx + 2} →</button>` : '<span class="note">Complete this lesson to open the next one.</span>') : `<button class="abtn teal" data-appv="cert">View certificate →</button>`}</div>` + h.slice(end);
   return h;
 })(reader);
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-appv]'); if (b && S.cid) { const v = b.dataset.appv;
@@ -7147,7 +7179,9 @@ appOverview = (f => function(c, p){ return f(c, p) + engCard(c, p); })(appOvervi
 appSearch = function(c){ const q = APPV.q, hits = engSearchHits(c, q), ql = q.toLowerCase();
   return `<div class="acard"><div class="arow"><h3>Matching lessons (${hits.length})</h3><button class="abtn sm ghost" data-appv="clearq">Clear</button></div>${hits.length ? `<div class="alist">${hits.map(({l, i}) => { const t = String(l.content || ''), k = t.toLowerCase().indexOf(ql); return `<div class="aitem"><span class="achip">Lesson ${i + 1}</span><span class="aname">${esc(l.title)}${k >= 0 ? `<br><span class="note">…${esc(t.slice(Math.max(0, k - 50), k))}<mark>${esc(t.slice(k, k + q.length))}</mark>${esc(t.slice(k + q.length, k + q.length + 60))}…</span>` : ''}</span><button class="abtn sm" data-act="lesson" data-v="${esc(l.id)}">Open</button></div>`; }).join('')}</div><p class="note">Best matches first (BM25 ranking).</p>` : `<p class="note">No lessons matched “${esc(APPV.q)}”.</p>`}</div>`; };
 catalogShell = (f => function(){ const h = f(); if (!S.uid) return h; let r = []; try { r = engRecommend(3); } catch {} if (!r.length) return h;
-  return `<section class="page" style="margin-bottom:12px"><h3 style="font-size:20px">Recommended for you</h3><p class="note">${esc(r[0].why)}.</p><div class="actions">${r.map(x => `<button class="btn ghost sm" data-act="open" data-v="${esc(x.c.id)}">${esc(x.c.title)}${x.c.premium ? ' · ' + esc(x.c.price || 'paid') : ' · free'}</button>`).join('')}</div></section>` + h; })(catalogShell);
+  const box = `<section class="page" style="margin-bottom:22px"><h3 style="font-size:20px">Suggested for you</h3><p class="note">${esc(r[0].why)}.</p><div class="actions">${r.map(x => `<button class="btn ghost sm" data-act="preview" data-v="${esc(x.c.id)}">${esc(x.c.title)}${x.c.premium ? ' · ' + esc(x.c.price || 'paid') : ' · free'}</button>`).join('')}</div></section>`;
+  const gi = h.indexOf('<div id="grid">');
+  return gi >= 0 ? h.slice(0, gi) + box + h.slice(gi) : h + box; })(catalogShell);
 submitLesson = (f => async function(){ const c = course(S.cid), l = curLesson(), quiz = Array.isArray(l?.quiz) ? l.quiz : [], ans = {...S.answers}; await f();
   try { if (!c || !quiz.length || !S.prog[c.id]) return; const p = S.prog[c.id], now = Date.now(), add = quiz.filter(q => Number.isInteger(ans[q.id])).map(q => ({q:q.id, ok:ans[q.id] === q.answer, t:now, src:'quiz'}));
     const att = [...(p.att || []), ...add].slice(-500), theta = irtTheta(att.slice(-60).map(a => ({...irtItem(a.q), ok:a.ok}))); await saveProg(c.id, {...p, att, theta, updatedAt:now}); } catch {} })(submitLesson);
@@ -8244,7 +8278,7 @@ function designCheck(c){
   if (!c || typeof c !== 'object') return [];
   const ls = c.lessons || [], out = c.outcomes || [], all = [c.title, c.description, c.context, ...ls.map(l => [l.content, l.practice, l.objective].join(' '))].join(' ');
   const assessed = new Set(ls.flatMap(l => (l.quiz||[]).map(q => q.outcome)).filter(x => Number.isInteger(x) && x >= 0));
-  const unassessed = out.map((o,i) => assessed.has(i) || String(c.rubric||'').toLowerCase().includes(String(o).toLowerCase().split(' ').slice(0,3).join(' ')) ? null : i + 1).filter(Boolean);
+  const unassessed = out.map((o,i) => assessed.has(i) || rubricText(c.rubric).toLowerCase().includes(String(o).toLowerCase().split(' ').slice(0,3).join(' ')) ? null : i + 1).filter(Boolean);
   const vague = out.filter(o => /^(understand|know|learn|appreciate|be aware|become familiar)\b/i.test(o.trim()));
   const online = ls.filter(l => (l.kind === 'external' || l.kind === 'package' || /https?:\/\//.test(l.content||'')) && !String(l.offline||'').trim());
   const media = ls.filter(l => l.kind === 'package' && /\.(mp3|m4a|wav|ogg|mp4|webm)$/i.test(l.pkgName||'') && String(l.content||'').split(/\s+/).length < 60);
@@ -8254,7 +8288,7 @@ function designCheck(c){
     r(!!String(c.context||'').trim(), 'Learner profile and context described', 'Describe who the learners are, what they already know and their constraints.'),
     r(out.length >= 2 && !vague.length, 'Measurable outcomes with action verbs', vague.length ? `Replace vague verbs in: ${vague.map(o => '“' + o.slice(0,40) + '”').join(', ')}` : 'Add 2–6 outcomes that start with a verb learners can show (explain, test, design…).'),
     r(out.length && !unassessed.length, 'Every outcome is assessed', unassessed.length ? `No question or rubric row assesses outcome ${unassessed.join(', ')}.` : 'Add outcomes first.'),
-    r(!!String(c.rubric||'').trim(), 'Rubric with performance levels', 'Add a rubric (criterion | Beginning | Developing | Proficient | Advanced) for the main performance task.'),
+    r(!!rubricText(c.rubric).trim(), 'Rubric with performance levels', 'Add a rubric (criterion | Beginning | Developing | Proficient | Advanced) for the main performance task.'),
     r(ls.length && ls.every(l => String(l.practice||'').trim()), 'Active practice in every lesson', `Add a practice or reflection task to: ${ls.filter(l => !String(l.practice||'').trim()).map(l => l.title).slice(0,4).join(', ')}`),
     r(/ethiopia|amhara|gonder|gondar|ኢትዮጵያ|አማራ|ጎንደር|community|village|market|farm|kebele|woreda/i.test(all), 'Authentic, locally relevant task', 'Add at least one task set in learners’ own community (market, farm, clinic, kebele, Fasil Ghebbi…).'),
     r(!online.length, 'Offline alternative for every online activity', `Add an offline alternative to: ${online.map(l => l.title).slice(0,4).join(', ')}`),
@@ -8326,7 +8360,7 @@ async function reviewCourse(){
   const c = course(S.dzc) || S.courses.filter(canManage)[0]; if (!c) return;
   S.dzBusy = 'review'; S.dzRev = ''; S.dzRevC = c.id; render();
   const fails = designCheck(c).filter(x => !x.ok).map(x => '- ' + x.label + ': ' + x.fix).join('\n') || '- none';
-  const slim = {title:c.title, level:c.level, audience:c.audience, language:c.language, context:c.context, outcomes:c.outcomes, rubric:c.rubric, aiUse:c.aiUse, teacherGuide:c.teacherGuide,
+  const slim = {title:c.title, level:c.level, audience:c.audience, language:c.language, context:c.context, outcomes:c.outcomes, rubric:rubricText(c.rubric), aiUse:c.aiUse, teacherGuide:c.teacherGuide,
     lessons:lessonsOf(c).map(l => ({title:l.title, kind:l.kind||'reading', minutes:l.minutes, objective:l.objective, content:String(l.content||'').slice(0, 1500), practice:l.practice, offline:l.offline, quiz:(l.quiz||[]).map(q => ({prompt:q.prompt, outcome:q.outcome}))}))};
   try {
     const {text} = await sample(`${HLD_SYSTEM}
@@ -8366,8 +8400,9 @@ async function designToCourse(){
 
 /* printable, offline course pack */
 function rubricTable(r){
-  const rows = String(r||'').split('\n').map(x => x.trim()).filter(Boolean), piped = rows.filter(x => (x.match(/\|/g)||[]).length >= 2);
-  if (!piped.length) return r ? `<div class="body">${esc(r)}</div>` : '';
+  const txt = rubricText(r);
+  const rows = txt.split('\n').map(x => x.trim()).filter(Boolean), piped = rows.filter(x => (x.match(/\|/g)||[]).length >= 2);
+  if (!piped.length) return txt ? `<div class="body">${esc(txt)}</div>` : '';
   const cells = piped.map(x => x.replace(/^\||\|$/g, '').split('|').map(s => s.trim())).filter(cs => !cs.every(s => /^:?-+:?$/.test(s)));
   const head = /criteri| መስፈርት/i.test(cells[0][0]) ? cells.shift() : ['Criterion','Beginning','Developing','Proficient','Advanced'];
   return `<div class="scroll"><table class="rub"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${cells.map(cs => `<tr>${cs.map(s => `<td>${esc(s)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -8417,7 +8452,7 @@ function detectLicense(text){
   return m ? 'CC ' + m[1].toUpperCase().replace(/^BY/, 'BY') : '';
 }
 function licenseCheck(d){
-  const lic = d.license || 'Own work', L = LICENSES[lic] || LICENSES.Unknown, hasSrc = !!String(d.srcTitle||d.srcUrl||'').trim();
+  const lic = normLicense(d.license || 'Own work') || 'Own work', L = LICENSES[lic] || LICENSES.Unknown, hasSrc = !!String(d.srcTitle||d.srcUrl||'').trim();
   if (lic === 'Own work') return {ok:true};
   if (lic === 'Unknown') return {ok:false, why:'The source’s licence is unknown. Record its licence, or written permission, before publishing.'};
   if (!hasSrc) return {ok:false, why:'Add the original source (title or link) so the attribution can be shown.'};
@@ -8428,14 +8463,16 @@ function licenseCheck(d){
   return {ok:true, note:[!L.commercial ? 'Non-commercial: this course and its versions must stay free of charge.' : '', L.sa ? `Share-alike: this course and anything made from it must stay under ${L.label}.` : ''].filter(Boolean).join(' ')};
 }
 function attributionText(c){
-  if (!c.license || c.license === 'Own work') return '';
-  const L = LICENSES[c.license] || LICENSES.Unknown;
+  const lic = normLicense(c.license || 'Own work');
+  if (!lic || lic === 'Own work') return '';
+  const L = LICENSES[lic] || LICENSES.Unknown;
   return `${c.srcChanges ? 'Adapted from' : 'Based on'} “${c.srcTitle || 'original work'}” by ${c.srcAuthor || 'unknown author'}${c.srcUrl ? ' (' + c.srcUrl + ')' : ''}, ${L.label}.${c.srcChanges ? ' Changes: ' + c.srcChanges : ''}`;
 }
 function licenseFields(d){
+  const curLic = normLicense(d.license || 'Own work');
   const chk = licenseCheck(d);
-  return `<details class="lesson-ed"${d.license && d.license !== 'Own work' ? ' open' : ''}><summary>Licence &amp; attribution</summary>
-    <div class="two"><div><label class="f" for="${fid('d.license')}">Licence of the source material</label><select id="${fid('d.license')}" data-f="d.license" data-rerender="1">${Object.entries(LICENSES).map(([k,v]) => `<option value="${k}" ${ (d.license||'Own work')===k?'selected':''}>${v.label}</option>`).join('')}</select></div>
+  return `<details class="lesson-ed"${curLic && curLic !== 'Own work' ? ' open' : ''}><summary>Licence &amp; attribution</summary>
+    <div class="two"><div><label class="f" for="${fid('d.license')}">Licence of the source material</label><select id="${fid('d.license')}" data-f="d.license" data-rerender="1">${Object.entries(LICENSES).map(([k,v]) => `<option value="${k}" ${(curLic||'Own work')===k?'selected':''}>${v.label}</option>`).join('')}</select></div>
     <div><label class="f" for="${fid('d.srcTitle')}">Original title</label>${inp('d.srcTitle', d.srcTitle||'')}</div></div>
     <div class="two"><div><label class="f" for="${fid('d.srcAuthor')}">Original author or organisation</label>${inp('d.srcAuthor', d.srcAuthor||'')}</div>
     <div><label class="f" for="${fid('d.srcUrl')}">Source link</label>${inp('d.srcUrl', d.srcUrl||'', 'https://…')}</div></div>
@@ -8448,9 +8485,9 @@ function licenseFields(d){
 const VERSIONS = {simple:'Plain-language version', summary:'Summary version', audio:'Audio script version'};
 async function makeVersion(cid, kind, lang){
   const c = course(cid); if (!c) return;
-  const L = LICENSES[c.license || 'Own work'] || LICENSES.Unknown;
-  if (c.license === 'Unknown') return toast('Record this course’s licence before making versions of it.', true);
-  if (c.license && !L.adapt) return toast(`${L.label} does not allow changed versions.`, true);
+  const nLic = normLicense(c.license || 'Own work'), L = LICENSES[nLic] || LICENSES.Unknown;
+  if (nLic === 'Unknown') return toast('Record this course’s licence before making versions of it.', true);
+  if (nLic && !L.adapt) return toast(`${L.label} does not allow changed versions.`, true);
   const label = kind === 'translate' ? `${lang} version` : VERSIONS[kind];
   const ask = {translate:`Translate into ${lang}. Keep meaning exact.`, simple:'Rewrite in plain language for learners with basic reading skills (short sentences). Keep every key fact.', summary:'Condense to the essentials in about one third of the length.', audio:'Rewrite as a natural spoken script for listening only: conversational, no visual references, signpost each point.'}[kind];
   S.verBusy = cid; render();
@@ -8675,6 +8712,10 @@ async function ingestLink(){
 /* ---------- events ---------- */
 function openCourse(id){
   const c = course(id), p = S.prog[id];
+  if (!c) return toast('Course not found.', true);
+  if (tts?.active()) tts.stop().catch(()=>{});
+  if ($('vid')?.open) $('vid').close();
+  if ($('pkgdlg')?.open) $('pkgdlg').close();
   if (S.cid !== id) S.turns = [];
   S.cid = id; S.lid = (lessonsOf(c).find(l => !p?.completed?.includes(l.id)) || lessonsOf(c)[0])?.id || null;
   S.answers = {}; S.result = null; render(); scrollTo(0,0); $('main').focus();
@@ -8687,8 +8728,8 @@ function setPath(path, val){
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-act]'); if (!t || t.tagName === 'INPUT' || t.tagName === 'SELECT') return;
   const a = t.dataset.act, v = t.dataset.v, li = Number(t.dataset.l);
-  if (a === 'tab') { S.tab = v; S.cid = null; if (S.verifyId) { S.verifyId = null; S.vres = ''; try { history.replaceState(null, '', location.pathname + location.search); } catch {} } render(); }
-  else if (a === 'back') { S.cid = null; render(); }
+  if (a === 'tab') { if (tts?.active()) tts.stop().catch(()=>{}); if ($('vid')?.open) $('vid').close(); if ($('pkgdlg')?.open) $('pkgdlg').close(); S.tab = v; S.cid = null; if (S.verifyId) { S.verifyId = null; S.vres = ''; try { history.replaceState(null, '', location.pathname + location.search); } catch {} } render(); }
+  else if (a === 'back') { if (tts?.active()) tts.stop().catch(()=>{}); if ($('vid')?.open) $('vid').close(); if ($('pkgdlg')?.open) $('pkgdlg').close(); S.cid = null; render(); }
   else if (a === 'open' || a === 'preview') openCourse(v);
   else if (a === 'lesson') { if (tts?.active()) tts.stop().catch(()=>{}); S.lid = v; S.answers = {}; S.result = null; render(); scrollTo(0,0); }
   else if (a === 'enroll') { const st = enrolState(course(v) || {id:v}); if (!st.can) return toast(st.why || 'You can’t enroll yet.', true); await saveProg(v, {completed:[], scores:{}, enrolledAt:Date.now(), updatedAt:Date.now()}); toast('Enrolled — enjoy the course!'); openCourse(v); }
@@ -9360,7 +9401,8 @@ async function openBookFromText(opts = {}){
   b.title = String(opts.title || '').trim().slice(0, 150);
   b.author = String(opts.author || S.myName || '').trim().slice(0, 120);
   b.language = String(opts.language || 'English').trim();
-  b.license = LICENSES[opts.license] ? opts.license : 'Own work';
+  const nLic = normLicense(opts.license);
+  b.license = LICENSES[nLic] ? nLic : 'Own work';
   b.srcTitle = String(opts.srcTitle || b.title).trim();
   b.srcAuthor = String(opts.srcAuthor || b.author).trim();
   b.rawText = String(opts.text || '').trim();
@@ -9391,7 +9433,8 @@ function bkLoadFromCourse(cid){
   b.title = c.title;
   b.author = c.byline || S.myName || '';
   b.language = c.language || 'English';
-  b.license = LICENSES[c.license] ? c.license : 'Own work';
+  const nLic = normLicense(c.license);
+  b.license = LICENSES[nLic] ? nLic : 'Own work';
   b.srcTitle = c.srcTitle || c.title;
   b.srcAuthor = c.srcAuthor || b.author;
   b.overview = c.description || '';
@@ -9869,7 +9912,7 @@ async function bkPublishCourse(submit){
     audience: 'all',
     byline: b.author || S.myName || 'Academy Author',
     description: b.overview || `Audio Book & Video Book adaptation of "${b.title.trim()}"${b.author ? ' by ' + b.author : ''}.`,
-    license: LICENSES[b.license] ? b.license : 'Own work',
+    license: LICENSES[normLicense(b.license)] ? normLicense(b.license) : 'Own work',
     srcTitle: b.srcTitle || b.title.trim(),
     srcAuthor: b.srcAuthor || b.author || S.myName || '',
     srcUrl: b.srcUrl || '',

@@ -377,7 +377,9 @@ function seedStarterData(): void {
         'A practical, reflective foundation course on self-leadership, clarity of purpose, disciplined daily habits, and serving your community.',
       status: 'published',
       published: true,
-      license: 'CC BY-SA 4.0',
+      license: 'Own work',
+      srcTitle: 'Lead Yourself First: Personal Mastery & Purpose',
+      srcAuthor: 'Long Life Vision Academy Faculty',
       licSet: 1,
       authorId: 'owner-1',
       createdAt: now - 86400000 * 3,
@@ -548,7 +550,9 @@ Activity: Pick one task from the past two weeks that did not go as planned and w
         'Learn how modern AI works, how to ask sharp questions, how to verify claims and protect privacy, and how to use AI as a study partner without losing your own voice.',
       status: 'published',
       published: true,
-      license: 'CC BY 4.0',
+      license: 'Own work',
+      srcTitle: 'AI & Digital Literacy for Lifelong Learners',
+      srcAuthor: 'Dr. Selamawit Tadesse',
       licSet: 1,
       authorId: 'instructor-1',
       createdAt: now - 86400000 * 2,
@@ -652,7 +656,9 @@ Tip: In this Academy, your study tools let you simplify, translate, or quiz your
         'Explore practical nutrition, sleep hygiene, stress regulation, and neuroscience-backed habits that protect lifelong cognitive health across families and communities.',
       status: 'published',
       published: true,
-      license: 'CC BY-NC-SA 4.0',
+      license: 'Own work',
+      srcTitle: 'Foundations of Community Health & Brain Resilience',
+      srcAuthor: 'Long Life Vision Health Initiative',
       licSet: 1,
       authorId: 'owner-1',
       createdAt: now - 86400000,
@@ -714,8 +720,11 @@ Key terms: Memory Consolidation — the biological process during sleep that sta
   };
   for (const [key, deptId] of Object.entries(deptMap)) {
     const rec = dbData[key] as Record<string, unknown> | undefined;
-    if (rec && !rec.dept) {
-      rec.dept = deptId;
+    if (rec) {
+      if (!rec.dept) rec.dept = deptId;
+      if (/^CC\s+/i.test(String(rec.license || '')) && !rec.srcTitle && !rec.srcAuthor) {
+        rec.license = 'Own work';
+      }
     }
   }
 
