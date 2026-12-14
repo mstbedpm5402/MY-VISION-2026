@@ -41,10 +41,10 @@ const PROMPTS = [
 
 const S = { comps:[], cbeAll:[], masteryAll:[], cbeMine:null, masteryMine:null, jobs:[], assets:[], oerItems:[], aicfg:null, jobsLoaded:false, tab:'catalog', courses:[], prog:{}, uid:null, staff:false, owner:false, myName:'', ready:false, note:'',
   cid:null, lid:null, answers:{}, result:null, q:'', busy:false, d:null, gen:'', genBusy:false, levels:1,
-  turns:[], tq:'', asking:false, claims:[], myClaims:null, issuer:null, revoked:{}, shares:[], vres:'', recip:'', verifyId:null, diff:{}, practice:{}, tlang:'Amharic', refs:null, hint:{}, plan:{topic:'',who:'',min:'',ctx:''}, checks:{}, code:{}, pyout:{}, wb:null, sup:null, inbox:[], rep:{}, fb:null, fbAll:[], logs:[], talk:[], post:'', stats:{courses:{}}, all:[], refl:{}, pts:{}, ptsBusy:false, lab:{}, rate:1, names:{}, rej:{}, sync:'ok', research:[], proposals:[], scenarios:[], improve:[], apBusy:null, evtext:'', impc:'', verBusy:null, linkUrl:'', goals:undefined, dz:null, dzMode:'new', dzOut:'', dzRev:'', dzBusy:null, dzc:'', designs:[], asks:{}, askAns:{}, askStep:{}, prefs:{}, offers:[], allClk:[], conversions:[], clk:{}, grant:null, monCfg:null, offerEd:null, recon:'', whyOffer:null, programs:[], progEd:null, monLog:[], paused:{}, payclaims:[], allPay:[], payref:'', regCfg:null, myReg:null, allRegs:[], regForm:null, regFilter:'pending', regWhy:{}, books:[], bk:null };
-let db=null, sample=null, tts=null, dl=null, ucap=null, askCtl=null;
+  turns:[], tq:'', asking:false, claims:[], myClaims:null, issuer:null, revoked:{}, shares:[], vres:'', recip:'', verifyId:null, diff:{}, practice:{}, tlang:'Amharic', refs:null, hint:{}, plan:{topic:'',who:'',min:'',ctx:''}, checks:{}, code:{}, pyout:{}, wb:null, sup:null, inbox:[], rep:{}, fb:null, fbAll:[], logs:[], talk:[], post:'', stats:{courses:{}}, all:[], refl:{}, pts:{}, ptsBusy:false, lab:{}, rate:1, names:{}, rej:{}, sync:'ok', research:[], proposals:[], scenarios:[], improve:[], apBusy:null, evtext:'', impc:'', verBusy:null, linkUrl:'', goals:undefined, dz:null, dzMode:'new', dzOut:'', dzRev:'', dzBusy:null, dzc:'', designs:[], asks:{}, askAns:{}, askStep:{}, prefs:{}, offers:[], allClk:[], conversions:[], clk:{}, grant:null, monCfg:null, offerEd:null, recon:'', whyOffer:null, programs:[], progEd:null, monLog:[], paused:{}, payclaims:[], allPay:[], payref:'', regCfg:null, myReg:null, allRegs:[], regForm:null, regFilter:'pending', regWhy:{}, books:[], bk:null, struct:{mode:'module', title:'', category:'Technology', level:'Beginner', text:'', bookId:'', provider:'gemini', busy:false, collapseAll:false}, previewStrict:false, aiw:{provider:'gemini', mode:'topic', title:'', category:'Technology', level:'Beginner', language:'English', lessonCount:6, includeCode:false, strictOrder:true, busy:false, webPrompt:'', webJson:'', webOpen:false, lastErr:'', providers:null, providersLoading:false}, socCard:null, pendingCourse:null, notifications:[], lastNotifyLinks:{}, acad:null, acadAi:{provider:'gemini', mode:'academy', courseId:'', instruction:'', busy:false, result:null, rawJson:''}, quickPrice:{}, taTab:{}, fcState:{}, pptSlide:{}, findVidsBusy:false, browserSpk:false, featurescfg:null, featSnap:null, snapBusy:false, featEd:{id:'',title:'',description:'',placement:'catalog-bottom',kind:'resource-pack',badge:'New Feature',items:'',ctaLabel:'',ctaUrl:''}, featAi:{provider:'gemini',idea:'',busy:false,result:null,rawJson:'',error:'',importJson:''}, snapLabel:'' };
+let db=null, sample=null, tts=null, dl=null, ucap=null, adminCap=null, askCtl=null;
 const $ = id => document.getElementById(id);
-const apiHdrs = (h = {}) => S.uid ? {'X-LLVA-Actor': S.uid, ...h} : h;
+const apiHdrs = (h = {}) => (adminCap?.getAuthHeaders ? adminCap.getAuthHeaders(h) : (S.uid ? {'X-LLVA-Actor': S.uid, ...h} : h));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const gid = p => p + '-' + Math.random().toString(36).slice(2,10);
 let tt;
@@ -58,6 +58,564 @@ const live = () => S.courses.filter(c => statusOf(c) === 'published');
 const doneCount = (c,p) => lessonsOf(c).filter(l => p?.completed?.includes(l.id)).length;
 const canManage = c => S.owner || !c.authorId || c.authorId === S.uid;
 const nameOf = id => S.names[id] || 'a colleague';
+function acadCfg(){
+  return {
+    name: 'Long life learning Academy',
+    tagline: 'We innovate to teach you Skills , Knowledges and develop you Possotive Mindset',
+    heroTitle: 'Explore courses',
+    heroSubtitle: 'Read or listen to each lesson, watch the narrated video version, ask the AI tutor, pass the knowledge check, and earn your certificate.',
+    heroNotice: '',
+    defaultCurrency: 'ETB',
+    ownerEmail: 'mohammedscho2023@gmail.com',
+    ownerWhatsApp: '',
+    ownerTelegram: '',
+    footerNote: 'Long life learning Academy · Lifelong skills, knowledge, and positive mindset across all devices.',
+    ...(S.acad || {}),
+  };
+}
+function applyAcadDom(){
+  const a = acadCfg();
+  const h1 = $('acad-title'); if (h1) h1.textContent = a.name || 'Long life learning Academy';
+  const tg = $('tagline'); if (tg) tg.textContent = S.prefs?.tagline || a.tagline || 'We innovate to teach you Skills , Knowledges and develop you Possotive Mindset';
+  const ft = $('acad-footer-text'); if (ft) ft.textContent = a.footerNote || 'Long life learning Academy · Lifelong skills, knowledge, and positive mindset across all devices.';
+  if (!S.cid) document.title = a.name || 'Long life learning Academy';
+}
+const DEFAULT_CORE_SHIELD = {
+  aiCourseWriter: 'Active',
+  videoAvatarPpt: 'Active',
+  booksStudio: 'Active',
+  birrUsdPayments: 'Active',
+  linkedinSharing: 'Active',
+  founderSignature: 'Active',
+  sevenLanguages: 'Active',
+  sequentialLearning: 'Active',
+  cloudFirestoreSync: 'Active',
+};
+const CORE_SHIELD_LABELS = [
+  ['aiCourseWriter', 'AI Course Writer & Structurer (Book / Code / Module)'],
+  ['videoAvatarPpt', 'Video, Avatar Presenter, PPT Slides, Icons & Flashcards'],
+  ['booksStudio', 'Books to Audio Book & Video Book Studio'],
+  ['birrUsdPayments', 'Free / Paid Courses in ETB & USD + 11 Payment Channels'],
+  ['linkedinSharing', 'LinkedIn & Social Sharing + Payment Proof Links'],
+  ['founderSignature', 'Online Founder Hand Signature & Academy Seal'],
+  ['sevenLanguages', '7 Academy Languages (EN, AM, OM, TI, SO, AR, FR)'],
+  ['sequentialLearning', 'Sequential No-Skipping Paths & Analytics'],
+  ['cloudFirestoreSync', 'Cloud Firestore + Zero-Downtime Live SSE Sync'],
+];
+const MOD_PLACEMENTS = [
+  ['catalog-top', 'Catalogue Top (above course grid)'],
+  ['catalog-bottom', 'Catalogue Bottom (below course grid)'],
+  ['learning-hub', 'My Learning Hub (enrolled learners)'],
+  ['course-sidebar', 'Inside Every Course Sidebar'],
+  ['toolkit-tab', 'Learner Toolkit Tab'],
+];
+const MOD_KINDS = [
+  ['announcement', 'Announcement Banner'],
+  ['resource-pack', 'Resource Pack / Guides'],
+  ['interactive-checklist', 'Interactive Learner Checklist'],
+  ['ai-study-helper', 'AI Study Helper Card'],
+];
+function featuresCfg(){
+  const raw = S.featurescfg && typeof S.featurescfg === 'object' ? S.featurescfg : {};
+  return {
+    coreShield: { ...DEFAULT_CORE_SHIELD, ...(raw.coreShield || {}) },
+    flags: {
+      zeroDowntimeAutoSnapshot: true,
+      preserveTeachingAidsOnAiEdit: true,
+      teamFeatureProposals: true,
+      ...(raw.flags || {}),
+    },
+    modules: Array.isArray(raw.modules) ? raw.modules : [],
+    updatedAt: raw.updatedAt || 0,
+    updatedBy: raw.updatedBy || '',
+  };
+}
+const isHttpsUrl = u => /^https:\/\/\S+$/i.test(String(u || '').trim());
+function getModChecklistState(modId){
+  try {
+    const raw = localStorage.getItem('llva-fchk-' + modId);
+    const arr = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(arr) ? arr.map(Number) : []);
+  } catch {
+    return new Set();
+  }
+}
+function saveModChecklistState(modId, set){
+  try {
+    localStorage.setItem('llva-fchk-' + modId, JSON.stringify([...set]));
+  } catch {}
+}
+function renderLiveModules(placement){
+  const list = (featuresCfg().modules || []).filter(m =>
+    m && m.placement === placement && (m.status === 'live' || (m.status === 'preview' && (S.owner || S.staff)))
+  );
+  if (!list.length) return '';
+  const html = list.map(m => {
+    try {
+      const mid = esc(m.id || 'mod');
+      const items = Array.isArray(m.items) ? m.items.map(x => String(x || '').trim()).filter(Boolean).slice(0, 12) : [];
+      const doneSet = m.kind === 'interactive-checklist' ? getModChecklistState(m.id || 'mod') : null;
+      const doneCnt = doneSet ? items.filter((_, i) => doneSet.has(i)).length : 0;
+      const isCompact = placement === 'course-sidebar';
+      const ctaOk = isHttpsUrl(m.ctaUrl);
+      const isPreview = m.status === 'preview';
+      return `<section class="feat-mod ${isCompact ? 'side-box compact' : 'page'} ${isPreview ? 'is-preview' : ''}" aria-label="${esc(m.title || 'Academy feature')}">
+        <div class="feat-head">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            ${m.badge ? `<span class="feat-badge">${esc(m.badge)}</span>` : ''}
+            ${isPreview ? '<span class="feat-badge preview">Team Preview · Hidden from Learners</span>' : ''}
+            ${doneSet && items.length ? `<span class="note" style="font-size:12px">${doneCnt}/${items.length} done</span>` : ''}
+          </div>
+          ${(S.owner || S.staff) ? `<button type="button" class="link" style="min-height:auto;padding:0;font-size:12px" data-act="tab" data-v="upgrades">Manage ↗</button>` : ''}
+        </div>
+        <h3 style="font-size:${isCompact ? '16px' : '21px'};margin:4px 0">${esc(m.title || 'New Feature')}</h3>
+        ${m.description ? `<p class="note" style="margin:4px 0 8px">${esc(m.description)}</p>` : ''}
+        ${items.length ? (m.kind === 'interactive-checklist'
+          ? `<div class="feat-chklist">${items.map((it, i) => `<label class="opt feat-chk"><input type="checkbox" data-fchk="${mid}" data-idx="${i}" ${doneSet.has(i) ? 'checked' : ''} style="width:18px;height:18px;flex:none"><span>${esc(it)}</span></label>`).join('')}</div>`
+          : `<ul class="feat-items">${items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>`) : ''}
+        ${(ctaOk || m.kind === 'ai-study-helper') ? `<div class="actions" style="margin-top:8px">
+          ${ctaOk ? `<a class="btn ghost sm" href="${esc(m.ctaUrl)}" target="_blank" rel="noopener noreferrer">${esc(m.ctaLabel || 'Open resource')} ↗</a>` : ''}
+          ${m.kind === 'ai-study-helper' && S.uid ? `<button type="button" class="btn ghost sm" data-act="tab" data-v="toolkit">Open Learner Toolkit →</button>` : ''}
+        </div>` : ''}
+      </section>`;
+    } catch {
+      return '';
+    }
+  }).filter(Boolean).join('');
+  return html ? `<div class="feat-zone feat-zone-${esc(placement)}">${html}</div>` : '';
+}
+const ACADEMY_ICONS = {
+  leadership: { label:'Leadership & Mindset', svg:'<circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>' },
+  ai: { label:'AI & Future Tech', svg:'<path d="M12 2l2.4 5.2L20 9.6l-5.6 2.4L12 18l-2.4-6L4 9.6l5.6-2.4z"/><path d="M19 16l1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1z"/>' },
+  code: { label:'Code & Computing', svg:'<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/><line x1="14" y1="4" x2="10" y2="20"/>' },
+  book: { label:'Book & Reading', svg:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>' },
+  health: { label:'Health & Wellbeing', svg:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>' },
+  business: { label:'Career & Finance', svg:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>' },
+  video: { label:'Video & Visuals', svg:'<rect x="2" y="5" width="15" height="14" rx="2"/><polygon points="22 7 17 12 22 17 22 7"/>' },
+  audio: { label:'Audio & Narration', svg:'<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>' },
+  ppt: { label:'PPT Slides', svg:'<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>' },
+  flashcards: { label:'Flashcards', svg:'<rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 6V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2"/>' },
+  study: { label:'Learning Path', svg:'<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>' }
+};
+function topicIconKey(objOrText, courseObj){
+  if (objOrText && typeof objOrText === 'object' && objOrText.icon && ACADEMY_ICONS[objOrText.icon]) return objOrText.icon;
+  const raw = typeof objOrText === 'string'
+    ? objOrText
+    : `${objOrText?.title||''} ${objOrText?.module||''} ${courseObj?.title||''} ${courseObj?.category||''}`;
+  const s = String(raw || '').toLowerCase();
+  if (/\b(ai|artificial intelligence|llm|gpt|gemini|machine learning|neural|prompt|model)\b/.test(s)) return 'ai';
+  if (/\b(python|code|coding|program|script|function|loop|api|javascript|html|css|sql|git|debug|data)\b/.test(s)) return 'code';
+  if (/\b(health|sleep|medical|nutrition|hygiene|wellness|clinical|biology|sanitation)\b/.test(s)) return 'health';
+  if (/\b(lead|leader|leadership|habit|goal|time|mindset|team|vision|confidence|communication|mistake|resilien)\b/.test(s)) return 'leadership';
+  if (/\b(business|finance|market|sales|budget|price|birr|usd|entrepreneur|startup|project)\b/.test(s)) return 'business';
+  if (/\b(book|chapter|read|literature|writing|essay|history|philosophy|story)\b/.test(s)) return 'book';
+  if (/\b(video|media|presentation|slide|design)\b/.test(s)) return 'video';
+  return 'study';
+}
+function topicIconSvg(key, cls = ''){
+  const def = ACADEMY_ICONS[key] || ACADEMY_ICONS.study;
+  return `<span class="ico-badge ${cls}" title="${esc(def.label)}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${def.svg}</svg></span>`;
+}
+function lessonFlashcards(c, l){
+  const authored = Array.isArray(l?.flashcards)
+    ? l.flashcards.filter(f => f && (String(f.front||'').trim() || String(f.back||'').trim()))
+        .map(f => ({ front:String(f.front||'').trim(), back:String(f.back||'').trim(), hint:String(f.hint||'').trim() }))
+    : [];
+  if (authored.length) return authored;
+  const out = [], title = String(l?.title || 'Lesson').trim();
+  if (String(l?.objective || '').trim()) {
+    out.push({ front:`Core Goal: ${title}`, back:String(l.objective).trim().slice(0, 260), hint:'Lesson objective' });
+  }
+  const mKeys = String(l?.content || '').match(/Key terms?:\s*([^\n]+)/i);
+  if (mKeys) {
+    mKeys[1].split(/[,;]+/).map(x => x.trim()).filter(Boolean).slice(0, 3).forEach(term => {
+      out.push({ front:`Key Term: ${term}`, back:`Essential concept from "${title}".`, hint:c?.category || 'Key term' });
+    });
+  }
+  const pts = Array.isArray(l?.points) ? l.points : (Array.isArray(S.pts[l?.id]) ? S.pts[l.id] : []);
+  pts.slice(0, 4).forEach(pt => {
+    const s = String(pt || '').trim(); if (!s) return;
+    const ci = s.indexOf(':');
+    if (ci > 2 && ci < 48) out.push({ front:s.slice(0, ci).trim(), back:s.slice(ci + 1).trim(), hint:title });
+    else out.push({ front:`Remember from "${title}"`, back:s.slice(0, 260), hint:'Key takeaway' });
+  });
+  (l?.quiz || []).slice(0, 2).forEach(q => {
+    const ans = q?.options?.[q.answer];
+    if (q?.prompt && ans) out.push({ front:q.prompt, back:`${ans}${q.explain ? ' — ' + q.explain : ''}`, hint:'Quick self-test' });
+  });
+  if (!out.length) {
+    const firstSent = String(l?.content || '').split(/(?<=[.!?])\s+/)[0]?.trim() || `Review "${title}" carefully.`;
+    out.push({ front:`Main Idea: ${title}`, back:firstSent.slice(0, 260), hint:'Core concept' });
+    if (String(l?.practice || '').trim()) out.push({ front:'Applied Practice', back:String(l.practice).trim().slice(0, 260), hint:'Try it now' });
+  }
+  return out.slice(0, 8);
+}
+function lessonSlides(c, l){
+  const icon = topicIconKey(l, c);
+  const authored = Array.isArray(l?.slides)
+    ? l.slides.filter(s => s && String(s.title || '').trim())
+        .map(s => ({
+          icon: s.icon && ACADEMY_ICONS[s.icon] ? s.icon : icon,
+          title: String(s.title || '').trim(),
+          bullets: Array.isArray(s.bullets) ? s.bullets.map(b => String(b||'').trim()).filter(Boolean) : [],
+          note: String(s.note || '').trim(),
+        }))
+    : [];
+  if (authored.length) return authored;
+  const title = String(l?.title || 'Lesson').trim();
+  const pts = (Array.isArray(l?.points) && l.points.length ? l.points : (S.pts[l?.id] || [])).map(x => String(x||'').trim()).filter(Boolean);
+  const sents = String(l?.content || '').replace(/\s+/g, ' ').match(/[^.!?]+[.!?]+/g) || [];
+  const slides = [
+    {
+      icon,
+      title,
+      bullets: [
+        String(l?.objective || `Understand the foundations of ${title}.`).trim(),
+        `Duration: ${l?.minutes || 6} min · ${c?.title || 'Academy'}`,
+      ],
+      note: `Introduce "${title}" and connect the learning goal to practical results.`,
+    },
+    {
+      icon,
+      title: `Core Concepts — ${title}`,
+      bullets: (pts.length ? pts : sents.slice(0, 3).map(x => x.trim())).slice(0, 4).concat(!pts.length && !sents.length ? [`Read and trace "${title}" step by step.`] : []),
+      note: `Explain each bullet clearly and encourage learners to pause and reflect.`,
+    },
+  ];
+  if (l?.code?.length) {
+    slides.push({
+      icon:'code',
+      title:`Interactive Code Practice: ${l.code[0]?.title || title}`,
+      bullets:[`Run the Python lab inside Lesson "${title}"`, 'Predict output before running and test edge cases'],
+      note:'Walk through variables, logic, and output trace together.',
+    });
+  }
+  slides.push({
+    icon:'study',
+    title:'Practice, Flashcards & Next Step',
+    bullets:[
+      String(l?.practice || `Apply "${title}" to a real situation today.`).trim(),
+      `Review all flashcards${(l?.quiz||[]).length ? ` and score ${PASS}%+ on the knowledge check` : ''}.`,
+    ],
+    note:'Close by summarizing key takeaways and checking learner readiness.',
+  });
+  return slides;
+}
+const fcToText = arr => (Array.isArray(arr) ? arr : []).map(f => [f.front||'', f.back||'', f.hint||''].join(' | ')).join('\n');
+const textToFc = txt => String(txt || '').split('\n').map(s => s.trim()).filter(Boolean).map(line => {
+  const [front = '', back = '', hint = ''] = line.split('|').map(x => x.trim());
+  return { front: front.slice(0, 220), back: (back || front).slice(0, 320), hint: hint.slice(0, 80) };
+}).filter(f => f.front && f.back);
+const slidesToText = arr => (Array.isArray(arr) ? arr : []).map(s => `${s.title||''} :: ${(s.bullets||[]).join('; ')}${s.note ? ' :: ' + s.note : ''}`).join('\n');
+const textToSlides = (txt, fallbackIcon = 'study') => String(txt || '').split('\n').map(s => s.trim()).filter(Boolean).map(line => {
+  const [title = '', bulletsRaw = '', note = ''] = line.split('::').map(x => x.trim());
+  const bullets = bulletsRaw ? bulletsRaw.split(';').map(x => x.trim()).filter(Boolean).slice(0, 6) : [];
+  return { icon: fallbackIcon, title: title.slice(0, 140), bullets: bullets.length ? bullets : [title], note: note.slice(0, 300) };
+}).filter(s => s.title);
+function xmlEscPpt(s){ return String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;'); }
+function buildCoursePptx(c, onlyLesson){
+  const ac = acadCfg();
+  const targetLessons = onlyLesson ? [onlyLesson] : lessonsOf(c).filter(l => l.kind !== 'package');
+  const deck = [{
+    title: c.title || 'Academy Course',
+    bullets: [
+      `${ac.name} · ${formatCoursePrice(c)}`,
+      `${c.category || 'Course'} · ${c.level || 'All levels'} · ${targetLessons.length} lesson${targetLessons.length===1?'':'s'}`,
+      c.byline ? `Instructor: ${c.byline}` : '',
+      String(c.description || '').slice(0, 200),
+    ].filter(Boolean),
+    note: `Welcome slide for ${c.title || 'Course'} (${courseShareUrl(c)}).`,
+  }];
+  targetLessons.forEach((l, li) => {
+    lessonSlides(c, l).forEach(sl => {
+      deck.push({
+        title: `${targetLessons.length > 1 ? `L${li+1}: ` : ''}${sl.title}`,
+        bullets: sl.bullets,
+        note: sl.note || l.objective || '',
+      });
+    });
+  });
+  const N = deck.length;
+  const files = [];
+  files.push({
+    name:'[Content_Types].xml',
+    data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
+<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
+<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
+<Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>
+${deck.map((_, i) => `<Override PartName="/ppt/slides/slide${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('\n')}
+</Types>`,
+  });
+  files.push({
+    name:'_rels/.rels',
+    data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>
+</Relationships>`,
+  });
+  files.push({
+    name:'ppt/presentation.xml',
+    data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
+<p:sldIdLst>${deck.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 2}"/>`).join('')}</p:sldIdLst>
+<p:sldSz cx="12192000" cy="6858000" type="screen16x9"/><p:notesSz cx="6858000" cy="9144000"/>
+</p:presentation>`,
+  });
+  files.push({
+    name:'ppt/_rels/presentation.xml.rels',
+    data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>
+<Relationship Id="rId${N + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>
+${deck.map((_, i) => `<Relationship Id="rId${i + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${i + 1}.xml"/>`).join('\n')}
+</Relationships>`,
+  });
+  files.push({
+    name:'ppt/theme/theme1.xml',
+    data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="AcademyTheme">
+<a:themeElements><a:clrScheme name="Academy"><a:dk1><a:srgbClr val="102030"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="16294A"/></a:dk2><a:lt2><a:srgbClr val="E8F1F8"/></a:lt2><a:accent1><a:srgbClr val="C99A4B"/></a:accent1><a:accent2><a:srgbClr val="1D5A85"/></a:accent2><a:accent3><a:srgbClr val="157A4B"/></a:accent3><a:accent4><a:srgbClr val="1E3B68"/></a:accent4><a:accent5><a:srgbClr val="B3261E"/></a:accent5><a:accent6><a:srgbClr val="6B4A00"/></a:accent6><a:hlink><a:srgbClr val="16294A"/></a:hlink><a:folHlink><a:srgbClr val="4D5E6E"/></a:folHlink></a:clrScheme>
+<a:fontScheme name="AcademyFont"><a:majorFont><a:latin typeface="Georgia"/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/></a:minorFont></a:fontScheme>
+<a:fmtScheme name="AcademyFmt"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme>
+</a:themeElements></a:theme>`,
+  });
+  files.push({
+    name:'ppt/slideMasters/slideMaster1.xml',
+    data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
+<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6"/>
+<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>`,
+  });
+  files.push({
+    name:'ppt/slideMasters/_rels/slideMaster1.xml.rels',
+    data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/>
+</Relationships>`,
+  });
+  files.push({
+    name:'ppt/slideLayouts/slideLayout1.xml',
+    data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="titleAndBody">
+<p:cSld name="Academy Content"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld></p:sldLayout>`,
+  });
+  files.push({
+    name:'ppt/slideLayouts/_rels/slideLayout1.xml.rels',
+    data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/>
+</Relationships>`,
+  });
+  deck.forEach((sl, idx) => {
+    const num = idx + 1;
+    const paras = (sl.bullets || []).map(b => `<a:p><a:r><a:rPr lang="en-US" sz="2100"/><a:t>• ${xmlEscPpt(b)}</a:t></a:r></a:p>`).join('');
+    files.push({
+      name:`ppt/slides/slide${num}.xml`,
+      data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+<p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="F4F7FB"/></a:solidFill></p:bgPr></p:bg>
+<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>
+<p:sp><p:nvSpPr><p:cNvPr id="2" name="TopBanner"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="12192000" cy="1150000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="16294A"/></a:solidFill></p:spPr>
+<p:txBody><a:bodyPr anchor="ctr"/><a:p><a:r><a:rPr lang="en-US" sz="2800" b="1"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:rPr><a:t>${xmlEscPpt(sl.title)}</a:t></a:r></a:p></p:txBody></p:sp>
+<p:sp><p:nvSpPr><p:cNvPr id="3" name="GoldBar"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+<p:spPr><a:xfrm><a:off x="0" y="1150000"/><a:ext cx="12192000" cy="70000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="C99A4B"/></a:solidFill></p:spPr></p:sp>
+<p:sp><p:nvSpPr><p:cNvPr id="4" name="Bullets"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+<p:spPr><a:xfrm><a:off x="680000" y="1500000"/><a:ext cx="10832000" cy="4600000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+<p:txBody><a:bodyPr wrap="square"/>${paras || '<a:p><a:r><a:t/></a:r></a:p>'}</p:txBody></p:sp>
+<p:sp><p:nvSpPr><p:cNvPr id="5" name="Footer"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+<p:spPr><a:xfrm><a:off x="680000" y="6250000"/><a:ext cx="10832000" cy="420000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+<p:txBody><a:bodyPr/><a:p><a:r><a:rPr lang="en-US" sz="1200"><a:solidFill><a:srgbClr val="4D5E6E"/></a:solidFill></a:rPr><a:t>${xmlEscPpt(ac.name)} · Slide ${num} of ${N}${sl.note ? ' · ' + sl.note.slice(0, 120) : ''}</a:t></a:r></a:p></p:txBody></p:sp>
+</p:spTree></p:cSld></p:sld>`,
+    });
+    files.push({
+      name:`ppt/slides/_rels/slide${num}.xml.rels`,
+      data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+</Relationships>`,
+    });
+  });
+  return makeZip(files);
+}
+function savePptxFile(c, onlyLesson){
+  const blob = buildCoursePptx(c, onlyLesson);
+  const base = (onlyLesson ? onlyLesson.title : c.title || 'course').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 50) || 'slides';
+  const filename = `${base}-slides.pptx`;
+  if (dl) {
+    dl.save({ filename, data: blob }).then(() => toast(`Downloaded ${filename}`)).catch(() => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      toast(`Downloaded ${filename}`);
+    });
+  } else {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast(`Downloaded ${filename}`);
+  }
+}
+function browserSpeakText(text, rate = 1){
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(String(text || '').slice(0, 4000));
+    u.rate = Number(rate) || 1;
+    u.onend = () => { S.browserSpk = false; render(); };
+    u.onerror = () => { S.browserSpk = false; };
+    S.browserSpk = true;
+    window.speechSynthesis.speak(u);
+    return true;
+  } catch { S.browserSpk = false; return false; }
+}
+function stopAllAudio(){
+  if (tts?.active?.()) tts.stop().catch(() => {});
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch {} }
+  S.browserSpk = false;
+}
+function teachingAidsBlock(c, l){
+  if (!l || l.kind === 'package') return '';
+  const icon = topicIconKey(l, c);
+  const cards = lessonFlashcards(c, l);
+  const slides = lessonSlides(c, l);
+  const pv = isMediaUrl(l.vUrl) ? parseExternalVideo(l.vUrl) : null;
+  const hasExtAud = isMediaUrl(l.aUrl);
+  const tab = (S.taTab ||= {})[l.id] || 'fc';
+  const fs = ((S.fcState ||= {})[l.id] ||= { i:0, flipped:false, mastered:[], order:null });
+  const order = Array.isArray(fs.order) && fs.order.length === cards.length ? fs.order : cards.map((_, idx) => idx);
+  const curPos = Math.max(0, Math.min(order.length - 1, fs.i || 0));
+  const card = cards[order[curPos]] || cards[0];
+  const isMastered = (fs.mastered || []).includes(order[curPos]);
+  const slIdx = Math.max(0, Math.min(slides.length - 1, (S.pptSlide ||= {})[l.id] || 0));
+  const slide = slides[slIdx] || slides[0];
+  const ytQuery = encodeURIComponent(`${l.title || ''} ${c?.title || ''}`.trim());
+  let body = '';
+  if (tab === 'fc') {
+    body = `<div class="fc-stage">
+      <div class="fc-card ${fs.flipped ? 'flipped' : ''}" role="button" tabindex="0" data-ta="fcflip" data-l="${esc(l.id)}" aria-label="Flip flashcard">
+        <div class="fc-meta"><span>Card ${curPos + 1} of ${cards.length} · ${fs.flipped ? 'ANSWER / EXPLANATION' : 'PROMPT / TERM'}${card?.hint ? ` · Hint: ${esc(card.hint)}` : ''}</span><span>${isMastered ? '✓ Mastered' : 'Tap card to flip'}</span></div>
+        <div class="fc-main">${esc(fs.flipped ? (card?.back || '') : (card?.front || ''))}</div>
+        <div class="note">${fs.flipped ? 'Compare with your own recall — tap again to see the front.' : 'Think of your answer first, then tap to flip.'}</div>
+      </div>
+      <div class="fc-ctrl">
+        <button type="button" class="btn sm" data-ta="fcflip" data-l="${esc(l.id)}">${fs.flipped ? 'Show Front' : 'Flip Card ↻'}</button>
+        <button type="button" class="btn ghost sm" data-ta="fcprev" data-l="${esc(l.id)}" ${curPos === 0 ? 'disabled' : ''}>← Prev</button>
+        <button type="button" class="btn ghost sm" data-ta="fcnext" data-l="${esc(l.id)}" ${curPos >= cards.length - 1 ? 'disabled' : ''}>Next →</button>
+        <button type="button" class="btn ghost sm" data-ta="fcshuf" data-l="${esc(l.id)}">Shuffle</button>
+        <button type="button" class="btn ghost sm" data-ta="fcspeak" data-l="${esc(l.id)}">🔊 Listen</button>
+        <button type="button" class="btn ghost sm" data-ta="fcmast" data-l="${esc(l.id)}">${isMastered ? '✓ Mastered' : 'Mark Mastered'}</button>
+        <span class="note" style="margin-left:auto">${(fs.mastered||[]).length}/${cards.length} mastered</span>
+      </div>
+    </div>`;
+  } else if (tab === 'ppt') {
+    body = `<div class="ppt-stage">
+      <div class="ppt-slide">
+        <div>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">${topicIconSvg(slide.icon || icon, 'sm')}<small style="color:#f2d79c;font-weight:700">${esc(c.title)} · Slide ${slIdx + 1} of ${slides.length}</small></div>
+          <h4>${esc(slide.title)}</h4>
+          <ul>${(slide.bullets || []).map(b => `<li>${esc(b)}</li>`).join('')}</ul>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#cfe0ec;border-top:1px solid rgba(255,255,255,.15);padding-top:8px">
+          <span>${esc(acadCfg().name)} · Interactive PPT Teaching Aid</span>
+          <span>${slIdx + 1} / ${slides.length}</span>
+        </div>
+      </div>
+      ${slide.note ? `<div class="ppt-notes"><strong>Presenter Note:</strong> ${esc(slide.note)}</div>` : ''}
+      <div class="fc-ctrl">
+        <button type="button" class="btn ghost sm" data-ta="pptprev" data-l="${esc(l.id)}" ${slIdx === 0 ? 'disabled' : ''}>← Prev Slide</button>
+        <button type="button" class="btn ghost sm" data-ta="pptnext" data-l="${esc(l.id)}" ${slIdx >= slides.length - 1 ? 'disabled' : ''}>Next Slide →</button>
+        <button type="button" class="btn sm" data-act="video">▶ Play Animated Video</button>
+        <button type="button" class="btn alt sm" data-ta="dlpptx" data-l="${esc(l.id)}">Download Lesson PPT (.pptx)</button>
+        <button type="button" class="btn ghost sm" data-ta="dlcoursepptx" data-v="${esc(c.id)}">Full Course PPT (.pptx)</button>
+      </div>
+    </div>`;
+  } else if (tab === 'vid') {
+    body = `<div class="fc-stage">
+      <p style="margin:0 0 10px"><strong>Built-in Animated Presenter Video</strong> + <strong>Topic-Relevant External Video</strong> are paired with this lesson.</p>
+      <div class="actions">
+        <button type="button" class="btn sm" data-act="video">▶ Watch Built-in Animated Video &amp; Avatar</button>
+        ${pv ? `<a class="btn ghost sm" href="${esc(l.vUrl)}" target="_blank" rel="noopener noreferrer">🎬 ${esc(l.vTitle || `Watch on ${pv.provider}`)} ↗</a>`
+          : `<a class="btn ghost sm" href="https://www.youtube.com/results?search_query=${ytQuery}" target="_blank" rel="noopener noreferrer">Find related videos on YouTube ↗</a>`}
+      </div>
+      <p class="note" style="margin:10px 0 0">${pv ? `Verified external video (${esc(pv.provider)}): “${esc(l.vTitle || l.vUrl)}” — plays directly in the Watch &amp; Listen box below.` : 'Tip for Instructors/Admin: click “Auto-Find External Videos” in the Course Editor to embed a verified topic-matched video directly.'}</p>
+    </div>`;
+  } else {
+    const isAudActive = !!tts?.active?.() || !!S.browserSpk;
+    body = `<div class="fc-stage">
+      <p style="margin:0 0 10px"><strong>Audio Teaching Aid</strong> — listen offline-friendly with adjustable playback speed, plus any linked audio track.</p>
+      <div class="actions">
+        <button type="button" class="btn sm" data-act="listen">${isAudActive ? '⏹ Stop Narration' : '🎧 Play Lesson Audio Narration'}</button>
+        ${hasExtAud ? `<a class="btn ghost sm" href="${esc(l.aUrl)}" target="_blank" rel="noopener noreferrer">🎙 ${esc(l.aTitle || 'Open External Audio Track')} ↗</a>` : ''}
+      </div>
+      <p class="note" style="margin:10px 0 0">Audio speed follows the Speed selector above (${S.rate}×). Uses Academy Neural Audio or built-in device speech automatically.</p>
+    </div>`;
+  }
+  return `<section class="ta-box" aria-label="Course Teaching Aids">
+    <div class="ta-head">
+      <h3>${topicIconSvg(icon)} Teaching Aids Kit</h3>
+      <div class="ta-pills">
+        <span class="ta-pill ok">✓ Video</span>
+        <span class="ta-pill ok">✓ Audio</span>
+        <span class="ta-pill ok">✓ PPT (${slides.length})</span>
+        <span class="ta-pill ok">✓ Icons</span>
+        <span class="ta-pill ok">✓ Flashcards (${cards.length})</span>
+        <span class="ta-pill ${pv ? 'ok' : ''}">${pv ? '✓ External Video' : '○ External Video'}</span>
+      </div>
+    </div>
+    <div class="ta-tabs" role="tablist">
+      <button type="button" class="ta-tab" role="tab" aria-selected="${tab==='fc'}" data-ta="tab" data-l="${esc(l.id)}" data-v="fc">${topicIconSvg('flashcards','sm')} Flashcards (${cards.length})</button>
+      <button type="button" class="ta-tab" role="tab" aria-selected="${tab==='ppt'}" data-ta="tab" data-l="${esc(l.id)}" data-v="ppt">${topicIconSvg('ppt','sm')} PPT Slides (${slides.length})</button>
+      <button type="button" class="ta-tab" role="tab" aria-selected="${tab==='vid'}" data-ta="tab" data-l="${esc(l.id)}" data-v="vid">${topicIconSvg('video','sm')} Video &amp; Avatar</button>
+      <button type="button" class="ta-tab" role="tab" aria-selected="${tab==='aud'}" data-ta="tab" data-l="${esc(l.id)}" data-v="aud">${topicIconSvg('audio','sm')} Audio &amp; Links</button>
+    </div>
+    ${body}
+  </section>`;
+}
+function parseCoursePrice(c){
+  const raw = String(c?.price || '').trim();
+  const cur = (c?.currency === 'USD' || /\bUSD\b|\$/i.test(raw)) ? 'USD' : 'ETB';
+  const amt = (c?.priceAmount != null && Number(c.priceAmount) > 0)
+    ? Number(c.priceAmount)
+    : (() => { const m = raw.replace(/,/g, '').match(/\d+(?:\.\d+)?/); return m ? Number(m[0]) : 0; })();
+  return { premium: !!c?.premium, currency: cur, amount: amt };
+}
+function formatCoursePrice(c){
+  if (!c?.premium) return 'Free';
+  const { currency, amount } = parseCoursePrice(c);
+  if (amount > 0) return currency === 'USD' ? `$${amount} USD` : `${amount.toLocaleString()} ETB (Birr)`;
+  return String(c.price || '').trim() || 'Paid';
+}
+function ownerPayShareLinks({ who, contextLabel, currency, amount, code, link, method }){
+  const a = acadCfg();
+  const amtText = Number(amount) > 0 ? `${amount} ${currency || 'ETB'}` : (currency || 'ETB');
+  const lines = [
+    `Hello Owner (${a.name}),`,
+    `Payment proof for ${contextLabel || 'Academy registration & course access'}:`,
+    `Learner: ${who || S.myName || 'Applicant'}`,
+    amount ? `Amount: ${amtText}` : '',
+    method ? `Method: ${method}` : '',
+    code ? `Payment Code: ${code}` : '',
+    link ? `Payment Link: ${link}` : '',
+  ].filter(Boolean);
+  const msg = lines.join('\n');
+  const waDigits = String(a.ownerWhatsApp || '').replace(/\D/g, '');
+  const whatsapp = waDigits.length >= 7 ? `https://wa.me/${waDigits}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  const tgHandle = String(a.ownerTelegram || '').trim().replace(/^@/, '').replace(/^https?:\/\/t\.me\//i, '');
+  const telegram = tgHandle && !/\s/.test(tgHandle)
+    ? `https://t.me/${encodeURIComponent(tgHandle)}?text=${encodeURIComponent(msg)}`
+    : `https://t.me/share/url?url=${encodeURIComponent(link || socialBase())}&text=${encodeURIComponent(msg)}`;
+  const ownerMail = String(a.ownerEmail || 'mohammedscho2023@gmail.com').trim();
+  const email = ownerMail ? `mailto:${encodeURIComponent(ownerMail)}?subject=${encodeURIComponent('Payment Proof — ' + (contextLabel || a.name))}&body=${encodeURIComponent(msg)}` : '';
+  const liTarget = String(socProfiles().linkedin || 'https://www.linkedin.com/in/mohammed-tura-044b0b96/').trim();
+  const linkedin = /^https:\/\//.test(liTarget) ? liTarget : `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(link || socialBase())}`;
+  return { msg, whatsapp, telegram, email, linkedin, ownerMail, tgHandle };
+}
 const normLicense = lic => {
   const s = String(lic || '').trim();
   if (!s || /^original\s+academy/i.test(s)) return 'Own work';
@@ -110,7 +668,7 @@ async function saveProg(cid, data){
   }
   catch (e) {
     if (e?.code === 'unavailable') { Q[cid] = data; saveQ(); }
-    else toast(e?.code === 'invalid_argument' ? 'Your progress can’t be saved — ask the owner for Contributor access.' : 'Couldn’t save your progress.', true);
+    else toast(e?.code === 'invalid_argument' ? (e?.message || 'Complete the previous step before advancing.') : e?.code === 'permission_denied' ? (e?.message || 'Admin sign-in is required for that action.') : 'Couldn’t save your progress.', true);
   }
   S.sync = 'ok'; paintSync();
 }
@@ -153,25 +711,24 @@ function wantNames(ids){
 const LEARNER_TABS = new Set(['catalog', 'learning', 'xlearn', 'toolkit', 'mycomp', 'about']);
 function canTab(tab){
   if (LEARNER_TABS.has(tab)) return (!['toolkit','mycomp'].includes(tab)) || !!S.uid;
+  if (S.owner) return true;
   if (!S.staff) return false;
-  if (S.isOwner) return true;
-  const allow = ROLES[myRole()]?.tabs;
-  return allow === null || allow.includes(tab);
+  const r = ROLES[myRole()];
+  if (!r) return false;
+  return r.tabs === null || r.tabs.includes(tab) || tab === 'admin';
 }
 function nav(){
-  const pending = S.courses.filter(c => statusOf(c) === 'pending').length;
-  const pendRegs = S.allRegs.filter(r => r.status === 'pending').length + S.allRegs.reduce((a, r) => a + (r.requests||[]).filter(x => x.status === 'pending').length, 0);
-  const pendQs = S.ready ? askList().length : 0;
+  const pending = S.owner ? S.courses.filter(c => statusOf(c) === 'pending').length : 0;
+  const pendRegs = S.owner ? (S.allRegs.filter(r => r.status === 'pending').length + S.allRegs.reduce((a, r) => a + (r.requests||[]).filter(x => x.status === 'pending').length, 0)) : 0;
+  const pendQs = S.owner && S.ready ? askList().length : 0;
   const tabs = [['catalog','Course catalogue'],['learning',`My learning (${Object.keys(S.prog).filter(id=>course(id)).length})`],['xlearn','Language exchange']];
   if (S.uid) tabs.push(['toolkit','Toolkit'],['mycomp','My competencies']);
   tabs.push(['about','About the founder']);
-  if (S.isOwner || S.isStaff) {
-    const adminBadge = S.isOwner ? (pending + pendRegs + pendQs) : (S.staff ? pendQs : 0);
-    const adminLabel = (adminLocked() && LOCK.doc)
-      ? (S.isOwner ? 'Admin login' : 'Instructor login')
-      : ('Admin Control' + (adminBadge ? `<span class="count">${adminBadge}</span>` : ''));
-    tabs.push(['admin', adminLabel]);
-  }
+  const adminBadge = S.owner ? (pending + pendRegs + pendQs) : 0;
+  const adminLabel = S.owner
+    ? ('Admin Control' + (adminBadge ? `<span class="count">${adminBadge}</span>` : ''))
+    : (S.staff ? 'Team Studio' : 'Admin Login');
+  tabs.push(['admin', adminLabel]);
   $('nav').innerHTML = tabs.map(([k,v]) => `<button data-act="tab" data-v="${k}" aria-current="${(S.tab===k || (k==='admin' && !LEARNER_TABS.has(S.tab) && S.tab!=='links')) && !S.cid}">${k==='admin'?v:esc(v)}</button>`).join('') + uiPicker();
 }
 const openDet = {};
@@ -185,15 +742,15 @@ function render(){
   const m = $('main');
   if (!S.ready) m.innerHTML = `<p class="note">${esc(S.note || 'Loading the academy…')}</p>`;
   else if (S.verifyId) m.innerHTML = verifyView(S.verifyId);
-  else if (S.isStaff && (S.tab === 'admin' || (adminLocked() && !LEARNER_TABS.has(S.tab) && !S.cid))) {
-    if (adminLocked() && !LOCK.mustChange) m.innerHTML = unlockView();
-    else if (canTab('admin')) m.innerHTML = adminConsole();
-    else { S.tab = canTab('studio') ? 'studio' : 'catalog'; m.innerHTML = canTab('studio') ? (S.d ? editor() : studio()) : (catalogShell()); if (S.tab === 'catalog') grid(); }
+  else if (S.tab === 'admin' || (!LEARNER_TABS.has(S.tab) && S.tab !== 'links' && !S.cid && !S.owner && !S.staff)) {
+    if (!S.owner && !S.staff) m.innerHTML = unlockView();
+    else m.innerHTML = adminConsole();
   }
-  else if (S.cid && course(S.cid) && (statusOf(course(S.cid)) === 'published' || S.staff)) m.innerHTML = reader();
+  else if (S.cid && course(S.cid) && (statusOf(course(S.cid)) === 'published' || S.owner || S.staff)) m.innerHTML = reader();
   else if (S.tab === 'learning') m.innerHTML = learning();
   else if (S.tab === 'about') m.innerHTML = aboutView();
   else if (S.tab === 'links') m.innerHTML = linksHub();
+  else if (S.tab === 'upgrades' && canTab('upgrades')) m.innerHTML = upgradesView();
   else if (S.tab === 'sysmap' && canTab('sysmap')) m.innerHTML = systemMap();
   else if (S.tab === 'insights' && canTab('insights')) m.innerHTML = learnerInsights();
   else if (S.tab === 'toolkit' && S.uid) m.innerHTML = toolkit();
@@ -223,14 +780,16 @@ function render(){
   else if (S.tab === 'langs' && canTab('langs')) m.innerHTML = languagesView();
   else if (S.tab === 'depts' && canTab('depts')) m.innerHTML = departmentsView();
   else if (S.tab === 'aiedit' && canTab('aiedit')) m.innerHTML = aiEditor();
+  else if (S.tab === 'academy' && canTab('academy')) m.innerHTML = academyEditor();
   else if (S.tab === 'vdesign' && canTab('vdesign')) m.innerHTML = videoDesigner();
   else if (S.tab === 'workspace' && canTab('workspace')) m.innerHTML = aiWorkspace();
   else if (S.tab === 'mycomp' && S.uid) m.innerHTML = myCompetencies();
   else if (S.tab === 'questions' && canTab('questions')) m.innerHTML = questionsView();
   else if (S.tab === 'design' && canTab('design')) { wantNames(S.designs.map(x => x.by)); m.innerHTML = designer(); }
   else { m.innerHTML = catalogShell(); grid(); }
-  if (S.ready && S.staff && canTab('admin') && !S.cid && !LEARNER_TABS.has(S.tab) && S.tab !== 'admin') {
-    m.insertAdjacentHTML('afterbegin', `<div class="actions" style="margin:0 0 12px"><button class="btn ghost sm" data-act="tab" data-v="admin">← Back to Admin Control</button></div>`);
+  applyAcadDom();
+  if (S.ready && (S.owner || S.staff) && !S.cid && !LEARNER_TABS.has(S.tab) && S.tab !== 'admin') {
+    m.insertAdjacentHTML('afterbegin', `<div class="actions" style="margin:0 0 12px"><button class="btn ghost sm" data-act="tab" data-v="admin">← Back to ${S.owner ? 'Admin Control' : 'Team Studio'}</button></div>`);
   }
   try { m.querySelectorAll('details').forEach(dt => { const k = detKey(dt); if (k in openDet) dt.open = openDet[k]; }); } catch {}
   if (S.ready && S.note) m.insertAdjacentHTML('afterbegin', `<p class="note">${esc(S.note)}</p>`);
@@ -293,9 +852,11 @@ function analytics(){
 }
 
 function catalogShell(){
-  return `<img class="hero" src="brand/banner.jpg" alt="Long Life Vision Academy emblem: an eye within a lotus rising from an open book">
-  ${S.prefs.intake ? `<p class="offbox"><strong>Next intake starts ${esc(new Date(S.prefs.intake + 'T00:00').toLocaleDateString(undefined, {weekday:'long', day:'numeric', month:'long', year:'numeric'}))}.</strong></p>` : ''}<div class="row"><div><h2>Explore courses</h2><p class="lede">Read or listen to each lesson, watch the narrated video version, ask the AI tutor, pass the knowledge check, and earn your certificate.</p></div>
-  <div style="width:min(100%,320px)"><label class="f" for="search">Search</label><input id="search" value="${esc(S.q)}" placeholder="Title, topic or instructor"></div></div>${founderBanner()}${regBlock()}${recBlock()}${consentBanner()}${monSlot('catalog')}<div id="grid"></div>${freeExtBlock()}`;
+  const ac = acadCfg();
+  return `<img class="hero" src="/brand/banner.jpg" alt="${esc(ac.name)} emblem: an eye within a lotus rising from an open book">
+  ${ac.heroNotice ? `<p class="offbox"><strong>${esc(ac.heroNotice)}</strong></p>` : ''}
+  ${S.prefs.intake ? `<p class="offbox"><strong>Next intake starts ${esc(new Date(S.prefs.intake + 'T00:00').toLocaleDateString(undefined, {weekday:'long', day:'numeric', month:'long', year:'numeric'}))}.</strong></p>` : ''}<div class="row"><div><h2>${esc(ac.heroTitle || 'Explore courses')}</h2><p class="lede">${esc(ac.heroSubtitle)}</p></div>
+  <div style="width:min(100%,320px)"><label class="f" for="search">Search</label><input id="search" value="${esc(S.q)}" placeholder="Title, topic or instructor"></div></div>${notificationsBlock()}${founderBanner()}${regBlock()}${recBlock()}${consentBanner()}${monSlot('catalog')}${renderLiveModules('catalog-top')}<div id="grid"></div>${renderLiveModules('catalog-bottom')}${freeExtBlock()}`;
 }
 function grid(){
   const q = S.q.trim().toLowerCase(), all = live();
@@ -305,31 +866,76 @@ function grid(){
     : `<div class="grid">${list.map(c => {
       const p = S.prog[c.id], ls = lessonsOf(c), mins = ls.reduce((s,l) => s + (Number(l.minutes)||0), 0);
       const done = p ? doneCount(c, p) : 0, pct = ls.length ? Math.round(done / ls.length * 100) : 0;
-      return `<article class="card">${c.coverUrl ? `<img src="${esc(c.coverUrl)}" alt="${esc(c.title)} cover" style="width:100%;height:140px;object-fit:cover;border-radius:10px;margin-bottom:10px">` : ''}<div class="meta"><span class="tag">${esc(c.category)}</span><span>${c.bookFileUrl ? '<span class="tag">Book</span> ' : ''}${c.nqf?.level ? `<span class="tag" title="${esc(c.nqf.framework||'')}">${/nqf/i.test(c.nqf.framework||'') ? 'NQF' : 'Level'} ${esc(c.nqf.level)}</span> ` : ''}${sponsorTag(c)}${c.premium ? `<span class="tag">Premium${c.price ? ' · ' + esc(c.price) : ''}</span> ` : ''}${c.audience === 'youth' ? '<span class="tag">Youth 8–17</span> ' : ''}${esc(c.level)} · ${mins} min</span></div>
+      const cIcon = topicIconKey(ls[0] || c, c);
+      const hasExtVid = ls.some(l => isMediaUrl(l.vUrl));
+      return `<article class="card">${c.coverUrl ? `<img src="${esc(c.coverUrl)}" alt="${esc(c.title)} cover" style="width:100%;height:140px;object-fit:cover;border-radius:10px;margin-bottom:10px">` : ''}<div class="meta"><span class="card-head">${topicIconSvg(cIcon, 'sm')}<span class="tag">${esc(c.category)}</span></span><span>${c.bookFileUrl ? '<span class="tag">Book</span> ' : ''}${c.nqf?.level ? `<span class="tag" title="${esc(c.nqf.framework||'')}">${/nqf/i.test(c.nqf.framework||'') ? 'NQF' : 'Level'} ${esc(c.nqf.level)}</span> ` : ''}${sponsorTag(c)}<span class="tag">${esc(formatCoursePrice(c))}</span> ${c.audience === 'youth' ? '<span class="tag">Youth 8–17</span> ' : ''}${esc(c.level)} · ${mins} min</span></div>
       <h3><button type="button" class="link" style="text-align:left;padding:0;min-height:auto;font:inherit;color:inherit" data-act="preview" data-v="${esc(c.id)}">${esc(c.title)}</button></h3><p>${esc(c.description)}</p>
+      <div class="note" style="font-size:12px">Includes: Video · Audio · PPT Slides · Icons · Flashcards${hasExtVid ? ' · Linked Video' : ''}</div>
       ${p ? `<div style="margin:6px 0 8px"><div class="note" style="display:flex;justify-content:space-between;margin-bottom:3px"><span>${done}/${ls.length} lesson${ls.length===1?'':'s'} completed</span><strong>${pct}%</strong></div><div style="height:6px;background:#e2e8f0;border-radius:999px;overflow:hidden"><div style="height:100%;width:${pct}%;background:#1f8f5f"></div></div></div>` : ''}
       <div class="foot"><span>${ls.length} lessons${c.byline ? ' · ' + esc(c.byline) : ''}</span>
-      ${enrolButton(c)}</div></article>`;
+      <div class="actions">${enrolButton(c)}<button type="button" class="btn ghost sm" data-soc="togglecard" data-v="${esc(c.id)}" title="More social share options &amp; caption">${S.socCard === c.id ? 'Less ▴' : 'Share ↗'}</button></div></div>
+      ${socCardCompactBar(c)}
+      ${S.socCard === c.id ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">${socQuickStrip(c)}</div>` : ''}</article>`;
     }).join('')}</div>`;
 }
 
-function curLesson(){ const ls = lessonsOf(course(S.cid)), l = ls.find(x => x.id === S.lid) || ls[0]; return l ? lessonView(l) : l; }
+function firstUnlockedIndex(c, p){
+  const ls = lessonsOf(c), done = new Set(p?.completed || []);
+  const i = ls.findIndex(x => !done.has(x.id));
+  return i >= 0 ? i : 0;
+}
+function clampLesson(c, p, lid){
+  const ls = lessonsOf(c);
+  if (!ls.length) return null;
+  let idx = ls.findIndex(x => x.id === lid);
+  if (idx < 0) idx = firstUnlockedIndex(c, p);
+  if (seqLocked(c, p, idx)) idx = firstUnlockedIndex(c, p);
+  return ls[idx] || ls[0];
+}
+function curLesson(){
+  const c = course(S.cid);
+  if (!c) return null;
+  const p = S.prog[c.id];
+  const l = clampLesson(c, p, S.lid);
+  if (l && S.lid !== l.id) S.lid = l.id;
+  return l ? lessonView(l) : l;
+}
 const DAY = 86400000;
 function opensAt(c, p, i){ const d = Number(c.drip)||0; return d && p ? (p.enrolledAt||0) + i*d*DAY : 0; }
 const fmtDate = t => new Date(t).toLocaleDateString(undefined, {month:'short', day:'numeric'});
 function reader(){
   const c = course(S.cid), p = S.prog[c.id], ls = lessonsOf(c), l = curLesson();
-  const preview = !p;
-  let mod = null;
+  const preview = !p, strictActive = isCourseStrict(c), doneSet = new Set(p?.completed || []);
+  const modGroups = [];
+  ls.forEach((x, i) => {
+    const mName = String(x.module || 'Course Lessons').trim() || 'Course Lessons';
+    let grp = modGroups[modGroups.length - 1];
+    if (!grp || grp.name !== mName) { grp = { name: mName, items: [] }; modGroups.push(grp); }
+    grp.items.push({ l: x, i });
+  });
   const side = `<aside class="side"><button class="link" data-act="back">← Back</button><h3>${esc(c.title)}</h3>
-    ${ls.map((x,i) => { const d = p?.completed?.includes(x.id), o = opensAt(c,p,i), lock = o > Date.now(), sq = seqLocked(c, p, i);
-      const head = x.module && x.module !== mod ? `<div class="mod">${esc(mod = x.module)}</div>` : '';
-      return head + `<button class="ls" data-act="lesson" data-v="${esc(x.id)}" aria-current="${x.id===l?.id}"${sq ? ' aria-disabled="true" style="opacity:.55"' : ''}>
-      <span class="num ${d?'done':''}" aria-label="${d?'Completed':sq?'Locked':'Lesson '+(i+1)}">${d?'✓':sq?'🔒':i+1}</span><span>${esc(x.title)}${sq ? '<br><span class="note">Complete the previous lesson first</span>' : lock ? `<br><span class="note">Opens ${fmtDate(o)}</span>` : `<br><span class="note">${esc(x.minutes)} min</span>`}</span></button>`; }).join('')}
+    ${strictActive ? `<div class="note" style="padding:8px 10px;background:var(--sky);border-radius:8px;margin-bottom:10px"><strong>Structured Path · No Skipping</strong><br>Complete each lesson${lrnCfg().needMedia ? ' and linked video' : ''} in order to unlock the next.${S.owner ? `<div style="margin-top:6px"><label class="opt" style="padding:2px 0;min-height:auto"><input type="checkbox" data-act="togstrictprev" ${S.previewStrict ? 'checked' : ''}> Test learner strict lock</label></div>` : ''}</div>` : ''}
+    ${modGroups.map((grp, gi) => {
+      const mDone = grp.items.filter(it => doneSet.has(it.l.id)).length;
+      const mLocked = grp.items.every(it => seqLocked(c, p, it.i));
+      const head = (modGroups.length > 1 || grp.name !== 'Course Lessons')
+        ? `<div class="mod" style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span>${esc(grp.name)}</span><span class="note">${mLocked ? '🔒' : `${mDone}/${grp.items.length}`}</span></div>`
+        : '';
+      return head + grp.items.map(({ l: x, i }) => {
+        const d = doneSet.has(x.id), o = opensAt(c, p, i), lock = o > Date.now(), sq = seqLocked(c, p, i);
+        const vidInfo = isMediaUrl(x.vUrl) ? parseExternalVideo(x.vUrl) : null;
+        return `<button class="ls" data-act="lesson" data-v="${esc(x.id)}" aria-current="${x.id===l?.id}"${sq ? ' aria-disabled="true" style="opacity:.55"' : ''}>
+          <span class="num ${d?'done':''}" aria-label="${d?'Completed':sq?'Locked':'Lesson '+(i+1)}">${d?'✓':sq?'🔒':i+1}</span>
+          <span><span style="display:inline-flex;align-items:center;gap:6px">${topicIconSvg(topicIconKey(x, c), 'sm')}<span>${esc(x.title)}</span></span><br><span class="note">${sq ? 'Locked — finish Lesson ' + i + ' first' : lock ? `Opens ${fmtDate(o)}` : `${esc(x.minutes)} min${vidInfo ? ` · 🎬 ${esc(vidInfo.provider)}` : ''}${x.code?.length ? ' · 💻 Code' : ''}`}</span></span>
+        </button>`;
+      }).join('');
+    }).join('')}
     ${c.nqf?.level || (c.skills||[]).length ? `<div class="side-box">${c.nqf?.level ? `<strong>${esc(c.nqf.framework || 'Qualification')} level ${esc(c.nqf.level)}</strong>${c.nqf.credits ? ` · ${esc(c.nqf.credits)} credits` : ''}<br>` : ''}${(c.skills||[]).length ? `<span class="note">Skills: ${c.skills.map(x => esc(x.name)).join(', ')}</span>` : ''}</div>` : ''}
     ${c.sponsor ? `<div class="side-box">${sponsorTag(c)}<br><span class="note">Paid partnership. The sponsor does not see your progress or grades.</span></div>` : ''}
     ${c.coverUrl || c.bookFileUrl ? `<div class="side-box">${c.coverUrl ? `<img src="${esc(c.coverUrl)}" alt="${esc(c.title)} cover" style="width:100%;max-height:180px;object-fit:cover;border-radius:8px;margin-bottom:8px">` : ''}${c.bookFileUrl ? `<strong>Uploaded Book</strong><br><span class="note">${esc(c.bookFileName || 'Book file')}${c.bookFileSize ? ` · ${MB(c.bookFileSize)} MB` : ''}</span><div class="actions" style="margin-top:6px"><a class="btn ghost sm" href="${esc(c.bookFileUrl)}" target="_blank" rel="noopener">Read Book ↗</a><a class="btn ghost sm" href="${esc(c.bookFileUrl)}?download=1&name=${encodeURIComponent(c.bookFileName || 'book')}" download="${esc(c.bookFileName || 'book')}">Download</a></div>` : ''}</div>` : ''}
     <div class="side-box"><button class="btn ghost sm" data-act="offpack" data-v="${esc(c.id)}">Download offline pack</button><br><span class="note">Printable lessons, practice and answers — works without internet.</span></div>
+    ${renderLiveModules('course-sidebar')}
+    ${statusOf(c) === 'published' ? `<div class="side-box"><strong>Share this course</strong>${socQuickStrip(c)}</div>` : ''}
     ${c.rubric ? `<details class="side-box"><summary>How you’ll be assessed</summary>${rubricTable(c.rubric)}</details>` : ''}
     ${c.aiUse ? `<details class="side-box"><summary>Using AI in this course</summary><div class="body">${esc(c.aiUse)}</div></details>` : ''}
     ${attributionText(c) ? `<div class="side-box note">${esc(attributionText(c))}</div>` : ''}
@@ -348,16 +954,20 @@ function reader(){
   const posts = S.talk.filter(x => x.cid === c.id).sort((a,b) => a.at - b.at);
   const youthAnon = c.audience === 'youth' && !S.staff, anonIds = [...new Set(posts.map(x => x.by))], who = u => youthAnon ? 'Learner ' + (anonIds.indexOf(u) + 1) : nameOf(u);
   if (!youthAnon) wantNames(posts.map(x => x.by));
+  const hasSpeech = !!tts || (typeof window !== 'undefined' && 'speechSynthesis' in window);
+  const listeningNow = !!tts?.active?.() || !!S.browserSpk;
   return `<div class="reader">${side}<article class="page">
     ${preview ? `<div class="offbox" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px"><div><strong>${statusOf(c)==='published' ? 'Previewing course' : 'Reviewer preview'}</strong><br><span class="note">${statusOf(c)==='published' ? (enrolState(c).can ? 'Enroll to save quiz scores, track progress, and unlock your certificate.' : enrolState(c).why || 'Register in the catalogue to enroll.') : 'This course is not live to learners yet.'}</span></div>${statusOf(c)==='published' ? `<div>${enrolButton(c, 'btn sm', true)}</div>` : ''}</div>` : ''}
     <div class="kick">${l.module ? esc(l.module) + ' · ' : ''}Lesson ${idx+1} of ${ls.length} · ${esc(l.minutes)} min${best!==undefined?` · best score ${esc(best)}%`:''}</div>
-    <h2>${esc(l.title)}</h2>
+    <h2 style="display:flex;align-items:center;gap:12px">${topicIconSvg(topicIconKey(l, c), 'lg')}<span>${esc(l.title)}</span></h2>
     ${l.objective ? `<p class="objective"><strong>Why it matters:</strong> ${esc(l.objective)}</p>` : ''}
     <div class="tools"${l.kind === 'package' ? ' hidden' : ''}>
-      ${tts ? `<button class="btn ghost sm" id="listen" data-act="listen">${tts.active() ? 'Stop listening' : 'Listen to lesson'}</button>
+      ${hasSpeech ? `<button class="btn ghost sm" id="listen" data-act="listen">${listeningNow ? '⏹ Stop listening' : '🎧 Listen to lesson'}</button>
         <label class="note" for="rate">Speed</label><select id="rate" class="btn ghost sm">${[0.8,1,1.2,1.4].map(v=>`<option value="${v}" ${S.rate===v?'selected':''}>${v}×</option>`).join('')}</select>` : ''}
-      <button class="btn ghost sm" data-act="video">Watch video lesson</button>
+      <button class="btn ghost sm" data-act="video">▶ Watch video lesson</button>
+      <button class="btn ghost sm" data-ta="dlpptx" data-l="${esc(l.id)}">PPT (.pptx)</button>
     </div>
+    ${teachingAidsBlock(c, l)}
     ${l.kind === 'package' ? '<p class="note" style="margin:4px 0 8px">Interactive course — it plays below. Use ⛶ Full screen for the biggest view.</p>' : ''}
     <div id="dock" class="dock" style="height:${DOCK.dlg?.open && DOCK.key === S.cid + '/' + l.id ? DOCK.h : 0}px"></div>${l.kind === 'package' ? '<h3 style="font-size:20px;margin-top:20px">Course outline</h3>' : ''}
     <div class="body">${esc(l.kind === 'package' ? String(l.content).slice(0, 4000) + (String(l.content).length > 4000 ? '…' : '') : l.content)}</div>
@@ -384,8 +994,8 @@ function reader(){
     ${needsBlock(c, l, p)}
     <div class="actions">
       <button class="btn" data-act="submit" ${(quiz.length && !all) || preview ? 'disabled' : ''}>${quiz.length ? 'Submit answers' : done ? 'Completed ✓' : 'Mark lesson complete'}</button>
-      ${next && (done || r?.passed || preview) ? `<button class="btn ghost" data-act="lesson" data-v="${esc(next.id)}">Next: ${esc(next.title)} →</button>` : ''}
-      ${preview ? '<span class="note">Previewing — enroll above to submit answers and save progress.</span>' : quiz.length && !all ? '<span class="note">Answer every question to submit.</span>' : ''}
+      ${next && (!seqLocked(c, p, idx + 1) || (S.owner && !S.previewStrict)) ? `<button class="btn ghost" data-act="lesson" data-v="${esc(next.id)}">Next: ${esc(next.title)} →</button>` : next ? `<span class="note">🔒 Finish this step to unlock: ${esc(next.title)}</span>` : ''}
+      ${preview ? '<span class="note">Previewing — enroll above to unlock lessons in order and save progress.</span>' : quiz.length && !all ? '<span class="note">Answer every question to submit.</span>' : ''}
       ${!next && (done || r?.passed) ? '<span class="ok">You’ve reached the end of the course.</span>' : ''}
     </div>
     ${done && !preview && l.kind !== 'package' && !quizBusy() && !S.turns.length && !S.asking && !tts?.active?.() ? monSlot('lesson-end', {course:c}) : ''}
@@ -402,6 +1012,26 @@ function reader(){
   </article></div>`;
 }
 
+function notificationsBlock(allMode){
+  if (!S.uid) return '';
+  const items = (Array.isArray(S.notifications) ? S.notifications : []).filter(x => allMode ? true : !x.read);
+  if (!items.length) return '';
+  return `<section class="offbox" style="margin:12px 0;border-left:4px solid var(--acc)" aria-label="Academy notifications">
+    <div class="row" style="margin:0 0 6px;align-items:center">
+      <strong>Academy Notifications (${items.filter(x => !x.read).length || items.length})</strong>
+      ${items.some(x => !x.read) ? `<button type="button" class="btn ghost sm" data-act="notifread" data-v="all">Mark all read</button>` : ''}
+    </div>
+    <div class="list" style="margin:0">${items.slice(0, 6).map(n => `<div class="item" style="padding:10px 12px;margin:0;${n.read ? 'opacity:.78' : ''}">
+      <div><strong>${esc(n.title || 'Update')}</strong> ${n.status === 'approved' ? '<span class="tag st-published">Approved</span>' : n.status === 'rejected' ? '<span class="tag st-rejected">Action needed</span>' : n.status === 'pending' ? '<span class="tag st-pending">Pending</span>' : ''}<br>
+        <span class="note" style="white-space:pre-line">${esc(n.body || '')}</span>
+        ${n.channels?.length ? `<br><span class="note">Delivered via: ${esc(n.channels.join(' · '))}</span>` : ''}</div>
+      <div class="actions">
+        ${n.courseId && course(n.courseId) ? `<button type="button" class="btn sm" data-act="open" data-v="${esc(n.courseId)}">Open course</button>` : ''}
+        ${!n.read ? `<button type="button" class="link" data-act="notifread" data-v="${esc(n.id)}">Dismiss</button>` : ''}
+      </div>
+    </div>`).join('')}</div>
+  </section>`;
+}
 function learning(){
   const ids = Object.keys(S.prog).filter(id => course(id));
   let lessons = 0, mins = 0, scores = [];
@@ -413,7 +1043,7 @@ function learning(){
       : `<section class="page" style="margin:12px 0"><div class="row" style="margin:0"><div><h3 style="font-size:20px;margin:0">Teach at the Academy</h3><p class="note" style="margin:4px 0 0">Educators and mentors can register as instructors to design courses and guide learners (subject to Admin approval).</p></div><button class="btn ghost sm" data-act="regwantinst">Register as an Instructor</button></div></section>`
   ) : '';
   return `<div class="row"><div><h2>My learning</h2><p class="lede">Your progress syncs to every device you sign in on — even if you study offline. Your instructors can see your progress, time per lesson and quiz attempts so they can improve the course; your reflections stay private.</p></div></div>
-  ${S.grant?.studentId ? `<p class="note">Your student ID: <strong>${esc(S.grant.studentId)}</strong></p>` : ''}${S.grant?.instructorId ? `<p class="note">Your instructor ID: <strong>${esc(S.grant.instructorId)}</strong></p>` : ''}${instCTA}${consentBanner()}${monSlot('dashboard')}${myReceipts()}
+  ${S.grant?.studentId ? `<p class="note">Your student ID: <strong>${esc(S.grant.studentId)}</strong></p>` : ''}${S.grant?.instructorId ? `<p class="note">Your instructor ID: <strong>${esc(S.grant.instructorId)}</strong></p>` : ''}${notificationsBlock(true)}${instCTA}${consentBanner()}${renderLiveModules('learning-hub')}${monSlot('dashboard')}${myReceipts()}
   <div class="stats"><div class="stat"><b>${ids.length}</b><span>courses enrolled</span></div><div class="stat"><b>${lessons}</b><span>lessons complete</span></div>
   <div class="stat"><b>${mins}</b><span>minutes studied</span></div><div class="stat"><b>${avg}</b><span>average quiz score</span></div></div>
   ${!ids.length ? '<div class="empty">You haven’t enrolled in a course yet. Pick one from the catalogue.</div>' :
@@ -422,30 +1052,180 @@ function learning(){
       <span class="note">${d} of ${n} lessons complete (${pct}%)</span> ${n && d===n ? '<span class="cert">· Certificate earned</span>' : ''}
       ${(() => { const ms = mastery(c, p), nx = nextStep(c, p); return (ms.length ? `<div class="comp">${ms.map(m => `<div class="crow"><span>${esc(m.o)}</span><span class="cbar"><i style="width:${m.pct||0}%"></i></span><span class="clvl ${m.level==='Mastered'?'ok':''}">${esc(m.level)}${m.pct!==null?` · ${m.pct}%`:''}</span></div>`).join('')}</div>` : '') + (nx && pct < 100 ? `<p class="note" style="margin:8px 0 0">Recommended next: <button class="link" style="min-height:auto;padding:0" data-act="goto" data-v="${esc(id)}" data-l2="${esc(nx.l.id)}">${esc(nx.l.title)}</button> — ${esc(nx.why)}</p>` : ''); })()}</div>
       ${n && d===n ? monSlot('course-end', {course:c}) : ''}
-      <div class="actions">${n && d===n ? `<button class="btn ghost" data-act="cert" data-v="${esc(id)}">Download certificate</button>${credBlock(id)}` : ''}
+      <div class="actions">${n && d===n ? `<button class="btn ghost" data-act="cert" data-v="${esc(id)}">Download certificate</button><button class="btn ghost sm" data-act="certprint" data-v="${esc(id)}">Print / Save PDF</button>${credBlock(id)}` : ''}
       <button class="btn" data-act="open" data-v="${esc(id)}">${pct===100?'Review':'Resume'}</button></div></div>`; }).join('')}
   ${S.uid ? wellbeingBlock(ids) + messagesBlock() + recordBlock() + dataBlock() + offersPrivacyBlock() : ''}`;
 }
 
 function badge(c){ const s = statusOf(c); return `<span class="tag st-${s}">${({published:'Live',pending:'Awaiting approval',rejected:'Changes requested',draft:'Draft'})[s]}</span>`; }
 function studio(){ return studioMain() + logBlock(); }
+function easyStructurer(){
+  const st = S.struct || (S.struct = {mode:'module', title:'', category:'Technology', level:'Beginner', text:'', bookId:'', busy:false, collapseAll:false});
+  const savedBooks = (S.books || []).filter(x => (x.chapters || []).length || String(x.rawText || '').trim().length > 20);
+  const ph = st.mode === 'book'
+    ? '# Chapter 1: Foundations\nPaste your book chapters here, upload a book file below, or select a book from your Books library...\n\n# Chapter 2: Deep Practice\nEvery heading becomes an ordered lesson in a Module.'
+    : st.mode === 'code'
+      ? '# Module 1: Getting Started with Python\n# Lesson: Variables and Output\nname = "Academy"\nprint("Welcome to", name)\n\n# Lesson: Loops in Practice\nfor step in range(1, 4):\n    print("Step", step)'
+      : '# Module 1: Foundations\nLesson 1: Core Idea | 6 min | https://www.youtube.com/watch?v=dQw4w9WgXcQ | Build the mental model\nLesson 2: Guided Walkthrough | 8 min | | Practice the steps in sequence\n\n# Module 2: Mastery & External Video\nLesson 3: Video Deep Dive | 10 min | https://vimeo.com/76979871 | Watch & reflect before quiz';
+  return `<section class="page" style="margin-bottom:24px;border:2px solid var(--acc)" aria-label="Easy course structurer">
+    <div class="row" style="margin-bottom:10px">
+      <div><h3 style="font-size:24px">Easy Course Structurer · Book, Code &amp; Module</h3>
+        <p class="note" style="margin:4px 0 0">Turn a <strong>Book</strong>, <strong>Code</strong>, or <strong>Module outline + External Video links</strong> into a strictly ordered course (no skipping) in one click.</p></div>
+      <div class="actions">
+        <button class="btn sm ${st.mode==='module'?'':'ghost'}" data-st="mode" data-v="module">By Module</button>
+        <button class="btn sm ${st.mode==='book'?'':'ghost'}" data-st="mode" data-v="book">From Book</button>
+        <button class="btn sm ${st.mode==='code'?'':'ghost'}" data-st="mode" data-v="code">From Code</button>
+      </div>
+    </div>
+    <div class="three" style="margin-top:8px">
+      <div><label class="f" for="st-title">Course title</label><input id="st-title" data-sf="title" value="${esc(st.title||'')}" placeholder="e.g. Structured Python &amp; Problem Solving"></div>
+      <div><label class="f" for="st-cat">Category</label><input id="st-cat" data-sf="category" value="${esc(st.category||'Technology')}" placeholder="Technology, Business, Health…"></div>
+      <div><label class="f" for="st-lvl">Level</label><select id="st-lvl" data-sf="level">${LEVELS.map(v => `<option ${st.level===v?'selected':''}>${v}</option>`).join('')}</select></div>
+    </div>
+    <div class="three" style="margin-top:8px">
+      <div><label class="f" for="st-prem">Pricing when deployed</label><select id="st-prem" data-sf="premium"><option value="" ${!st.premium?'selected':''}>Free course</option><option value="1" ${st.premium?'selected':''}>Paid course (first lesson free)</option></select></div>
+      <div><label class="f" for="st-cur">Currency</label><select id="st-cur" data-sf="currency"><option value="ETB" ${(st.currency||'ETB')==='ETB'?'selected':''}>ETB (Ethiopian Birr)</option><option value="USD" ${st.currency==='USD'?'selected':''}>USD (US Dollar $)</option></select></div>
+      <div><label class="f" for="st-amt">Price amount</label><input id="st-amt" data-sf="priceAmount" type="number" min="0" step="any" value="${esc(st.priceAmount||'')}" placeholder="e.g. 500 or 25"></div>
+    </div>
+    ${st.mode === 'book' && savedBooks.length ? `<div class="actions" style="margin-top:10px">
+      <label class="f" for="st-book" style="margin:0">Load from Uploaded Books:</label>
+      <select id="st-book" style="width:auto;max-width:340px"><option value="">Choose an uploaded book…</option>${savedBooks.map(x => `<option value="${esc(x.id)}" ${st.bookId===x.id?'selected':''}>${esc(x.title || 'Untitled')} (${(x.chapters||[]).length} ch.)</option>`).join('')}</select>
+      <button type="button" class="btn ghost sm" data-st="loadbook">Load book text</button>
+    </div>` : ''}
+    ${st.mode === 'module' ? `<p class="note" style="margin:10px 0 4px">Format each module with <code># Module Name</code> and each lesson as <code>Lesson Title | minutes | https://video-link | objective</code>. Learners unlock steps strictly in order.</p>`
+      : st.mode === 'code' ? `<p class="note" style="margin:10px 0 4px">Paste Python (<code>.py</code>), JavaScript/TS, or notebook code. Prefix sections with <code># Module: ...</code> or <code># Lesson: ...</code> to organize modules &amp; runnable code cells.</p>`
+      : `<p class="note" style="margin:10px 0 4px">Paste chapters or load an uploaded book. Chapters group cleanly into sequential Modules &amp; Lessons (plus optional video links).</p>`}
+    <textarea id="st-text" data-sf="text" rows="7" placeholder="${esc(ph)}" spellcheck="${st.mode!=='code'}" style="${st.mode==='code'?'font-family:ui-monospace,Consolas,monospace;font-size:14px':''}">${esc(st.text||'')}</textarea>
+    <div class="actions" style="margin-top:10px;align-items:center">
+      <button type="button" class="btn" data-st="build" data-ai="0" ${st.busy||!String(st.text||'').trim()?'disabled':''}>${st.busy ? 'Structuring…' : 'Structure Instantly into Editor'}</button>
+      <select id="st-provider" data-sf="provider" style="width:auto" aria-label="AI provider for Smart Structure">
+        <option value="gemini" ${(st.provider||'gemini')==='gemini'?'selected':''}>Google Gemini (Built-in)</option>
+        <option value="deepseek" ${st.provider==='deepseek'?'selected':''}>DeepSeek</option>
+        <option value="groq" ${st.provider==='groq'?'selected':''}>Groq Free (Llama 3.3)</option>
+        <option value="openrouter" ${st.provider==='openrouter'?'selected':''}>OpenRouter Free</option>
+        <option value="mistral" ${st.provider==='mistral'?'selected':''}>Mistral AI</option>
+        <option value="huggingface" ${st.provider==='huggingface'?'selected':''}>Hugging Face</option>
+      </select>
+      <button type="button" class="btn alt ai" data-st="build" data-ai="1" ${st.busy||!String(st.text||'').trim()?'disabled':''}>${st.busy ? 'Structuring…' : 'Smart AI Structure &amp; Enrich'}</button>
+      <button type="button" class="btn ghost sm" data-st="sample">Load example outline</button>
+      <button type="button" class="link" data-st="clear">Clear</button>
+    </div>
+  </section>`;
+}
+function aiWriterBox(){
+  const w = S.aiw || (S.aiw = {provider:'gemini', mode:'topic', title:'', category:'Technology', level:'Beginner', language:'English', lessonCount:6, includeCode:false, strictOrder:true, busy:false, webPrompt:'', webJson:'', webOpen:false, lastErr:'', providers:null, providersLoading:false});
+  if (S.isOwner && !w.providers && !w.providersLoading) {
+    w.providersLoading = true;
+    fetch('/api/ai/providers', { headers: apiHdrs() }).then(r => r.ok ? r.json() : null).then(d => {
+      if (d?.serverProviders) w.providers = d.serverProviders;
+      w.providersLoading = false; render();
+    }).catch(() => { w.providersLoading = false; });
+  }
+  const srvList = w.providers || [
+    {id:'gemini', name:'Google Gemini (Built-in)', configured:true, freeWebUrl:'https://gemini.google.com/app', note:'Google Gemini server AI'},
+    {id:'deepseek', name:'DeepSeek (deepseek-chat)', configured:false, freeWebUrl:'https://chat.deepseek.com/', note:'DeepSeek AI'},
+    {id:'groq', name:'Groq Free Tier (Llama 3.3 70B)', configured:false, freeWebUrl:'https://console.groq.com/', note:'Groq free tier'},
+    {id:'openrouter', name:'OpenRouter Free (:free)', configured:false, freeWebUrl:'https://openrouter.ai/', note:'OpenRouter free models'},
+    {id:'mistral', name:'Mistral AI', configured:false, freeWebUrl:'https://chat.mistral.ai/chat', note:'Mistral free tier'},
+    {id:'huggingface', name:'Hugging Face (Qwen 2.5 72B)', configured:false, freeWebUrl:'https://huggingface.co/chat/', note:'Hugging Face open models'},
+  ];
+  const selSrv = srvList.find(p => p.id === w.provider) || srvList[0];
+  const promptPreview = w.webPrompt || buildAiCourseWriterPrompt();
+  return `<section class="builder" aria-label="Admin Multi-AI Course Writer">
+    <div class="row" style="align-items:flex-start">
+      <div>
+        <h3>AI Course Writer · Google Gemini, Google AI Studio, DeepSeek &amp; Free AIs</h3>
+        <p style="margin-bottom:8px">Write complete, structured courses in Admin using <strong>Google Gemini</strong> (built-in server AI), <strong>Google AI Studio</strong>, <strong>DeepSeek</strong>, <strong>Groq</strong>, <strong>OpenRouter</strong>, <strong>Mistral</strong>, <strong>Hugging Face</strong>, or any free web AI chat. Set Free or Paid pricing in <strong>ETB (Birr)</strong> or <strong>USD ($)</strong> right from drafting.</p>
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px" role="group" aria-label="Choose AI provider">
+      ${srvList.map(p => `<button type="button" class="btn sm ${w.provider===p.id?'alt':'ghost'}" style="${w.provider===p.id?'':'background:#ffffff18;color:#fff;border-color:#ffffff44'}" data-aiw="provider" data-v="${esc(p.id)}" title="${esc(p.note)}">${esc(p.name)} ${p.configured ? '✓ Ready' : '· Free Web / Secret'}</button>`).join('')}
+    </div>
+    <div class="three" style="margin-bottom:10px">
+      <div><label class="f" for="aiw-title" style="color:#fff">Course title (optional)</label><input id="aiw-title" data-aiwf="title" value="${esc(w.title)}" placeholder="e.g. Modern Python &amp; Automation"></div>
+      <div><label class="f" for="aiw-cat" style="color:#fff">Category</label><input id="aiw-cat" data-aiwf="category" value="${esc(w.category)}" placeholder="Technology, Business, Health…"></div>
+      <div><label class="f" for="aiw-lvl" style="color:#fff">Level</label><select id="aiw-lvl" data-aiwf="level">${LEVELS.map(v => `<option ${w.level===v?'selected':''}>${v}</option>`).join('')}</select></div>
+    </div>
+    <div class="three" style="margin-bottom:10px">
+      <div><label class="f" for="aiw-lang" style="color:#fff">Language</label><select id="aiw-lang" data-aiwf="language">${['English','Amharic','Afaan Oromo','Arabic','French','Tigrinya','Somali','Kiswahili'].map(v => `<option ${w.language===v?'selected':''}>${v}</option>`).join('')}</select></div>
+      <div><label class="f" for="aiw-mode" style="color:#fff">Source type</label><select id="aiw-mode" data-aiwf="mode">${[['topic','Topic or Idea'],['notes','Lecture Notes / Syllabus'],['book','Book / Textbook Excerpt'],['code','Programming / Code Focus']].map(([k,l]) => `<option value="${k}" ${w.mode===k?'selected':''}>${l}</option>`).join('')}</select></div>
+      <div><label class="f" for="aiw-cnt" style="color:#fff">Lessons to generate</label><select id="aiw-cnt" data-aiwf="lessonCount">${[4,6,8,10,12].map(n => `<option value="${n}" ${Number(w.lessonCount)===n?'selected':''}>${n} structured lessons</option>`).join('')}</select></div>
+    </div>
+    <div class="three" style="margin-bottom:10px">
+      <div><label class="f" for="aiw-prem" style="color:#fff">Course price mode</label><select id="aiw-prem" data-aiwf="premium"><option value="" ${!w.premium?'selected':''}>Free for learners</option><option value="1" ${w.premium?'selected':''}>Paid course (first lesson free)</option></select></div>
+      <div><label class="f" for="aiw-cur" style="color:#fff">Currency</label><select id="aiw-cur" data-aiwf="currency"><option value="ETB" ${(w.currency||'ETB')==='ETB'?'selected':''}>ETB (Ethiopian Birr)</option><option value="USD" ${w.currency==='USD'?'selected':''}>USD (US Dollar $)</option></select></div>
+      <div><label class="f" for="aiw-amt" style="color:#fff">Amount (if paid)</label><input id="aiw-amt" data-aiwf="priceAmount" type="number" min="0" step="any" value="${esc(w.priceAmount||'')}" placeholder="e.g. 500 or 25"></div>
+    </div>
+    <div class="actions" style="margin-bottom:10px;color:#fff">
+      <label class="opt" style="color:#fff;margin:0"><input type="checkbox" data-aiwchk="includeCode" ${w.includeCode?'checked':''}> Include runnable Python code cells</label>
+      <label class="opt" style="color:#fff;margin:0"><input type="checkbox" data-aiwchk="strictOrder" ${w.strictOrder!==false?'checked':''}> Enforce no-skipping sequential order</label>
+    </div>
+    <label class="f" for="gen" style="color:#fff">Topic, book text, code, or syllabus notes</label>
+    <textarea id="gen" rows="6" placeholder="e.g. “Complete Practical Data Analytics for Beginners with real exercises”, or paste your lecture notes, book chapter, or external YouTube video links…">${esc(S.gen)}</textarea>
+    ${w.lastErr ? `<p style="background:#7f1d1d;color:#fecaca;padding:8px 12px;border-radius:8px;margin:8px 0 0;font-size:14px">${esc(w.lastErr)}</p>` : ''}
+    <div class="actions" style="margin-top:12px">
+      <button type="button" class="btn alt ai" data-act="gencourse" ${S.genBusy||w.busy||!S.gen.trim()?'disabled':''}>${S.genBusy||w.busy ? `Drafting with ${esc(selSrv.name)}…` : `Write Full Course with ${esc(selSrv.name)}`}</button>
+      <button type="button" class="btn ghost" style="background:#ffffff18;color:#fff;border-color:#ffffff44" data-aiw="togweb">${w.webOpen ? 'Hide Free Web AI Prompt / Paste' : 'Use Google AI Studio / Gemini / DeepSeek Web ▾'}</button>
+    </div>
+    ${w.webOpen ? `<div style="margin-top:12px;padding:12px;border-radius:12px;background:#0f172a99;border:1px solid #ffffff33">
+      <p style="margin:0 0 8px;color:#e2e8f0;font-size:14px"><strong>Free Zero-Key Mode:</strong> Click Google AI Studio, Google Gemini, DeepSeek, or any free AI below — the exact structured Academy prompt is copied automatically. Run it there, copy the JSON answer, and paste it below.</p>
+      <div class="actions" style="margin-bottom:10px">
+        ${FREE_AIS.map(a => a.url
+          ? `<a class="btn ghost sm" style="background:#ffffff18;color:#fff;border-color:#ffffff44" data-aiw="openweb" data-v="${esc(a.id)}" href="${esc(a.q && promptPreview.length < 1800 ? a.q + encodeURIComponent(promptPreview) : a.url)}" target="_blank" rel="noopener noreferrer">${esc(a.n)} ↗</a>`
+          : `<button type="button" class="btn ghost sm" style="background:#ffffff18;color:#fff;border-color:#ffffff44" data-aiw="openweb" data-v="local">${esc(a.n)} (Copy)</button>`
+        ).join('')}
+      </div>
+      <label class="f" for="aiw-prompt" style="color:#cbd5e1">Structured course prompt (auto-copied when you click a provider)</label>
+      <textarea id="aiw-prompt" rows="4" readonly style="font-size:12px">${esc(promptPreview)}</textarea>
+      <label class="f" for="aiw-json" style="color:#fff">Paste AI JSON reply here</label>
+      <textarea id="aiw-json" data-aiwf="webJson" rows="5" placeholder='Paste the {"title": ..., "lessons": [...]} JSON returned by Google AI Studio, Gemini, DeepSeek, Qwen, or ChatGPT…'>${esc(w.webJson)}</textarea>
+      <div class="actions" style="margin-top:8px">
+        <button type="button" class="btn alt sm" data-aiw="importjson">Import JSON into Course Editor</button>
+        <button type="button" class="btn ghost sm" style="background:#ffffff18;color:#fff;border-color:#ffffff44" data-aiw="copyprompt">Copy Prompt Only</button>
+      </div>
+    </div>` : ''}
+  </section>`;
+}
 function studioMain(){
   const mine = S.courses.filter(canManage);
-  return `<div class="row"><div><h2>Instructor studio</h2><p class="lede">Draft courses by hand or with AI. ${S.levels ? `New courses need ${S.levels} approval${S.levels>1?'s':''} before they go live.` : 'New courses go live as soon as you submit them.'}</p></div>
-    <div class="actions"><button class="btn ghost sm" data-act="tab" data-v="books">Upload Books &amp; Audio/Video</button><button class="btn" data-act="new">New course</button></div></div>
-  ${planner()}${AI() ? `<section class="builder"><h3>AI course builder</h3><p>Paste a module, lecture notes or an article — or just describe a topic. The AI drafts a full course: lesson titles, readings, key points and quizzes. You review and edit everything before it’s submitted.</p>
-    <label class="f" for="gen" style="color:#fff">Source material or topic</label><textarea id="gen" rows="6" placeholder="e.g. paste your Week 3 notes on photosynthesis, or write “Intro to spreadsheet formulas for teachers”">${esc(S.gen)}</textarea>
-    <div class="actions" style="margin-top:12px"><button class="btn alt ai" data-act="gencourse" ${S.genBusy||!S.gen.trim()?'disabled':''}>${S.genBusy?'Drafting your course… (up to a minute)':'Draft course with AI'}</button></div></section>` : ''}
+  return `<div class="row"><div><h2>Instructor studio</h2><p class="lede">Structure courses effortlessly by <strong>Book</strong>, <strong>Code</strong>, or <strong>Module</strong> with linked external videos, set <strong>Free or Paid pricing (Birr / USD)</strong> on deployment, write courses with Google Gemini, Google AI Studio &amp; DeepSeek, and auto-share every live course to social media. ${S.levels ? `New courses need ${S.levels} approval${S.levels>1?'s':''} before they go live.` : 'New courses go live as soon as you submit them.'}</p></div>
+    <div class="actions"><button class="btn ghost sm" data-act="tab" data-v="books">Upload Books &amp; Audio/Video</button>${S.owner && mine.length ? `<button class="btn ghost sm" data-act="dlallcourses">Download all courses (.json)</button>` : ''}<button class="btn" data-act="new">New course</button></div></div>
+  ${easyStructurer()}
+  ${planner()}${aiWriterBox()}
   ${importer()}
-  <h3 style="font-size:24px;margin:24px 0 12px">Your courses</h3>
-  ${!mine.length ? '<div class="empty">No courses yet.</div>' : `<div class="list">${mine.map(c => `<div class="item"><div><div class="actions">${badge(c)}<span class="note">${lessonsOf(c).length} lessons</span></div>
-    <h3 style="margin-top:6px">${esc(c.title)}</h3>${statusOf(c)==='rejected' && c.rejection?.reason ? `<p class="note">Reviewer note: ${esc(c.rejection.reason)}</p>` : ''}
-    ${statusOf(c)==='pending' ? `<p class="note">${(c.approvals||[]).length} of ${Math.max(1,c.required ?? S.levels)} approvals</p>` : ''}</div>
-    <div class="actions"><button class="btn ghost sm" data-act="edit" data-v="${esc(c.id)}">Edit</button>
-    ${['draft','rejected'].includes(statusOf(c)) ? `<button class="btn sm" data-act="submitc" data-v="${esc(c.id)}">Submit for approval</button>` : ''}
-    <button class="btn ghost sm" data-act="preview" data-v="${esc(c.id)}">Preview</button>
-    <select class="btn ghost sm" style="width:auto" data-act="export" data-v="${esc(c.id)}" aria-label="Export ${esc(c.title)}"><option value="">Export…</option><option value="md">Markdown (.md)</option><option value="gift">Moodle quiz – GIFT (.txt)</option><option value="json">Course data (.json)</option><option value="scorm">SCORM 1.2 package for Moodle, Canvas or any LMS (.zip)</option><option value="offline">Offline / printable pack (.html)</option></select>
-    ${AI() ? `<select class="btn ghost sm" style="width:auto" data-act="version" data-v="${esc(c.id)}" aria-label="Make a version of ${esc(c.title)}" ${S.verBusy?'disabled':''}><option value="">${S.verBusy===c.id?'Making version…':'Make a version…'}</option>${Object.entries(VERSIONS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}${[...(S.prefs.langs||[]), ...LANGS.filter(g => !(S.prefs.langs||[]).includes(g))].map(g=>`<option value="translate:${esc(g)}">Translate: ${esc(g)}</option>`).join('')}</select>` : ''}</div></div>`).join('')}</div>`}`;
+  <h3 style="font-size:24px;margin:24px 0 12px">Your courses (${mine.length})</h3>
+  ${!mine.length ? '<div class="empty">No courses yet.</div>' : `<div class="list">${mine.map(c => {
+    const isLive = statusOf(c) === 'published';
+    const pp = parseCoursePrice(c);
+    const qp = (S.quickPrice ||= {})[c.id] || { premium: c.premium ? '1' : '', currency: pp.currency || 'ETB', amount: pp.amount || '' };
+    return `<div class="item" style="flex-direction:column;align-items:stretch">
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start">
+      <div style="flex:1;min-width:240px"><div class="actions">${topicIconSvg(topicIconKey(lessonsOf(c)[0]||c, c), 'sm')}${badge(c)}<span class="tag">${esc(formatCoursePrice(c))}</span><span class="note">${lessonsOf(c).length} lessons${c.strictOrder!==false?' · No-skipping order':''}</span></div>
+      <h3 style="margin-top:6px">${esc(c.title)}</h3>${statusOf(c)==='rejected' && c.rejection?.reason ? `<p class="note">Reviewer note: ${esc(c.rejection.reason)}</p>` : ''}
+      ${statusOf(c)==='pending' ? `<p class="note">${(c.approvals||[]).length} of ${Math.max(1,c.required ?? S.levels)} approvals</p>` : ''}
+      <p class="note" style="margin:6px 0 0">${isLive ? 'Academy social share link:' : 'Share link (activates when live):'} <code style="font-size:12px;word-break:break-all">${esc(courseShareUrl(c))}</code></p></div>
+      <div class="actions">
+        <button class="btn ghost sm" data-act="edit" data-v="${esc(c.id)}">Edit</button>
+        <button class="btn ghost sm" data-soc="copylink" data-v="${esc(c.id)}">Copy share link</button>
+        ${isLive ? `<button class="btn ghost sm" data-soc="topost" data-v="${esc(c.id)}">Social post</button>` : ''}
+        ${['draft','rejected'].includes(statusOf(c)) ? `<button class="btn sm" data-act="submitc" data-v="${esc(c.id)}">Deploy / Submit</button>` : ''}
+        <button class="btn ghost sm" data-act="preview" data-v="${esc(c.id)}">Preview</button>
+        ${S.owner ? `<button class="btn ghost sm" data-act="dlcourse" data-v="${esc(c.id)}">Download (.json)</button>` : ''}
+        <select class="btn ghost sm" style="width:auto" data-act="export" data-v="${esc(c.id)}" aria-label="Export ${esc(c.title)}"><option value="">Export…</option><option value="pptx">PowerPoint Slides (.pptx)</option><option value="md">Markdown (.md)</option><option value="gift">Moodle quiz – GIFT (.txt)</option><option value="json">Course data (.json)</option><option value="scorm">SCORM 1.2 package for Moodle, Canvas or any LMS (.zip)</option><option value="offline">Offline / printable pack (.html)</option></select>
+        ${AI() ? `<select class="btn ghost sm" style="width:auto" data-act="version" data-v="${esc(c.id)}" aria-label="Make a version of ${esc(c.title)}" ${S.verBusy?'disabled':''}><option value="">${S.verBusy===c.id?'Making version…':'Make a version…'}</option>${Object.entries(VERSIONS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}${[...(S.prefs.langs||[]), ...LANGS.filter(g => !(S.prefs.langs||[]).includes(g))].map(g=>`<option value="translate:${esc(g)}">Translate: ${esc(g)}</option>`).join('')}</select>` : ''}
+        ${S.owner ? `<button class="btn ghost sm" style="color:var(--bad);border-color:#fca5a5" data-act="delcourse" data-v="${esc(c.id)}">Delete</button>` : ''}
+      </div>
+    </div>
+    ${isLive ? socCardCompactBar(c) : ''}
+    ${S.owner || canManage(c) ? `<div class="actions" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line);align-items:center">
+      <span class="note"><strong>Deploy price:</strong></span>
+      <select id="qp-mode-${esc(c.id)}" data-qp="${esc(c.id)}" data-qpf="premium" style="width:auto" aria-label="Price mode for ${esc(c.title)}"><option value="" ${!qp.premium?'selected':''}>Free</option><option value="1" ${qp.premium?'selected':''}>Paid</option></select>
+      <select id="qp-cur-${esc(c.id)}" data-qp="${esc(c.id)}" data-qpf="currency" style="width:auto" aria-label="Currency for ${esc(c.title)}"><option value="ETB" ${qp.currency==='ETB'?'selected':''}>ETB (Birr)</option><option value="USD" ${qp.currency==='USD'?'selected':''}>USD ($)</option></select>
+      <input id="qp-amt-${esc(c.id)}" data-qp="${esc(c.id)}" data-qpf="amount" type="number" min="0" step="any" value="${esc(qp.amount||'')}" placeholder="Amount" style="width:120px" aria-label="Price amount for ${esc(c.title)}">
+      <button type="button" class="btn ghost sm" data-act="setprice" data-v="${esc(c.id)}">Save price</button>
+    </div>` : ''}
+    </div>`;
+  }).join('')}</div>`}`;
 }
 
 function fid(path){ return 'f-' + path.replace(/\./g,'-'); }
@@ -453,15 +1233,27 @@ function inp(path, val, ph='', type='text'){ return `<input id="${fid(path)}" da
 function editor(){
   const d = S.d;
   if (d.license === undefined) Object.assign(d, {license:'Own work', srcTitle:'', srcAuthor:'', srcUrl:'', srcChanges:''});
+  if (d.strictOrder === undefined) d.strictOrder = true;
   if (S.imp?.license && !d.licSet && d.src) { d.licSet = 1; d.license = S.imp.license; d.srcTitle ||= S.imp.title || S.imp.name || ''; }
   const revs = d.id ? (course(d.id)?.revisions || []) : [];
+  const modNames = [...new Set(d.lessons.map(l => String(l.module || '').trim()).filter(Boolean))];
+  const modTree = [];
+  d.lessons.forEach((l, i) => {
+    const nm = String(l.module || 'Unassigned Module').trim() || 'Unassigned Module';
+    let grp = modTree[modTree.length - 1];
+    if (!grp || grp.name !== nm) { grp = { name: nm, items: [] }; modTree.push(grp); }
+    grp.items.push({ l, i });
+  });
   return `<div class="row"><div><button class="link" data-act="cancel">← Back to studio</button><h2>${d.id ? 'Edit course' : 'New course'}</h2>
-    <p class="lede">Everything here is editable, including what the AI drafted. ✦ buttons ask the AI for help with one lesson.</p>${revs.length ? `<p class="note">Previous versions kept: ${revs.length}. ${S.restoreAsk === d.id ? `<strong>Learners will see the version from ${esc(new Date(revs[revs.length-1].at).toLocaleString())}. The current version is kept.</strong> <button type="button" class="btn sm" data-act="restore" data-v="${esc(d.id)}">Yes, roll back</button> <button type="button" class="link" data-act="restorecancel">Cancel</button>` : `<button type="button" class="link" data-act="restore" data-v="${esc(d.id)}">Roll back to the version from ${esc(new Date(revs[revs.length-1].at).toLocaleString())}</button>`}</p>` : ''}${d.versionOf && course(d.versionOf) ? `<p class="note">Version of “${esc(course(d.versionOf).title)}”.</p>` : ''}</div></div>
+    <p class="lede">Structure modules, lessons, code cells, and external videos in exact learning order. ✦ buttons ask the AI for help with one lesson.</p>${revs.length ? `<p class="note">Previous versions kept: ${revs.length}. ${S.restoreAsk === d.id ? `<strong>Learners will see the version from ${esc(new Date(revs[revs.length-1].at).toLocaleString())}. The current version is kept.</strong> <button type="button" class="btn sm" data-act="restore" data-v="${esc(d.id)}">Yes, roll back</button> <button type="button" class="link" data-act="restorecancel">Cancel</button>` : `<button type="button" class="link" data-act="restore" data-v="${esc(d.id)}">Roll back to the version from ${esc(new Date(revs[revs.length-1].at).toLocaleString())}</button>`}</p>` : ''}${d.versionOf && course(d.versionOf) ? `<p class="note">Version of “${esc(course(d.versionOf).title)}”.</p>` : ''}</div></div>
   <form id="fd" class="page">
     <label class="f" for="${fid('d.title')}">Course title</label>${inp('d.title', d.title, 'e.g. Data Analytics for Educators')}
     ${deptPicker(d)}<div class="three"><div><label class="f" for="${fid('d.category')}">Category</label>${inp('d.category', d.category)}</div>
     <div><label class="f" for="${fid('d.level')}">Level</label><select id="${fid('d.level')}" data-f="d.level">${LEVELS.map(v=>`<option ${d.level===v?'selected':''}>${v}</option>`).join('')}</select></div>
     <div><label class="f" for="${fid('d.byline')}">Instructor shown</label>${inp('d.byline', d.byline)}</div></div>
+    <div class="side-box" style="margin:12px 0;padding:12px 14px;background:var(--sky);border-radius:12px">
+      <label class="opt" style="margin:0;padding:2px 0;min-height:auto"><input type="checkbox" id="f-d-strictOrder" data-fchk="d.strictOrder" ${d.strictOrder !== false ? 'checked' : ''}> <strong>Structured sequential navigation (No skipping)</strong> — learners must finish each lesson and linked video in order before the next unlocks</label>
+    </div>
     <details class="lesson-ed"${d.nqfFramework || d.skills ? ' open' : ''}><summary>Qualification &amp; skills mapping <span class="note">(optional — for national frameworks and credentials)</span></summary>
       <div class="three"><div><label class="f" for="${fid('d.nqfFramework')}">Qualification framework</label>${inp('d.nqfFramework', d.nqfFramework, 'e.g. Ethiopian NQF, EQF, NSQF')}</div>
       <div><label class="f" for="${fid('d.nqfLevel')}">Level</label>${inp('d.nqfLevel', d.nqfLevel, 'e.g. 4')}</div>
@@ -477,22 +1269,61 @@ function editor(){
       <label class="f" for="${fid('d.teacherGuide')}">Teacher implementation guide <span class="note">(staff only)</span></label><textarea id="${fid('d.teacherGuide')}" data-f="d.teacherGuide" rows="3">${esc(d.teacherGuide)}</textarea>
       <label class="f" for="${fid('d.evalPlan')}">Evaluation and improvement plan <span class="note">(staff only)</span></label><textarea id="${fid('d.evalPlan')}" data-f="d.evalPlan" rows="2">${esc(d.evalPlan)}</textarea>
       ${(() => { const r = cleanDraft(d); return typeof r === 'object' ? `<div class="side-box"><strong>Design check</strong> <span class="note">(updates when you save or reopen)</span>${checkList(designCheck(r))}</div>` : ''; })()}</details>
-    <details class="lesson-ed"${d.premium || d.sponsor ? ' open' : ''}><summary>Access &amp; sponsorship</summary>
-      <div class="three"><div><label class="f" for="${fid('d.premium')}">Access</label><select id="${fid('d.premium')}" data-f="d.premium"><option value="">Free</option><option value="1" ${d.premium?'selected':''}>Premium (first lesson free)</option></select></div>
-      <div><label class="f" for="${fid('d.price')}">Price shown</label>${inp('d.price', d.price||'', 'e.g. 450 ETB')}</div><div><label class="f" for="${fid('d.buyUrl')}">Payment link (https)</label>${inp('d.buyUrl', d.buyUrl||'', 'Stripe, Chapa or Telebirr payment link')}</div></div>
-      <label class="f" for="${fid('d.sponsor')}">Sponsor (shown as “Sponsored by …” on the course)</label>${inp('d.sponsor', d.sponsor||'', 'Leave blank if not sponsored')}
-      <p class="note">Sponsored and premium courses go through the same approval and design checks. Sponsorship never changes recommendations, grades or certificates.</p></details>
+    <details class="lesson-ed" open><summary>Pricing, Access &amp; Sponsorship (Free or Paid in Birr / USD) <span class="tag">${esc(formatCoursePrice({premium:!!d.premium, currency:d.currency, priceAmount:d.priceAmount, price:d.price}))}</span></summary>
+      <div class="three"><div><label class="f" for="${fid('d.premium')}">Course access</label><select id="${fid('d.premium')}" data-f="d.premium" data-rerender="1"><option value="">Free course</option><option value="1" ${d.premium?'selected':''}>Paid / Premium (first lesson free)</option></select></div>
+      <div><label class="f" for="${fid('d.currency')}">Currency</label><select id="${fid('d.currency')}" data-f="d.currency" data-rerender="1"><option value="ETB" ${(d.currency||'ETB')==='ETB'?'selected':''}>ETB — Ethiopian Birr</option><option value="USD" ${d.currency==='USD'?'selected':''}>USD — US Dollar ($)</option></select></div>
+      <div><label class="f" for="${fid('d.priceAmount')}">Amount (${d.currency==='USD'?'$ USD':'Birr / ETB'})</label><input id="${fid('d.priceAmount')}" data-f="d.priceAmount" type="number" min="0" step="any" value="${esc(d.priceAmount ?? '')}" placeholder="${d.currency==='USD'?'e.g. 25':'e.g. 500'}"></div></div>
+      <div class="three"><div><label class="f" for="${fid('d.price')}">Custom price label <span class="note">(optional)</span></label>${inp('d.price', d.price||'', d.currency==='USD'?'e.g. $25 USD':'e.g. 500 ETB')}</div>
+      <div><label class="f" for="${fid('d.buyUrl')}">Payment link (https, optional)</label>${inp('d.buyUrl', d.buyUrl||'', 'Stripe, Chapa or Telebirr link')}</div>
+      <div><label class="f" for="${fid('d.sponsor')}">Sponsor <span class="note">(optional)</span></label>${inp('d.sponsor', d.sponsor||'', 'Leave blank if not sponsored')}</div></div>
+      <p class="note">Learners see the fee in <strong>ETB (Birr)</strong> or <strong>USD</strong> and can submit their payment code or receipt link and message the Owner directly on WhatsApp, Telegram, or Email.</p></details>
     ${licenseFields(d)}
     <label class="f" for="${fid('d.audience')}">Audience</label><select id="${fid('d.audience')}" data-f="d.audience" style="max-width:320px">${[['all','Everyone'],['adult','Adults (18+)'],['youth','Youth (8–17) — adds safeguarding notes']].map(([v,t])=>`<option value="${v}" ${d.audience===v?'selected':''}>${t}</option>`).join('')}</select>
     <label class="f" for="${fid('d.description')}">Description</label><textarea id="${fid('d.description')}" data-f="d.description" rows="2">${esc(d.description)}</textarea>
     <label class="f" for="${fid('d.outcomes')}">Learning outcomes <span class="note">(one per line — what learners can do by the end)</span></label><textarea id="${fid('d.outcomes')}" data-f="d.outcomes" rows="3">${esc(d.outcomes)}</textarea>
     <div class="two"><div><label class="f" for="${fid('d.drip')}">Drip pacing <span class="note">(days between lessons unlocking; 0 = all open)</span></label>${inp('d.drip', d.drip, '', 'number')}</div>
     <div><label class="f" for="${fid('d.sessions')}">Live sessions <span class="note">(one per line: date &amp; time | title | https link)</span></label><textarea id="${fid('d.sessions')}" data-f="d.sessions" rows="2" placeholder="2026-12-10 18:00 EAT | Live Q&amp;A | https://meet.example.com/abc">${esc(d.sessions)}</textarea></div></div>
-    ${d.lessons.map((l,i) => `<details class="lesson-ed" open><summary>Lesson ${i+1}${l.title ? ': ' + esc(l.title) : ''}</summary>
+    <section class="lesson-ed" style="background:var(--sky);margin-top:16px">
+      <div class="actions" style="justify-content:space-between;margin-bottom:8px">
+        <strong>Course Structure Map (${modTree.length} module${modTree.length===1?'':'s'} · ${d.lessons.length} ordered lesson${d.lessons.length===1?'':'s'})</strong>
+        <div class="actions">
+          <button type="button" class="btn alt sm" data-act="edfindvids" ${S.findVidsBusy?'disabled':''}>${S.findVidsBusy ? 'Finding topic videos…' : '✦ Auto-Find Relevant External Videos'}</button>
+          <button type="button" class="btn ghost sm" data-act="addmod">+ Add Module</button>
+          <button type="button" class="btn ghost sm" data-act="togcollapse">${S.struct?.collapseAll ? 'Expand all lessons' : 'Collapse all lessons'}</button>
+        </div>
+      </div>
+      <div class="ta-pills" style="margin:6px 0 8px">
+        <span class="ta-pill ok">✓ Video &amp; Avatar (${d.lessons.length})</span>
+        <span class="ta-pill ok">✓ Audio Narration (${d.lessons.length})</span>
+        <span class="ta-pill ok">✓ PPT Slides (${d.lessons.length})</span>
+        <span class="ta-pill ok">✓ Icons (${d.lessons.length})</span>
+        <span class="ta-pill ok">✓ Flashcards (${d.lessons.length})</span>
+        <span class="ta-pill ${d.lessons.filter(l => isMediaUrl(l.vUrl)).length ? 'ok' : ''}">Linked External Videos (${d.lessons.filter(l => isMediaUrl(l.vUrl)).length}/${d.lessons.length})</span>
+      </div>
+      ${modTree.map(grp => `<div style="padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:10px;margin-top:8px">
+        <div class="actions" style="justify-content:space-between;margin-bottom:4px">
+          <strong>${esc(grp.name)}</strong>
+          <button type="button" class="link" style="min-height:auto;padding:0" data-act="addlm" data-v="${esc(grp.name === 'Unassigned Module' ? '' : grp.name)}">+ Lesson in this module</button>
+        </div>
+        ${grp.items.map(({l, i}) => {
+          const pv = isMediaUrl(l.vUrl) ? parseExternalVideo(l.vUrl) : null;
+          return `<div class="actions" style="justify-content:space-between;padding:4px 0;border-top:1px solid var(--line);font-size:14px">
+            <span style="display:inline-flex;align-items:center;gap:6px">${topicIconSvg(topicIconKey(l, d), 'sm')}<span><strong>Step ${i+1}:</strong> ${esc(l.title || 'Untitled lesson')} <span class="note">(${esc(l.minutes||6)} min${pv ? ' · 🎬 ' + esc(pv.provider) : ''}${(l.code||[]).length ? ' · 💻 Code' : ''})</span></span></span>
+            <span class="actions">${i ? `<button type="button" class="link" style="min-height:auto;padding:0" data-act="up" data-l="${i}">↑</button>` : ''}${i < d.lessons.length - 1 ? `<button type="button" class="link" style="min-height:auto;padding:0" data-act="down" data-l="${i}">↓</button>` : ''}</span>
+          </div>`;
+        }).join('')}
+      </div>`).join('')}
+    </section>
+    <datalist id="modlist">${modNames.map(m => `<option value="${esc(m)}">`).join('')}</datalist>
+    ${d.lessons.map((l,i) => {
+      const pv = isMediaUrl(l.vUrl) ? parseExternalVideo(l.vUrl) : null;
+      return `<details class="lesson-ed" ${S.struct?.collapseAll ? '' : 'open'}><summary style="gap:8px">${topicIconSvg(topicIconKey(l, d), 'sm')} Step ${i+1}${l.module ? ' · ' + esc(l.module) : ''}${l.title ? ': ' + esc(l.title) : ''}${pv ? ' · 🎬 ' + esc(pv.provider) : ''}${(l.code||[]).length ? ' · 💻 Code' : ''}</summary>
       <div class="three"><div><label class="f" for="${fid(`d.lessons.${i}.title`)}">Title</label>${inp(`d.lessons.${i}.title`, l.title)}</div>
-      <div><label class="f" for="${fid(`d.lessons.${i}.module`)}">Module</label>${inp(`d.lessons.${i}.module`, l.module, 'e.g. Module 1: Basics')}</div>
+      <div><label class="f" for="${fid(`d.lessons.${i}.module`)}">Module</label><input id="${fid(`d.lessons.${i}.module`)}" data-f="d.lessons.${i}.module" list="modlist" value="${esc(l.module)}" placeholder="e.g. Module 1: Basics"></div>
       <div><label class="f" for="${fid(`d.lessons.${i}.minutes`)}">Minutes <span class="note">(3–8 ideal)</span></label>${inp(`d.lessons.${i}.minutes`, l.minutes, '', 'number')}</div></div>
-      ${l.kind === 'package' ? `<p class="objective"><strong>Interactive package</strong> — ${esc(l.pkgName || 'uploaded course')} (${Math.round((l.pkgSize||0)/1024)} KB). It runs in a sandboxed player; the reading below is its outline, used for search, the tutor and listening.
+      <div style="max-width:320px"><label class="f" for="${fid(`d.lessons.${i}.icon`)}">Topic Icon</label><select id="${fid(`d.lessons.${i}.icon`)}" data-f="d.lessons.${i}.icon" data-rerender="1"><option value="">Auto-detect (${esc(ACADEMY_ICONS[topicIconKey(l, d)]?.label || 'Topic')})</option>${Object.entries(ACADEMY_ICONS).map(([k, v]) => `<option value="${k}" ${l.icon===k?'selected':''}>${esc(v.label)}</option>`).join('')}</select></div>
+      ${l.kind === 'package' ? `<p class="objective"><strong>Interactive package</strong> — ${esc(l.pkgName || 'uploaded course')} (${Math.round((l.pkgSize||0)/1024)} KB). Runs standalone in sandbox, or convert it directly into native ordered Academy lessons (no separate passcode/login needed).
+        <br><button type="button" class="btn sm alt" style="margin-top:8px" data-act="edadopt" data-l="${i}" ${S.adoptBusy?'disabled':''}>${S.adoptBusy ? 'Adopting into Academy…' : 'Adopt into native Academy lessons'}</button>
         <label class="btn ghost sm" style="display:inline-flex;margin-top:8px" for="replfile" role="button" tabindex="0" data-act="replpick" data-l="${i}">Upload a new version</label> <span class="note">Learners keep their progress.</span></p>` : ''}
       ${l.kind !== 'package' ? `<label class="f" for="ks-${i}">Lesson type</label><select id="ks-${i}" data-kindsel="${i}" style="max-width:360px"><option value="reading">Reading lesson</option><option value="external" ${l.kind==='external'?'selected':''}>Activity in an outside tool</option></select>` : ''}
       ${l.kind === 'external' ? `<div class="three"><div><label class="f" for="${fid(`d.lessons.${i}.ext.tool`)}">Tool</label><input id="${fid(`d.lessons.${i}.ext.tool`)}" data-f="d.lessons.${i}.ext.tool" list="toollist" value="${esc(l.ext.tool)}" placeholder="e.g. micro:bit CreateAI"></div>
@@ -502,9 +1333,11 @@ function editor(){
       <label class="f" for="${fid(`d.lessons.${i}.objective`)}">Hook &amp; objective</label>${inp(`d.lessons.${i}.objective`, l.objective, 'Why this matters, and what you’ll be able to do')}
       <label class="f" for="${fid(`d.lessons.${i}.content`)}">Reading</label><textarea id="${fid(`d.lessons.${i}.content`)}" data-f="d.lessons.${i}.content" rows="7">${esc(l.content)}</textarea>
       <label class="f" for="${fid(`d.lessons.${i}.points`)}">Key points <span class="note">(one per line)</span></label><textarea id="${fid(`d.lessons.${i}.points`)}" data-f="d.lessons.${i}.points" rows="3">${esc(l.points)}</textarea>
+      <div class="two"><div><label class="f" for="${fid(`d.lessons.${i}.flashcardsText`)}">Flashcard Teaching Aids <span class="note">(one per line: Front | Back | Hint — auto-built if blank)</span></label><textarea id="${fid(`d.lessons.${i}.flashcardsText`)}" data-f="d.lessons.${i}.flashcardsText" rows="3" placeholder="Key Term | Clear definition or answer | Optional hint">${esc(l.flashcardsText||'')}</textarea></div>
+      <div><label class="f" for="${fid(`d.lessons.${i}.slidesText`)}">PPT Slide Deck <span class="note">(one slide per line: Title :: Bullet 1; Bullet 2 :: Presenter Note — auto-built if blank)</span></label><textarea id="${fid(`d.lessons.${i}.slidesText`)}" data-f="d.lessons.${i}.slidesText" rows="3" placeholder="Slide Title :: Point 1; Point 2 :: Speaker note">${esc(l.slidesText||'')}</textarea></div></div>
       <div class="two"><div><label class="f" for="${fid(`d.lessons.${i}.offline`)}">Offline alternative <span class="note">(print, radio, SMS or group activity)</span></label>${inp(`d.lessons.${i}.offline`, l.offline||'', 'e.g. Work in pairs with the printed sheet; interview a farmer in your kebele')}</div>
       <div><label class="f" for="${fid(`d.lessons.${i}.teacherNotes`)}">Teacher notes <span class="note">(staff only)</span></label>${inp(`d.lessons.${i}.teacherNotes`, l.teacherNotes||'', 'Facilitation tip, common misconception, support / stretch')}</div></div>
-      <div class="two"><div><label class="f" for="${fid(`d.lessons.${i}.vUrl`)}">External video link <span class="note">(YouTube, Vimeo, Drive or .mp4)</span></label>${inp(`d.lessons.${i}.vUrl`, l.vUrl||'', 'https://…')}<label class="f" for="${fid(`d.lessons.${i}.vTitle`)}">Video title</label>${inp(`d.lessons.${i}.vTitle`, l.vTitle||'', 'e.g. How drip irrigation works (6 min)')}</div>
+      <div class="two"><div><label class="f" for="${fid(`d.lessons.${i}.vUrl`)}">External video link <span class="note">(YouTube, Vimeo, Loom, Drive or .mp4)</span> <button type="button" class="link" style="min-height:auto;padding:0;margin-left:6px" data-act="findonevid" data-l="${i}" ${S.findVidsBusy?'disabled':''}>✦ Find relevant video</button></label>${inp(`d.lessons.${i}.vUrl`, l.vUrl||'', 'https://…')}${pv ? `<div class="note ok" style="margin-top:4px">✓ Detected ${esc(pv.provider)}${pv.embedUrl ? ' (plays inline + tracked in sequential order)' : ''}</div>` : String(l.vUrl||'').trim() ? '<div class="note bad" style="margin-top:4px">Video links must start with https://</div>' : ''}<label class="f" for="${fid(`d.lessons.${i}.vTitle`)}">Video title</label>${inp(`d.lessons.${i}.vTitle`, l.vTitle||'', 'e.g. How drip irrigation works (6 min)')}</div>
       <div><label class="f" for="${fid(`d.lessons.${i}.aUrl`)}">External audio link <span class="note">(podcast, radio, SoundCloud or .mp3)</span></label>${inp(`d.lessons.${i}.aUrl`, l.aUrl||'', 'https://…')}<label class="f" for="${fid(`d.lessons.${i}.aTitle`)}">Audio title</label>${inp(`d.lessons.${i}.aTitle`, l.aTitle||'', 'e.g. Farmer interview in Amharic')}</div></div>
       <label class="f" for="${fid(`d.lessons.${i}.practice`)}">Active practice <span class="note">(reflection or scenario prompt)</span></label>${inp(`d.lessons.${i}.practice`, l.practice, 'e.g. Think of one place in your work where…')}
       ${l.quiz.map((q,qi) => `<div class="q"><div class="actions" style="justify-content:space-between"><strong>Question ${qi+1}</strong><button type="button" class="link" data-act="delq" data-l="${i}" data-v="${qi}">Remove</button></div>
@@ -518,7 +1351,9 @@ function editor(){
       <div class="actions" style="margin-top:10px"><button type="button" class="link" data-act="addq" data-l="${i}">+ Add question</button><button type="button" class="link" data-act="addcode" data-l="${i}">+ Add Python cell</button>
         ${AI() ? `<button type="button" class="btn ghost sm ai" data-act="aipts" data-l="${i}" ${S.busy?'disabled':''}>Key points</button><button type="button" class="btn ghost sm ai" data-act="aiquiz" data-l="${i}" ${S.busy?'disabled':''}>Quiz questions</button>` : ''}
         ${i ? `<button type="button" class="link" data-act="up" data-l="${i}">Move up</button>` : ''}
-        ${d.lessons.length > 1 ? `<button type="button" class="link" data-act="dell" data-l="${i}">Remove lesson</button>` : ''}</div></details>`).join('')}
+        ${i < d.lessons.length - 1 ? `<button type="button" class="link" data-act="down" data-l="${i}">Move down</button>` : ''}
+        ${d.lessons.length > 1 ? `<button type="button" class="link" data-act="dell" data-l="${i}">Remove lesson</button>` : ''}</div></details>`;
+    }).join('')}
     <p><button type="button" class="link" data-act="addl">+ Add lesson</button></p><datalist id="toollist">${TOOLS.map(t => `<option value="${esc(t.n)}">`).join('')}</datalist>
     <div class="actions">${d.id && statusOf(course(d.id)||{})==='published' ? '<span class="note">This course is live: saved changes reach learners straight away. The previous version is kept so you can roll back.</span>' : `<button type="button" class="btn ghost" data-act="savedraft" ${S.busy?'disabled':''}>Save draft</button>`}
       <button class="btn" ${S.busy?'disabled':''}>${d.id && statusOf(course(d.id)||{})==='published' ? 'Save changes (stays live)' : S.levels ? 'Submit for approval' : 'Publish now'}</button></div>
@@ -536,10 +1371,17 @@ function approvals(){
   ${!pend.length ? '<div class="empty">Nothing to review.</div>' : `<div class="list">${pend.map(c => {
     const ap = c.approvals || [], req = Math.max(1, c.required ?? S.levels);
     const why = c.authorId === S.uid ? 'You wrote this course, so someone else must approve it.' : ap.length && ap[ap.length-1].by === S.uid ? 'You approved the previous step — another reviewer signs off next.' : '';
-    return `<div class="item" style="display:block"><div class="actions" style="justify-content:space-between"><div>${badge(c)} <span class="note">Step ${ap.length+1} of ${req} · by ${esc(c.byline || nameOf(c.authorId))}</span></div>
-      <button class="btn ghost sm" data-act="preview" data-v="${esc(c.id)}">Preview course</button></div>
+    return `<div class="item" style="display:block"><div class="actions" style="justify-content:space-between"><div>${badge(c)} <span class="tag">${esc(formatCoursePrice(c))}</span> <span class="note">Step ${ap.length+1} of ${req} · by ${esc(c.byline || nameOf(c.authorId))}</span></div>
+      <div class="actions"><button class="btn ghost sm" data-act="preview" data-v="${esc(c.id)}">Preview course</button>${S.owner ? `<button class="btn ghost sm" data-act="dlcourse" data-v="${esc(c.id)}">Download (.json)</button><button class="btn ghost sm" style="color:var(--bad);border-color:#fca5a5" data-act="delcourse" data-v="${esc(c.id)}">Delete</button>` : ''}</div></div>
       <h3 style="margin:8px 0 4px">${esc(c.title)}</h3><p class="note" style="margin:0">${esc(c.description)}</p>
       <p class="note">Lessons: ${lessonsOf(c).map(l=>esc(l.title)).join(' · ') || 'none'}</p>
+      ${S.owner ? `<div class="actions" style="margin:8px 0;padding:8px 10px;background:var(--sky);border-radius:10px;align-items:center">
+        <span class="note"><strong>Price at deployment:</strong></span>
+        <select id="qp-mode-${esc(c.id)}" data-qp="${esc(c.id)}" data-qpf="premium" style="width:auto"><option value="" ${!c.premium?'selected':''}>Free</option><option value="1" ${c.premium?'selected':''}>Paid</option></select>
+        <select id="qp-cur-${esc(c.id)}" data-qp="${esc(c.id)}" data-qpf="currency" style="width:auto"><option value="ETB" ${parseCoursePrice(c).currency==='ETB'?'selected':''}>ETB (Birr)</option><option value="USD" ${parseCoursePrice(c).currency==='USD'?'selected':''}>USD ($)</option></select>
+        <input id="qp-amt-${esc(c.id)}" data-qp="${esc(c.id)}" data-qpf="amount" type="number" min="0" step="any" value="${esc(parseCoursePrice(c).amount||'')}" placeholder="Amount" style="width:110px">
+        <button type="button" class="btn ghost sm" data-act="setprice" data-v="${esc(c.id)}">Save price</button>
+      </div>` : ''}
       ${scorecardBlock(c, true)}<label class="opt"><input type="checkbox" id="rv-${esc(c.id)}"> I reviewed the quality scorecard and licence registry for this course</label>
       ${ap.length ? `<p class="note">Approved so far by ${ap.map(a => esc(nameOf(a.by))).join(', ')}</p>` : ''}
       ${why ? `<p class="note"><strong>${esc(why)}</strong></p>` : ''}
@@ -547,7 +1389,7 @@ function approvals(){
         <input id="rej-${esc(c.id)}" data-rej="${esc(c.id)}" value="${esc(S.rej[c.id]||'')}" placeholder="What should change?" style="flex:1;min-width:200px" aria-label="Reason for requesting changes">
         <button class="btn ghost sm" data-act="reject" data-v="${esc(c.id)}" ${S.busy?'disabled':''}>Request changes</button>
         ${S.owner ? `<button class="btn alt sm" data-act="override" data-v="${esc(c.id)}" ${S.busy?'disabled':''}>Escalate: publish now</button>` : ''}</div></div>`; }).join('')}</div>`}
-  ${rej.length ? `<h3 style="font-size:24px;margin:28px 0 12px">Sent back to authors</h3><div class="list">${rej.map(c=>`<div class="item"><div><h3>${esc(c.title)}</h3><p class="note">${esc(c.rejection?.reason||'No note')} — ${esc(nameOf(c.rejection?.by))}</p></div></div>`).join('')}</div>` : ''}`;
+  ${rej.length ? `<h3 style="font-size:24px;margin:28px 0 12px">Sent back to authors</h3><div class="list">${rej.map(c=>`<div class="item"><div><h3>${esc(c.title)}</h3><p class="note">${esc(c.rejection?.reason||'No note')} — ${esc(nameOf(c.rejection?.by))}</p></div>${S.owner ? `<div class="actions"><button class="btn ghost sm" data-act="dlcourse" data-v="${esc(c.id)}">Download (.json)</button><button class="btn ghost sm" style="color:var(--bad);border-color:#fca5a5" data-act="delcourse" data-v="${esc(c.id)}">Delete</button></div>` : ''}</div>`).join('')}</div>` : ''}`;
 }
 
 function prompts(){
@@ -561,6 +1403,7 @@ function prompts(){
 }
 const promptText = id => PROMPTS.flatMap(x => x[1])[Number(id.slice(1))];
 const FREE_AIS = [
+  {id:'aistudio', n:'Google AI Studio', url:'https://aistudio.google.com/', note:'Free Google AI Studio (Gemini Developer workspace)'},
   {id:'gemini', n:'Google Gemini', url:'https://gemini.google.com/app', note:'Free with a Google account'},
   {id:'copilot', n:'Microsoft Copilot', url:'https://copilot.microsoft.com/', q:'https://copilot.microsoft.com/?q=', note:'Free; works without signing in for short chats'},
   {id:'chatgpt', n:'ChatGPT (free tier)', url:'https://chatgpt.com/', q:'https://chatgpt.com/?q=', note:'Free tier with daily limits'},
@@ -587,15 +1430,16 @@ document.addEventListener('click', async e => { const a = e.target.closest?.('[d
 
 /* ---------- drafts ---------- */
 const blankQ = () => ({id:gid('q'),prompt:'',options:['','','',''],answer:-1,explain:'',outcome:-1});
-const blankL = () => ({offline:'', teacherNotes:'', id:gid('l'),module:'',title:'',minutes:6,objective:'',content:'',points:'',practice:'',quiz:[],code:[]});
-const blankD = () => ({premium:'', price:'', buyUrl:'', sponsor:'', context:'', language:'', rubric:'', aiUse:'', teacherGuide:'', evalPlan:'', license:'Own work', srcTitle:'', srcAuthor:'', srcUrl:'', srcChanges:'', nqfFramework:'', nqfLevel:'', nqfCredits:'', skills:'', audience:'all',id:null,title:'',category:'Technology',level:'Beginner',description:'',byline:S.myName,outcomes:'',drip:0,sessions:'',lessons:[blankL()]});
+const blankL = () => ({offline:'', teacherNotes:'', id:gid('l'),module:'',icon:'',title:'',minutes:6,objective:'',content:'',points:'',flashcardsText:'',slidesText:'',practice:'',quiz:[],code:[]});
+const blankD = () => ({strictOrder:true, premium:'', currency:acadCfg().defaultCurrency || 'ETB', priceAmount:'', price:'', buyUrl:'', sponsor:'', context:'', language:'', rubric:'', aiUse:'', teacherGuide:'', evalPlan:'', license:'Own work', srcTitle:'', srcAuthor:'', srcUrl:'', srcChanges:'', nqfFramework:'', nqfLevel:'', nqfCredits:'', skills:'', audience:'all',id:null,title:'',category:'Technology',level:'Beginner',description:'',byline:S.myName,outcomes:'',drip:0,sessions:'',lessons:[blankL()]});
 const sessText = c => (c.sessions||[]).map(x => `${x.when} | ${x.title}${x.url ? ' | ' + x.url : ''}`).join('\n');
 const pad = o => [...o, '', '', '', ''].slice(0, Math.max(4, o.length));
 function toDraft(c){
   const nLic = normLicense(c.license || 'Own work');
-  return {dept:c.dept||'', premium:c.premium ? '1' : '', price:c.price||'', buyUrl:c.buyUrl||'', sponsor:c.sponsor||'', context:c.context||'', language:c.language||'', rubric:rubricText(c.rubric), aiUse:c.aiUse||'', teacherGuide:c.teacherGuide||'', evalPlan:c.evalPlan||'', license:LICENSES[nLic] ? nLic : (c.license||'Own work'), srcTitle:c.srcTitle||'', srcAuthor:c.srcAuthor||'', srcUrl:c.srcUrl||'', srcChanges:c.srcChanges||'', ...(c.versionOf ? {versionOf:c.versionOf} : {}), nqfFramework:c.nqf?.framework||'', nqfLevel:c.nqf?.level||'', nqfCredits:c.nqf?.credits||'', skills:(c.skills||[]).map(x => [x.framework, x.code, x.name, x.url].join(' | ')).join('\n'), audience:c.audience||'all',id:c.id,title:c.title||'',category:c.category||'',level:c.level||'Beginner',description:c.description||'',byline:c.byline||'',
+  const pp = parseCoursePrice(c);
+  return {strictOrder:c.strictOrder !== false, dept:c.dept||'', premium:c.premium ? '1' : '', currency:pp.currency || 'ETB', priceAmount:pp.amount || '', price:c.price||'', buyUrl:c.buyUrl||'', sponsor:c.sponsor||'', context:c.context||'', language:c.language||'', rubric:rubricText(c.rubric), aiUse:c.aiUse||'', teacherGuide:c.teacherGuide||'', evalPlan:c.evalPlan||'', license:LICENSES[nLic] ? nLic : (c.license||'Own work'), srcTitle:c.srcTitle||'', srcAuthor:c.srcAuthor||'', srcUrl:c.srcUrl||'', srcChanges:c.srcChanges||'', ...(c.versionOf ? {versionOf:c.versionOf} : {}), nqfFramework:c.nqf?.framework||'', nqfLevel:c.nqf?.level||'', nqfCredits:c.nqf?.credits||'', skills:(c.skills||[]).map(x => [x.framework, x.code, x.name, x.url].join(' | ')).join('\n'), audience:c.audience||'all',id:c.id,title:c.title||'',category:c.category||'',level:c.level||'Beginner',description:c.description||'',byline:c.byline||'',
     outcomes:(c.outcomes||[]).join('\n'),drip:c.drip||0,sessions:sessText(c),
-    lessons:lessonsOf(c).map(l => ({vUrl:l.vUrl||'', vTitle:l.vTitle||'', aUrl:l.aUrl||'', aTitle:l.aTitle||'', offline:l.offline||'', teacherNotes:l.teacherNotes||'', ...(l.ab ? {ab:l.ab} : {}), ...(l.kind === 'package' ? {kind:'package', pkg:l.pkg, pkgName:l.pkgName, pkgSize:l.pkgSize} : {}), ...(l.kind === 'external' ? {kind:'external', ext:{tool:l.ext?.tool||'', url:l.ext?.url||'', evidence:l.ext?.evidence||'text'}} : {}), id:l.id||gid('l'),module:l.module||'',title:l.title||'',minutes:l.minutes||15,objective:l.objective||'',practice:l.practice||'',content:l.content||'',points:(l.points||[]).join('\n'),
+    lessons:lessonsOf(c).map(l => ({vUrl:l.vUrl||'', vTitle:l.vTitle||'', aUrl:l.aUrl||'', aTitle:l.aTitle||'', icon:l.icon||'', flashcardsText:fcToText(l.flashcards), slidesText:slidesToText(l.slides), offline:l.offline||'', teacherNotes:l.teacherNotes||'', ...(l.ab ? {ab:l.ab} : {}), ...(l.kind === 'package' ? {kind:'package', pkg:l.pkg, pkgName:l.pkgName, pkgSize:l.pkgSize} : {}), ...(l.kind === 'external' ? {kind:'external', ext:{tool:l.ext?.tool||'', url:l.ext?.url||'', evidence:l.ext?.evidence||'text'}} : {}), id:l.id||gid('l'),module:l.module||'',title:l.title||'',minutes:l.minutes||15,objective:l.objective||'',practice:l.practice||'',content:l.content||'',points:(l.points||[]).join('\n'),
       quiz:(l.quiz||[]).map(q => ({id:q.id||gid('q'),prompt:q.prompt||'',options:pad(q.options||[]),answer:Number.isInteger(q.answer)?q.answer:-1,explain:q.explain||'',outcome:Number.isInteger(q.outcome)?q.outcome:-1})), code:(l.code||[]).map(x => ({id:x.id||gid('x'), title:x.title||'', src:x.src||''}))}))};
 }
 function fromAI(raw, l){
@@ -630,7 +1474,14 @@ function cleanDraft(d){
     const code = (l.code||[]).filter(x => String(x.src).trim()).map(x => ({id:x.id||gid('x'), title:String(x.title||'').trim(), src:String(x.src)}));
     if (l.kind === 'external') { if (!/^https:\/\/\S+$/.test(String(l.ext?.url||'').trim())) return `${n}: the activity needs a link that starts with https://`; }
     for (const k of ['vUrl','aUrl']) if (String(l[k]||'').trim() && !isMediaUrl(l[k])) return `${n}: the ${k === 'vUrl' ? 'video' : 'audio'} link must start with https://`;
-    lessons.push({...(isMediaUrl(l.vUrl) ? {vUrl:String(l.vUrl).trim().slice(0,600), vTitle:String(l.vTitle||'').trim().slice(0,150)} : {}), ...(isMediaUrl(l.aUrl) ? {aUrl:String(l.aUrl).trim().slice(0,600), aTitle:String(l.aTitle||'').trim().slice(0,150)} : {}), ...(String(l.offline||'').trim() ? {offline:String(l.offline).trim().slice(0,2000)} : {}), ...(String(l.teacherNotes||'').trim() ? {teacherNotes:String(l.teacherNotes).trim().slice(0,3000)} : {}), ...(l.ab ? {ab:l.ab} : {}), ...(l.kind === 'external' ? {kind:'external', ext:{tool:String(l.ext.tool||'').trim().slice(0,120), url:String(l.ext.url).trim(), evidence:l.ext.evidence === 'link' ? 'link' : 'text'}} : {}), ...(code.length ? {code} : {}), ...(l.kind === 'package' ? {kind:'package', pkg:l.pkg, pkgName:l.pkgName||'', pkgSize:l.pkgSize||0} : {}), id:l.id, module:String(l.module||'').trim(), objective:String(l.objective||'').trim(), practice:String(l.practice||'').trim(), title:l.title.trim(), minutes:m, content:l.content.trim() || 'Lesson content goes here.', points:l.points.split('\n').map(s=>s.trim()).filter(Boolean), quiz});
+    const iconVal = l.icon && ACADEMY_ICONS[l.icon] ? l.icon : topicIconKey(l, d);
+    const ptsArr = l.points.split('\n').map(s=>s.trim()).filter(Boolean);
+    const parsedFc = textToFc(l.flashcardsText);
+    const parsedSl = textToSlides(l.slidesText, iconVal);
+    const lessonBase = {id:l.id, module:String(l.module||'').trim(), icon:iconVal, objective:String(l.objective||'').trim(), practice:String(l.practice||'').trim(), title:l.title.trim(), minutes:m, content:l.content.trim() || 'Lesson content goes here.', points:ptsArr, quiz};
+    const flashcards = parsedFc.length ? parsedFc : lessonFlashcards(d, lessonBase);
+    const slides = parsedSl.length ? parsedSl : lessonSlides(d, {...lessonBase, code});
+    lessons.push({...(isMediaUrl(l.vUrl) ? {vUrl:String(l.vUrl).trim().slice(0,600), vTitle:String(l.vTitle||'').trim().slice(0,150)} : {}), ...(isMediaUrl(l.aUrl) ? {aUrl:String(l.aUrl).trim().slice(0,600), aTitle:String(l.aTitle||'').trim().slice(0,150)} : {}), ...(String(l.offline||'').trim() ? {offline:String(l.offline).trim().slice(0,2000)} : {}), ...(String(l.teacherNotes||'').trim() ? {teacherNotes:String(l.teacherNotes).trim().slice(0,3000)} : {}), ...(l.ab ? {ab:l.ab} : {}), ...(l.kind === 'external' ? {kind:'external', ext:{tool:String(l.ext.tool||'').trim().slice(0,120), url:String(l.ext.url).trim(), evidence:l.ext.evidence === 'link' ? 'link' : 'text'}} : {}), ...(code.length ? {code} : {}), ...(l.kind === 'package' ? {kind:'package', pkg:l.pkg, pkgName:l.pkgName||'', pkgSize:l.pkgSize||0} : {}), ...lessonBase, flashcards, slides});
   }
   const skills = [];
   for (const line of String(d.skills||'').split('\n').map(x => x.trim()).filter(Boolean)) { const [framework, code, name, url] = line.split('|').map(x => (x||'').trim());
@@ -641,10 +1492,16 @@ function cleanDraft(d){
   const lic = LICENSES[nLic] ? nLic : 'Own work', su = String(d.srcUrl||'').trim(); if (su && !/^https:\/\//.test(su)) return 'The source link must start with https://';
   const T = (k, n) => String(k === 'rubric' ? rubricText(d[k]) : (d[k]||'')).trim().slice(0, n);
   const bu = T('buyUrl', 500); if (bu && !/^https:\/\//.test(bu)) return 'The payment link must start with https://';
-  if (d.premium && !bu && !regCfg().telebirr) return 'A premium course needs a payment link, or a telebirr number in Registrations settings, so learners can pay.';
+  const cur = d.currency === 'USD' ? 'USD' : 'ETB';
+  const rawAmt = String(d.priceAmount ?? '').replace(/,/g, '').trim();
+  const amt = rawAmt ? Number(rawAmt) : (parseCoursePrice({ price: d.price, currency: cur }).amount || 0);
+  if (d.premium && rawAmt && (!(amt > 0))) return 'Enter a valid paid price amount above 0 (or switch Course access to Free).';
+  const customLabel = T('price', 40);
+  const priceLabel = d.premium ? (customLabel || (amt > 0 ? (cur === 'USD' ? `$${amt} USD` : `${amt} ETB`) : '')) : '';
+  if (d.premium && !priceLabel) return 'Enter a price in Birr (ETB) or USD for a paid course, or select Free.';
   const cUrl = isAsset(d.coverUrl) || /^https:\/\//.test(String(d.coverUrl || '')) ? String(d.coverUrl).trim().slice(0, 500) : '';
   const bUrl = isAsset(d.bookFileUrl) || /^https:\/\//.test(String(d.bookFileUrl || '')) ? String(d.bookFileUrl).trim().slice(0, 500) : '';
-  return {dept:T('dept',60), premium:!!d.premium, price:T('price',40), buyUrl:bu, sponsor:T('sponsor',80), context:T('context',3000), language:T('language',60), rubric:T('rubric',6000), aiUse:T('aiUse',3000), teacherGuide:T('teacherGuide',8000), evalPlan:T('evalPlan',4000), license:lic, srcTitle:String(d.srcTitle||'').trim().slice(0,200), srcAuthor:String(d.srcAuthor||'').trim().slice(0,200), srcUrl:su, srcChanges:String(d.srcChanges||'').trim().slice(0,400), ...(cUrl ? {coverUrl:cUrl} : {}), ...(bUrl ? {bookFileUrl:bUrl, bookFileName:T('bookFileName',180), bookFileSize:Number(d.bookFileSize)||0} : {}), ...(d.versionOf ? {versionOf:d.versionOf} : {}), nqf, skills, audience:['youth','adult'].includes(d.audience) ? d.audience : 'all', title:d.title.trim(), category:d.category.trim(), level:d.level, description:d.description.trim(), byline:d.byline.trim(),
+  return {strictOrder:d.strictOrder !== false, dept:T('dept',60), premium:!!d.premium, currency:d.premium ? cur : '', priceAmount:d.premium && amt > 0 ? amt : 0, price:priceLabel, buyUrl:bu, sponsor:T('sponsor',80), context:T('context',3000), language:T('language',60), rubric:T('rubric',6000), aiUse:T('aiUse',3000), teacherGuide:T('teacherGuide',8000), evalPlan:T('evalPlan',4000), license:lic, srcTitle:String(d.srcTitle||'').trim().slice(0,200), srcAuthor:String(d.srcAuthor||'').trim().slice(0,200), srcUrl:su, srcChanges:String(d.srcChanges||'').trim().slice(0,400), ...(cUrl ? {coverUrl:cUrl} : {}), ...(bUrl ? {bookFileUrl:bUrl, bookFileName:T('bookFileName',180), bookFileSize:Number(d.bookFileSize)||0} : {}), ...(d.versionOf ? {versionOf:d.versionOf} : {}), nqf, skills, audience:['youth','adult'].includes(d.audience) ? d.audience : 'all', title:d.title.trim(), category:d.category.trim(), level:d.level, description:d.description.trim(), byline:d.byline.trim(),
     outcomes:String(d.outcomes).split('\n').map(x=>x.trim()).filter(Boolean), drip, sessions, lessons};
 }
 async function saveDraft(submit){
@@ -655,7 +1512,7 @@ async function saveDraft(submit){
   const needApproval = S.isOwner ? S.levels : Math.max(1, S.levels);
   if (ex && statusOf(ex) === 'published') { status = 'published'; approvals = ex.approvals || []; }
   else if (submit) { if (needApproval === 0) { status = 'published'; approvals = [{by:S.uid, at:Date.now(), auto:true}]; } else status = 'pending'; }
-  const doc = {...r, status, approvals, required:needApproval, published:status==='published', authorId:ex?.authorId || S.uid,
+  const doc = {id, ...r, status, approvals, required:needApproval, published:status==='published', authorId:ex?.authorId || S.uid,
     createdAt:ex?.createdAt || Date.now(), updatedAt:Date.now(), rejection:null};
   if (ex) fitRevs(doc, [...(ex.revisions || []), {at:Date.now(), by:S.uid, lessons:lessonsOf(ex)}]);
   const pk = S.d.pkgData;
@@ -676,41 +1533,123 @@ async function saveDraft(submit){
   }
   const msg = status === 'published' ? (ex ? 'Changes are live.' : 'Course published.') : status === 'pending' ? 'Submitted for approval.' : 'Draft saved.';
   const src = S.d.src;
-  if (await write(() => db.collection('courses').doc(id).set(doc), msg)) { if (src) logDeploy({...src, outcome:src.mode === 'new version' ? 'new version' : status === 'published' ? 'deployed' : status, courseId:id}); S.d = null; S.imp = null; render(); }
+  if (await write(() => db.collection('courses').doc(id).set(doc), msg)) { if (status === 'published') socEnsureShare([id]); if (src) logDeploy({...src, outcome:src.mode === 'new version' ? 'new version' : status === 'published' ? 'deployed' : status, courseId:id}); S.d = null; S.imp = null; render(); }
   else if (src) logDeploy({...src, outcome:'failed', error:'save refused', courseId:id});
 }
 
 /* ---------- AI ---------- */
-const COURSE_SHAPE = '{"title":string,"category":string,"level":"Beginner"|"Intermediate"|"Advanced","description":string,"context":string,"outcomes":[string],"rubric":string,"aiUse":string,"teacherGuide":string,"lessons":[{"module":string,"title":string,"minutes":integer,"objective":string,"content":string,"points":[string],"practice":string,"offline":string,"teacherNotes":string,"quiz":[{"prompt":string,"options":[string],"answer":integer,"explain":string,"outcome":integer}]}]}';
-async function genCourse(){
-  S.genBusy = true; render();
-  try {
-    const c = await sample.json(`You are an expert instructional designer. Turn the SOURCE below into a complete self-paced course for an online learning academy.
-Reply with only JSON of this shape: ${COURSE_SHAPE}
+const COURSE_SHAPE = '{"title":string,"category":string,"level":"Beginner"|"Intermediate"|"Advanced","description":string,"context":string,"outcomes":[string],"rubric":string,"aiUse":string,"teacherGuide":string,"lessons":[{"module":string,"title":string,"icon":"leadership"|"ai"|"code"|"book"|"health"|"business"|"video"|"study","minutes":integer,"objective":string,"content":string,"points":[string],"flashcards":[{"front":string,"back":string,"hint":string}],"slides":[{"icon":string,"title":string,"bullets":[string],"note":string}],"practice":string,"offline":string,"teacherNotes":string,"vUrl":string,"vTitle":string,"code":[{"title":string,"src":string}],"quiz":[{"prompt":string,"options":[string],"answer":integer,"explain":string,"outcome":integer}]}]}';
+function buildAiCourseWriterPrompt(){
+  const w = S.aiw || {};
+  return `You are an expert instructional designer writing a complete self-paced course with rich teaching aids for Long life learning Academy.
+Reply with ONLY valid JSON matching this shape: ${COURSE_SHAPE}
 Rules:
-- Backward design: first write 3-5 measurable "outcomes" (start with a verb), then build lessons and quizzes that assess them.
-- Modular microlearning: 2-4 modules ("module" like "Module 1: Foundations"), 4-10 short lessons in total, in a logical teaching order; each lesson title is a clear header.
-- Each lesson follows Hook & Objective → Core input → Active practice → Summary: "objective" is one sentence hook + what the learner will be able to do; "content" is the core reading, 120-250 words of plain text (a 3-8 minute lesson), paragraphs separated by a blank line, no Markdown; "practice" is one reflection or real-world scenario prompt.
-- "points": 3-5 short key takeaways (the lesson's summary pointers).
-- Each quiz question's "outcome" is the 0-based index of the course outcome it assesses (competency-based: every outcome must be assessed by at least one question).
-- "quiz": 2-3 multiple-choice questions per lesson that test understanding, 3-4 options each with plausible distractors; "answer" is the 0-based index of the correct option; "explain" is one sentence.
-- "minutes": realistic time including practice, 3-8.
-- "description": 1-2 sentences for the catalogue.
-- Human-centred and offline-first (learners in Ethiopia, often Gonder and the Amhara region, may have no reliable internet, personal device or electricity): "offline" gives a print, radio, SMS or group alternative for the lesson's activity; "teacherNotes" gives facilitation tips, a common misconception and a support/stretch idea; use local Ethiopian examples where natural, and include at least one authentic task in the learners' own community.
-- "context": 2-3 sentences on the learners, their prior knowledge and constraints. "rubric": lines "Criterion | Beginning | Developing | Proficient | Advanced" for the main performance task. "aiUse": where AI may help, where it must not decide (grades, safeguarding, high-stakes decisions), and how learners verify it. "teacherGuide": a short implementation guide.
-- Stay faithful to the source. If it is only a topic, teach accurate, widely accepted fundamentals.
-SOURCE:
+- Language: ${w.language || 'English'}. Title hint: ${w.title || '(choose clear title)'}. Category: ${w.category || 'Technology'}. Level: ${w.level || 'Beginner'}.
+- Build ~${Number(w.lessonCount)||6} ordered lessons grouped into 2-4 Modules ("module": "Module 1: ...").
+- Progression: ${w.strictOrder !== false ? 'strict sequential no-skipping progression' : 'modular order'}.
+- Include 3-5 measurable "outcomes", "description", "context", "rubric", "aiUse", "teacherGuide".
+- Each lesson needs: "title", "module", "icon", "minutes" (4-12), "objective", "content" (130-250 words), "points" (3-5), "flashcards" (3-4 active-recall cards), "slides" (3 PPT slides with bullets + note), "practice", "offline", "teacherNotes", ${w.includeCode ? '"code": [{"title":string,"src":string}] (runnable Python examples), ' : '"code": [], '}"quiz": 2-3 MCQs (options, 0-based answer, explain, outcome index).
+- If SOURCE mentions https:// external video links, keep them in "vUrl" + "vTitle"; otherwise "".
+
+SOURCE / TOPIC:
 """
-${S.gen.slice(0, 120000)}
-"""`);
-    if (!c || !Array.isArray(c.lessons) || !c.lessons.length) throw {code:'invalid_json'};
-    S.d = {id:null, title:String(c.title||''), category:String(c.category||'General'), level:LEVELS.includes(c.level)?c.level:'Beginner',
-      description:String(c.description||''), byline:S.myName, context:String(c.context||''), rubric:rubricText(c.rubric), aiUse:String(c.aiUse||''), teacherGuide:String(c.teacherGuide||''), evalPlan:'', language:'', outcomes:(Array.isArray(c.outcomes)?c.outcomes:[]).map(String).join('\n'), drip:0, sessions:'',
-      lessons:c.lessons.map(l => ({code:[], offline:String(l.offline||''), teacherNotes:String(l.teacherNotes||''), id:gid('l'), module:String(l.module||''), objective:String(l.objective||''), practice:String(l.practice||''), title:String(l.title||''), minutes:Math.min(600,Math.max(1,Math.round(Number(l.minutes)||15))), content:String(l.content||''),
-        points:(Array.isArray(l.points)?l.points:[]).map(String).join('\n'), quiz:fromAI(l.quiz)}))};
-    toast('Draft ready — review and edit before submitting.');
-  } catch (e) { toast(aiErr(e), true); }
-  S.genBusy = false; render(); scrollTo(0,0);
+${String(S.gen || '').slice(0, 60000)}
+"""`;
+}
+function applyAiCourseJson(c, providerLabel){
+  if (!c || !Array.isArray(c.lessons) || !c.lessons.length) throw {code:'invalid_json'};
+  const w = S.aiw || {};
+  const isPrem = !!w.premium && Number(w.priceAmount || 0) > 0;
+  const pCur = w.currency === 'USD' ? 'USD' : 'ETB';
+  const pAmt = Number(w.priceAmount || 0);
+  S.d = {
+    ...blankD(),
+    strictOrder: w.strictOrder !== false,
+    premium: isPrem ? '1' : '',
+    currency: pCur,
+    priceAmount: isPrem ? pAmt : '',
+    price: isPrem ? (pCur === 'USD' ? `$${pAmt} USD` : `${pAmt} ETB`) : '',
+    id: null,
+    title: String(c.title || w.title || ''),
+    category: String(c.category || w.category || 'General'),
+    level: LEVELS.includes(c.level) ? c.level : (w.level || 'Beginner'),
+    language: w.language && w.language !== 'English' ? w.language : String(c.language || ''),
+    description: String(c.description || ''),
+    byline: S.myName,
+    context: String(c.context || ''),
+    rubric: rubricText(c.rubric),
+    aiUse: String(c.aiUse || `Course drafted with ${providerLabel} and reviewed by Academy Admin.`),
+    teacherGuide: String(c.teacherGuide || ''),
+    evalPlan: '',
+    outcomes: (Array.isArray(c.outcomes) ? c.outcomes : []).map(String).join('\n'),
+    drip: 0,
+    sessions: '',
+    lessons: c.lessons.map(l => ({
+      ...blankL(),
+      icon: l.icon && ACADEMY_ICONS[l.icon] ? l.icon : topicIconKey(l, c),
+      code: Array.isArray(l.code) ? l.code.map(x => ({id:gid('x'), title:String(x?.title||''), src:String(x?.src||'')})) : [],
+      offline: String(l.offline || ''),
+      teacherNotes: String(l.teacherNotes || ''),
+      id: gid('l'),
+      module: String(l.module || 'Module 1: Foundations'),
+      objective: String(l.objective || ''),
+      practice: String(l.practice || ''),
+      vUrl: isMediaUrl(l.vUrl) ? String(l.vUrl).trim() : '',
+      vTitle: String(l.vTitle || ''),
+      title: String(l.title || 'Lesson'),
+      minutes: Math.min(600, Math.max(1, Math.round(Number(l.minutes) || 8))),
+      content: String(l.content || ''),
+      points: (Array.isArray(l.points) ? l.points : []).map(String).join('\n'),
+      flashcardsText: fcToText(Array.isArray(l.flashcards) && l.flashcards.length ? l.flashcards : lessonFlashcards(c, l)),
+      slidesText: slidesToText(Array.isArray(l.slides) && l.slides.length ? l.slides : lessonSlides(c, l)),
+      quiz: fromAI(l.quiz),
+    })),
+    src: { file: `ai-writer-${providerLabel}`, format: w.mode || 'topic', size: String(S.gen||'').length, hash: '', mode: `AI Course Writer (${providerLabel})` },
+  };
+  if (w) { w.lastErr = ''; w.webOpen = false; }
+  toast(`Course drafted with ${providerLabel} (${S.d.lessons.length} lessons with flashcards, PPT slides, icons & video aids) — review & publish!`);
+}
+async function genCourse(){
+  const w = S.aiw || (S.aiw = {provider:'gemini', mode:'topic', title:'', category:'Technology', level:'Beginner', language:'English', lessonCount:6, includeCode:false, strictOrder:true, busy:false, webPrompt:'', webJson:'', webOpen:false, lastErr:'', providers:null, providersLoading:false});
+  if (!String(S.gen || '').trim()) return toast('Enter a topic, syllabus notes, book excerpt, or code first.', true);
+  S.genBusy = true; w.busy = true; w.lastErr = ''; render();
+  try {
+    const resp = await fetch('/api/ai/write-course', {
+      method: 'POST',
+      headers: apiHdrs({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        provider: w.provider || 'gemini',
+        source: S.gen.slice(0, 60000),
+        mode: w.mode || 'topic',
+        title: w.title,
+        category: w.category,
+        level: w.level,
+        language: w.language,
+        lessonCount: w.lessonCount,
+        includeCode: !!w.includeCode,
+        strictOrder: w.strictOrder !== false,
+      }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (resp.ok && data?.course) {
+      applyAiCourseJson(data.course, data.providerName || w.provider || 'AI');
+      S.genBusy = false; w.busy = false; render(); scrollTo(0, 0);
+      return;
+    }
+    if (data?.code === 'provider_not_configured') {
+      w.webPrompt = data.prompt || buildAiCourseWriterPrompt();
+      w.webOpen = true;
+      w.lastErr = data.error || 'Server key not configured — use Google Gemini above, or click a Free Web AI button below to generate & paste back.';
+      toast(`Opened Free Web AI prompt for ${data.providerName || w.provider} — copy & run free online or switch to Google Gemini.`, true);
+    } else {
+      w.lastErr = data?.error || 'AI course drafting failed — try again or use Free Web AI mode below.';
+      toast(w.lastErr, true);
+    }
+  } catch (e) {
+    w.lastErr = e?.message || aiErr(e);
+    toast(w.lastErr, true);
+  }
+  S.genBusy = false; w.busy = false; render();
 }
 async function aiLesson(i, kind){
   const l = S.d.lessons[i];
@@ -778,26 +1717,53 @@ function paragraphs(text){
   return out;
 }
 async function listen(){
-  if (tts.active()) { tts.stop().catch(()=>{}); return; }
-  const l = curLesson();
-  try { await tts.speak([{text:l.title}, ...paragraphs(l.content).map(text => ({text}))], {rate:S.rate}); }
-  catch (e) { if (!['stopped'].includes(e?.code)) toast(e?.code === 'not_granted' ? 'Reading aloud is turned off for this page.' : e?.code === 'rate_limited' ? 'Too much audio right now — try again shortly.' : 'Couldn’t play the audio.', true); }
+  if (tts?.active?.() || S.browserSpk) { stopAllAudio(); render(); return; }
+  const l = curLesson(); if (!l) return;
+  if (tts) {
+    try { await tts.speak([{text:l.title}, ...paragraphs(l.content).map(text => ({text}))], {rate:S.rate}); return; }
+    catch (e) { if (['stopped'].includes(e?.code)) return; }
+  }
+  const spoken = `${l.title}. ${String(l.objective || '')}. ${String(l.content || '').slice(0, 3400)}`;
+  if (browserSpeakText(spoken, S.rate)) { render(); }
+  else toast('Audio narration is unavailable in this browser view.', true);
 }
 let V = {slides:[], i:0, playing:false, timer:null};
 function buildSlides(c, l){
+  const authoredSlides = lessonSlides(c, l);
   const sents = String(l.content).replace(/\s+/g,' ').match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g) || [];
   const chunks = []; for (let i = 0; i < sents.length; i += 2) chunks.push(sents.slice(i, i+2).join(' ').trim());
-  const slides = [{tag:c.title, h:l.title, p:`${l.minutes} minute lesson`, say:`${l.title}.`}];
-  chunks.slice(0, 12).forEach((t,i) => slides.push({tag:`Part ${i+1}`, p:t, say:t}));
-  const pts = l.points?.length ? l.points : S.pts[l.id];
-  if (pts?.length) slides.push({tag:'Key points', list:pts, say:'Key points. ' + pts.join('. ')});
+  const slides = [{tag:c.title, h:l.title, p:`${l.minutes} minute lesson${l.objective ? ' · ' + l.objective : ''}`, say:`${l.title}. ${l.objective || ''}`}];
+  if (Array.isArray(l.slides) && l.slides.length) {
+    l.slides.forEach((sl, i) => slides.push({
+      tag:`PPT Slide ${i+1}: ${sl.title}`,
+      h:sl.title,
+      list:(sl.bullets || []).slice(0, 4),
+      say:`${sl.title}. ${(sl.bullets||[]).join('. ')}`,
+    }));
+  } else {
+    chunks.slice(0, 10).forEach((t,i) => slides.push({tag:`Part ${i+1}`, p:t, say:t}));
+    if (authoredSlides[1]?.bullets?.length) slides.push({tag:'Key points', list:authoredSlides[1].bullets, say:'Key points. ' + authoredSlides[1].bullets.join('. ')});
+  }
+  const fcs = lessonFlashcards(c, l).slice(0, 3);
+  if (fcs.length) slides.push({tag:'Flashcard Recap', h:'Quick Recall', list:fcs.map(f => `${f.front}: ${f.back}`), say:'Flashcard recap. ' + fcs.map(f => `${f.front}. ${f.back}`).join('. ')});
   slides.push({tag:'Your turn', h:(l.quiz||[]).length ? 'Check your understanding' : 'Nicely done', p:(l.quiz||[]).length ? `${l.quiz.length} question${l.quiz.length>1?'s':''} are waiting below the video.` : 'Mark the lesson complete when you’re ready.', say:(l.quiz||[]).length ? 'Now check your understanding with the questions below.' : 'Mark the lesson complete when you are ready.'});
   return slides;
+}
+function slideIconSvg(tag){
+  const k = String(tag || '').toLowerCase();
+  const s = (d, col = '#f2c14e') => `<span style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;background:rgba(242,193,78,.18);border:1px solid rgba(242,193,78,.45);margin-right:8px;vertical-align:middle"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="${col}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg></span>`;
+  if (/check|quiz|test/.test(k)) return s('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>', '#c9a7ff');
+  if (/watch|video|media/.test(k)) return s('<polygon points="6 4 20 12 6 20 6 4"/>', '#ff7b72');
+  if (/listen|audio/.test(k)) return s('<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>', '#7dd3fc');
+  if (/code|python|program/.test(k)) return s('<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>', '#5fd49a');
+  if (/key|point|summary|recap|flashcard/.test(k)) return s('<path d="M12 2l3 6 6 .9-4.5 4.4 1 6.2L12 16.5 6.5 19.5l1-6.2L3 8.9 9 8z"/>', '#f2c14e');
+  if (/try|turn|practice|activity/.test(k)) return s('<path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/>', '#f5b82e');
+  return s('<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>', '#f2c14e');
 }
 function showSlide(i){
   V.i = Math.max(0, Math.min(V.slides.length - 1, i)); const s = V.slides[V.i];
   const words = t => esc(t).split(/(\s+)/).map(w => /^\s+$/.test(w) || !w ? w : `<span class="w">${w}</span>`).join('');
-  $('slide').innerHTML = `<div class="sin ${['sl','su','sz'][V.i % 3]}">${V.i === 0 ? '<img class="vcrest" src="brand/crest.jpg" alt="">' : ''}<small>${esc(s.tag)}</small>${s.h ? `<h2>${esc(s.h)}</h2>` : ''}${s.img ? `<img class="vill" src="${esc(s.img)}" alt="${esc(s.alt||'')}">` : ''}${s.p ? `<p class="wp">${words(s.p)}</p>` : ''}${s.list ? `<ul>${s.list.map(x => `<li class="li">${esc(x)}</li>`).join('')}</ul>` : ''}</div>`;
+  $('slide').innerHTML = `<div class="sin ${['sl','su','sz'][V.i % 3]}">${V.i === 0 ? '<img class="vcrest" src="/brand/crest.jpg" alt="">' : ''}<div style="display:flex;align-items:center;margin-bottom:4px">${slideIconSvg(s.tag)}<small>${esc(s.tag)}</small></div>${s.h ? `<h2>${esc(s.h)}</h2>` : ''}${s.img ? `<img class="vill" src="${esc(s.img)}" alt="${esc(s.alt||'')}">` : ''}${s.p ? `<p class="wp">${words(s.p)}</p>` : ''}${s.list ? `<ul>${s.list.map(x => `<li class="li">${esc(x)}</li>`).join('')}</ul>` : ''}</div>`;
   $('vprog').style.width = ((V.i+1) / V.slides.length * 100) + '%';
   $('vcount').textContent = `Slide ${V.i+1} of ${V.slides.length}`;
   V.shownAt = performance.now(); revealSlide(true);
@@ -813,7 +1779,7 @@ function revealSlide(first){
 }
 let slideAnim = null;
 function startSlideAnim(){ cancelAnimationFrame(slideAnim); const loop = () => { if (!$('vid').open) return; revealSlide(); slideAnim = requestAnimationFrame(loop); }; slideAnim = requestAnimationFrame(loop); }
-function stopVideo(){ V.playing = false; clearTimeout(V.timer); if (tts?.active()) tts.stop().catch(()=>{}); $('vplay').textContent = 'Play'; }
+function stopVideo(){ V.playing = false; clearTimeout(V.timer); stopAllAudio(); $('vplay').textContent = 'Play'; }
 function autoNext(){ clearTimeout(V.timer); if (!V.playing) return; const w = V.slides[V.i].say.split(' ').length; V.timer = setTimeout(() => { if (V.i < V.slides.length - 1) { showSlide(V.i + 1); autoNext(); } else stopVideo(); }, 1800 + w * 380); }
 async function playVideo(){
   if (V.playing) return stopVideo();
@@ -836,6 +1802,7 @@ $('vid').addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key 
 const giftEsc = s => String(s).replace(/([~=#{}:\\])/g, '\\$1');
 function exportFile(c, kind){
   const slug = c.title.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,50) || 'course';
+  if (kind === 'pptx') return savePptxFile(c, null);
   if (kind === 'offline') return offlinePack(c);
   if (kind === 'scorm') { return crestBytes().catch(() => null).then(logo => { const z = scormPackage(c, logo); if (dl) { dl.save({filename:slug + '-scorm12.zip', data:z}).then(() => toast('Saved SCORM package. Upload it as a SCORM activity in Moodle, or via a SCORM tool in Canvas.')).catch(e => { if (e?.code !== 'declined') toast('Couldn’t save the package.', true); }); } else toast('Downloads aren’t available in this view.', true); logDeploy({file:slug + '-scorm12.zip', format:'SCORM 1.2 export', mode:'export', outcome:'exported', courseId:c.id}); }); }
   let data, filename;
@@ -855,7 +1822,7 @@ async function deliver(filename, data){
   catch { toast('Couldn’t save or copy the file here.', true); }
 }
 let crestCache = null;
-async function crestBytes(){ if (!crestCache) crestCache = new Uint8Array(await (await fetch('brand/crest.jpg')).arrayBuffer()); return crestCache; }
+async function crestBytes(){ if (!crestCache) crestCache = new Uint8Array(await (await fetch('/brand/crest.jpg')).arrayBuffer()); return crestCache; }
 async function crestDataUri(){ const b = await crestBytes(); let bin = ''; for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode(...b.subarray(i, i + 8192)); return 'data:image/jpeg;base64,' + btoa(bin); }
 async function certificate(id){
   const c = course(id), date = new Date().toLocaleDateString(undefined, {year:'numeric', month:'long', day:'numeric'});
@@ -904,14 +1871,16 @@ function importer(){
         ${m.mediaAsset ? `<button class="btn" data-act="impmedia" ${S.busy?'disabled':''}>${S.levels ? 'Deploy as a lesson now (sends for approval)' : 'Deploy as a lesson now'}</button>` : ''}
         ${m.course ? '<button class="btn" data-act="impjson">Import this course</button>' : ''}
         ${m.text && !m.html && !m.mediaAsset && !m.feed ? `<button class="btn alt" data-act="impbook">Convert book to Audio &amp; Video Book</button>` : ''}
+        ${(m.html || m.code) ? `<button class="btn alt" data-act="impadopt" ${S.busy || S.adoptBusy ? 'disabled' : ''}>${S.adoptBusy ? 'Adopting into Academy…' : 'Adopt code into native Academy course'}</button>` : ''}
         ${m.text && AI() ? `<button class="btn alt ai" data-act="impai" ${S.genBusy?'disabled':''}>${S.genBusy?'Building course…':'Build a full course with AI'}</button>` : ''}
         ${m.text && !m.html && !m.mediaAsset && !m.feed && !m.course ? `<button class="btn" data-act="impone" ${S.busy || S.oneBusy ? 'disabled' : ''}>${S.oneBusy ? esc(S.oneBusy) : 'One-step deploy as a course' + (S.levels ? ' (sends for approval)' : '')}</button>` : ''}
         ${m.text ? `<button class="btn ${m.code ? '' : 'ghost'}" data-act="imphead">${m.code ? 'Make a coding course (runnable Python)' : 'Convert using its headings'}</button>` : ''}
-        ${m.html ? `<button class="btn" data-act="impnow" ${S.busy?'disabled':''}>${S.levels ? 'Deploy now (sends for approval)' : 'Deploy now'}</button><button class="btn ghost" data-act="imppkg">Review, then deploy</button>` : ''}
+        ${m.html ? `<button class="btn" data-act="impnow" ${S.busy?'disabled':''}>${S.levels ? 'Deploy standalone sandbox' : 'Deploy standalone'}</button><button class="btn ghost" data-act="imppkg">Review sandbox package</button>` : ''}
       </div>
       ${m.text && !m.html && !m.mediaAsset && !m.feed && !m.course ? `<label class="opt"><input type="checkbox" id="imp-aiq" ${AI() ? 'checked' : 'disabled'}> In one-step deploy, add key points, a practice task and 3 questions with AI to any lesson that has none (labelled as AI-assisted; reviewers see them before learners do)</label>` : ''}
+      <p class="note"><strong>Adopt code into native Academy course</strong> converts standalone HTML, React, JS, Python, or SCORM packages directly into native Academy modules, sequential lessons, runnable Python cells, key points, practice, and certificates — replacing standalone logins with Academy learner accounts and progress tracking.</p>
       <p class="note">One-step deploy turns each heading into a lesson (Word Heading 1 = module, Heading 2 = lesson; Python comments “# Lesson …” = lessons), keeps your text exactly, runs the licence check and sends the course to approval with its quality scorecard.</p>
-      <p class="note">AI builds modules, lessons, key points, practice and quizzes from the content. Headings conversion keeps the text exactly as written. Interactive courses run unchanged in a sandbox that cannot reach learners’ data.</p></div>` : ''}
+      <p class="note">AI builds modules, lessons, key points, practice and quizzes from the content. Headings conversion keeps the text exactly as written.</p></div>` : ''}
   </section>`;
 }
 function dropBind(){
@@ -1171,6 +2140,113 @@ function importPackage(){
     lessons:[{...blankL(), kind:'package', pkg:pid, pkgName:m.name, pkgSize:m.html.length, title, minutes:Math.max(5, Math.ceil((outline.match(/\S+/g)||[]).length / 180)), objective:'Work through the interactive course, then mark this lesson complete.', content:outline || 'Interactive course.'}],
     pkgData:{id:pid, html:m.html, name:m.name}, src:srcOf(m, 'interactive package')};
   toast('Package ready — add lessons or quizzes around it if you like, then submit.'); render(); scrollTo(0,0);
+}
+async function adoptCodeToCourse(opts){
+  const name = String(opts?.name || 'coded-course').trim();
+  const titleHint = String(opts?.title || name.replace(/\.[^.]+$/, '') || 'Adopted Academy Course').slice(0, 150);
+  const rawHtml = String(opts?.rawHtml || '');
+  const fallbackText = String(opts?.text || '');
+  let bodyText = fallbackText;
+  if (rawHtml) {
+    try {
+      const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+      doc.querySelectorAll('script,style,noscript,template').forEach(el => el.remove());
+      const headings = [...doc.querySelectorAll('h1,h2,h3,h4,section,article,p,li')].map(el => {
+        const tx = el.textContent.replace(/\s+/g, ' ').trim();
+        if (!tx || tx.length < 4 || /passcode|admin_pin|enter password|localstorage/i.test(tx)) return '';
+        return /^H[1-4]$/.test(el.tagName) ? `${'#'.repeat(Math.min(3, +el.tagName[1]))} ${tx}` : tx;
+      }).filter(Boolean);
+      const scriptText = [...new DOMParser().parseFromString(rawHtml, 'text/html').querySelectorAll('script')].map(s => s.textContent || '').join('\n');
+      const codeComments = (scriptText.match(/\/\*\*?[\s\S]*?\*\/|\/\/[^\n]{12,}/g) || []).slice(0, 40).join('\n');
+      const strExtract = extractStrings(scriptText).filter(l => !/passcode|password|localstorage|admin_pin/i.test(l)).join('\n');
+      const combined = [headings.join('\n'), codeComments, strExtract, fallbackText].filter(Boolean).join('\n\n');
+      if (combined.trim().length > 20) bodyText = combined;
+    } catch {}
+  }
+  const cleanSource = bodyText.replace(/.*(?:enter passcode|unlock admin|localstorage\.setitem|admin_pin).*/gi, '').trim();
+  const sourcePayload = (cleanSource || fallbackText || titleHint).slice(0, 60000);
+  S.adoptBusy = true; render();
+  try {
+    let lessons = [], meta = { title: titleHint, category: opts?.isCode ? 'Programming & Code' : 'Interactive & Applied Learning', level: 'Beginner', description: `Native Academy course adopted from ${name} — integrated with Academy modules, learner progress, and certificates.`, outcomes: [] };
+    const resp = await fetch('/api/courses/structure', {
+      method: 'POST',
+      headers: apiHdrs({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ mode: 'code', title: titleHint, category: meta.category, level: meta.level, provider: 'gemini', text: sourcePayload, useAi: Boolean(AI()) }),
+    }).catch(() => null);
+    if (resp?.ok) {
+      const data = await resp.json().catch(() => null);
+      if (data?.course?.modules?.length) {
+        meta = { ...meta, ...data.course };
+        for (const mod of data.course.modules) {
+          const mName = String(mod.name || 'Module 1').trim();
+          for (const ls of (mod.lessons || [])) {
+            const snippet = String(ls.codeSnippet || '').trim();
+            const contentBase = String(ls.content || '').trim();
+            lessons.push({
+              ...blankL(),
+              id: gid('l'),
+              module: mName,
+              title: String(ls.title || 'Lesson').slice(0, 150),
+              minutes: Math.min(180, Math.max(3, Number(ls.minutes) || 6)),
+              objective: String(ls.objective || ''),
+              content: snippet ? `${contentBase}\n\nCode example:\n${snippet}` : contentBase,
+              points: (Array.isArray(ls.points) ? ls.points : []).map(String).join('\n'),
+              practice: String(ls.practice || ''),
+              vUrl: isMediaUrl(ls.vUrl) ? String(ls.vUrl).trim() : '',
+              vTitle: String(ls.vTitle || ''),
+              code: Array.isArray(ls.code) ? ls.code.map(x => ({ id: gid('x'), title: String(x.title || ''), src: String(x.src || '') })) : [],
+            });
+          }
+        }
+      }
+    }
+    if (!lessons.length) {
+      const blocks = sourcePayload.split(/\n{2,}/).map(s => s.trim()).filter(Boolean);
+      const chunks = [];
+      for (let i = 0; i < Math.max(1, blocks.length); i += 3) chunks.push(blocks.slice(i, i + 3).join('\n\n'));
+      lessons = chunks.slice(0, 12).map((chk, idx) => {
+        const firstLine = chk.split('\n')[0].replace(/^#+\s*/, '').trim();
+        return {
+          ...blankL(),
+          id: gid('l'),
+          module: idx < 3 ? 'Module 1: Core Concepts' : idx < 7 ? 'Module 2: Guided Application' : 'Module 3: Mastery & Review',
+          title: (firstLine && firstLine.length <= 90) ? firstLine : `Lesson ${idx + 1}`,
+          minutes: Math.max(4, Math.min(20, Math.ceil((chk.match(/\S+/g) || []).length / 150))),
+          objective: `Understand and apply the concepts in Lesson ${idx + 1}.`,
+          content: chk,
+        };
+      });
+    }
+    if (opts?.existingDraftIndex !== undefined && S.d?.lessons) {
+      const idx = opts.existingDraftIndex;
+      const prefix = lessons.map((l, k) => ({ ...l, module: l.module || `Module ${Math.floor(k / 3) + 1}` }));
+      S.d.lessons.splice(idx, 1, ...prefix);
+      delete S.d.pkgData;
+      S.d.strictOrder = true;
+      toast(`Adopted package into ${prefix.length} native Academy lessons — no separate passcode required!`);
+    } else {
+      S.d = {
+        ...blankD(),
+        strictOrder: true,
+        title: String(meta.title || titleHint).slice(0, 150),
+        category: String(meta.category || 'Interactive & Applied Learning'),
+        level: LEVELS.includes(meta.level) ? meta.level : 'Beginner',
+        description: String(meta.description || ''),
+        outcomes: (Array.isArray(meta.outcomes) ? meta.outcomes : []).map(String).join('\n'),
+        lessons,
+        src: opts?.srcMeta || { file: name, format: 'native-adopted', size: sourcePayload.length, hash: '', mode: 'adopted into native Academy' },
+      };
+      if (opts?.license && opts.license !== 'Own work') Object.assign(S.d, { license: opts.license, licSet: 1, srcTitle: titleHint });
+      else S.d.licSet = 1;
+      S.tab = 'studio';
+      toast(`Adopted into ${lessons.length} native Academy lessons across modules — unified with Academy login & progress!`);
+    }
+    render(); scrollTo(0, 0);
+  } catch (er) {
+    toast(er?.message || 'Could not adopt coded course.', true);
+  } finally {
+    S.adoptBusy = false; render();
+  }
 }
 
 const pkgCache = {};
@@ -1682,6 +2758,7 @@ const CITE = ['APA','MLA','Chicago'];
 function toolkit(){
   const refs = S.refs?.items || [], st = S.citeStyle || 'APA';
   return `<div class="row"><div><h2>Toolkit</h2><p class="lede">Research, writing and coding tools for every learner. Your references and drafts stay private to you.</p></div></div>
+  ${renderLiveModules('toolkit-tab')}
   <section class="page" style="margin-bottom:22px"><h3 style="font-size:26px">My references</h3>
     <p class="note">Paste a citation, DOI, BibTeX entry, web link or paper title.${AI() ? ' AI tidies it into APA, MLA and Chicago styles — it only uses what you paste and leaves unknown details blank.' : ''}</p>
     <form class="ask" id="fref"><label class="sr" for="reftext">Reference</label><input id="reftext" value="${esc(S.reftext||'')}" placeholder="e.g. 10.1038/s41586-020-2649-2 or a full citation"><button class="btn" ${S.refBusy?'disabled':''}>${S.refBusy?'Adding…':'Add'}</button></form>
@@ -1988,79 +3065,161 @@ async function exportReport(kind){
   logDeploy({file:filename, format:type, mode:'data export', outcome:'exported'});
 }
 
-/* ===================== Secure admin login (second lock on top of Claude sign-in) ===================== */
-// Who is an admin is decided by Claude sign-in and the artifact's sharing (owner / editors) — the database enforces that.
-// The admin code is an extra lock for shared or unattended devices: it is stored only as a salted PBKDF2 hash,
-// never in the page, and admin screens lock again after a period of inactivity.
-const LOCK = {doc:null, loaded:false, until:0, fails:0, blockUntil:0, mustChange:false, boot:true};
-try { const v = JSON.parse(sessionStorage.getItem('llva-admin') || 'null'); if (v && v.until > Date.now()) LOCK.until = v.until; } catch {}
-try { const v = JSON.parse(localStorage.getItem('llva-admin-fails') || 'null'); if (v) { LOCK.fails = v.fails || 0; LOCK.blockUntil = v.blockUntil || 0; } } catch {}
-const autoLockMin = () => Math.min(240, Math.max(5, Number(LOCK.doc?.autoLock) || 30));
-function adminLocked(){ if (!S.isStaff) return true; if (!LOCK.loaded) return true; if (!LOCK.doc) return false; return LOCK.mustChange || Date.now() > LOCK.until; }
-function saveLockSession(){ try { sessionStorage.setItem('llva-admin', JSON.stringify({until:LOCK.until})); } catch {} try { localStorage.setItem('llva-admin-fails', JSON.stringify({fails:LOCK.fails, blockUntil:LOCK.blockUntil})); } catch {} }
-const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
-const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-async function pbkdf2(code, saltB64, iter){
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveBits']);
-  return b64(await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt:unb64(saltB64), iterations:iter}, key, 256));
-}
-function sameStr(a, b){ if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; }
+/* ===================== Server-verified Admin login ===================== */
+// Admin access requires a server-verified login session held in JS memory only.
+const ADMIN_STATE = { authenticated: false, needsSetup: false, envManaged: false, autoLockMin: 30, lastActivity: Date.now(), boot: true, error: '' };
+const autoLockMin = () => Math.min(240, Math.max(5, Number(ADMIN_STATE.autoLockMin) || 30));
+function adminLocked(){ return !ADMIN_STATE.authenticated; }
+try { sessionStorage.removeItem('llva-admin'); localStorage.removeItem('llva-admin-fails'); } catch {}
+
 async function tryUnlock(code){
-  if (Date.now() < LOCK.blockUntil) return toast(`Too many wrong attempts. Try again in ${Math.ceil((LOCK.blockUntil - Date.now()) / 60000)} minute(s).`, true);
-  S.lockBusy = true; render();
-  let ok = false; try { ok = sameStr(await pbkdf2(code, LOCK.doc.salt, LOCK.doc.iter), LOCK.doc.hash); } catch {}
-  S.lockBusy = false; S.lockCode = '';
-  if (!ok) { LOCK.fails++; if (LOCK.fails >= 5) { LOCK.blockUntil = Date.now() + 15 * 60000; LOCK.fails = 0; } saveLockSession(); logDeploy({file:'admin login', format:'security', mode:'admin', outcome:'failed attempt'}); toast(LOCK.blockUntil > Date.now() ? 'Too many wrong attempts — admin login is blocked for 15 minutes on this device.' : 'That code isn’t right.', true); return render(); }
-  LOCK.fails = 0; LOCK.blockUntil = 0; LOCK.until = Date.now() + autoLockMin() * 60000; LOCK.mustChange = !!LOCK.doc.mustChange; saveLockSession();
-  logDeploy({file:'admin login', format:'security', mode:'admin', outcome:'unlocked'});
-  toast(LOCK.mustChange ? 'Unlocked. Set a new admin code to continue.' : 'Admin unlocked.'); if (!LOCK.mustChange && S.tab === 'admin') S.tab = 'admin'; render();
+  if (!adminCap) return toast('Admin authentication service unavailable.', true);
+  S.lockBusy = true; ADMIN_STATE.error = ''; render();
+  try {
+    const res = await adminCap.login(code);
+    S.lockBusy = false;
+    if (!res.ok) {
+      ADMIN_STATE.error = res.error || 'Incorrect Admin password.';
+      toast(ADMIN_STATE.error, true);
+      render();
+      return;
+    }
+    Object.assign(ADMIN_STATE, res.status || {}, { authenticated: true, lastActivity: Date.now(), error: '' });
+    if (typeof window.__llvaEnterAdmin === 'function') await window.__llvaEnterAdmin();
+    toast('Admin signed in.');
+  } catch {
+    S.lockBusy = false;
+    toast('Could not verify Admin login.', true);
+    render();
+  }
 }
-function lockNow(msg){ LOCK.until = 0; LOCK.mustChange = false; saveLockSession(); logDeploy({file:'admin login', format:'security', mode:'admin', outcome:'locked'}); toast(msg || 'Admin locked.'); if (!LEARNER_TABS.has(S.tab)) S.tab = 'admin'; S.cid = S.cid && course(S.cid) ? S.cid : null; render(); }
-['pointerdown','keydown'].forEach(t => addEventListener(t, () => { if (LOCK.doc && !adminLocked()) { LOCK.until = Math.max(LOCK.until, Date.now() + autoLockMin() * 60000); } }, {passive:true}));
-setInterval(() => { if (LOCK.doc && S.isStaff && LOCK.until && Date.now() > LOCK.until && !LOCK.mustChange) { lockNow('Admin locked after ' + autoLockMin() + ' minutes without activity.'); } else if (LOCK.until) saveLockSession(); }, 20000);
-function codeProblem(c){ c = String(c||''); if (c.length < 8) return 'Use at least 8 characters.'; if (/^(.)\1+$/.test(c)) return 'Don’t repeat one character.'; if (/^(0123|1234|2345|3456|4567|5678|6789)/.test(c) && /^\d+$/.test(c)) return 'Avoid simple sequences.'; if (c === '54025402') return 'Choose a code that hasn’t been shared in a chat.'; return ''; }
+
+async function claimAdminPassword(p1, p2){
+  if (!adminCap) return toast('Admin authentication service unavailable.', true);
+  if (p1 !== p2) return toast('The two passwords do not match.', true);
+  const pr = codeProblem(p1);
+  if (pr) return toast(pr, true);
+  S.lockBusy = true; ADMIN_STATE.error = ''; render();
+  try {
+    const res = await adminCap.claim(p1);
+    S.lockBusy = false;
+    if (!res.ok) {
+      ADMIN_STATE.error = res.error || 'Could not configure Admin login.';
+      toast(ADMIN_STATE.error, true);
+      render();
+      return;
+    }
+    Object.assign(ADMIN_STATE, res.status || {}, { authenticated: true, needsSetup: false, lastActivity: Date.now(), error: '' });
+    if (typeof window.__llvaEnterAdmin === 'function') await window.__llvaEnterAdmin();
+    toast('Admin password configured and signed in.');
+  } catch {
+    S.lockBusy = false;
+    toast('Could not configure Admin login.', true);
+    render();
+  }
+}
+
+function lockNow(msg){
+  if (typeof window.__llvaExitAdmin === 'function') {
+    void window.__llvaExitAdmin(msg);
+  } else {
+    ADMIN_STATE.authenticated = false;
+    S.tab = 'catalog';
+    render();
+  }
+}
+
+['pointerdown','keydown'].forEach(t => addEventListener(t, () => {
+  if (ADMIN_STATE.authenticated) ADMIN_STATE.lastActivity = Date.now();
+}, {passive:true}));
+
+setInterval(() => {
+  if (ADMIN_STATE.authenticated && Date.now() - ADMIN_STATE.lastActivity > autoLockMin() * 60000) {
+    lockNow('Admin session locked after ' + autoLockMin() + ' minutes without activity.');
+  }
+}, 20000);
+
+function codeProblem(c){
+  c = String(c||'');
+  if (c.length < 8) return 'Use at least 8 characters.';
+  if (/^(.)\1+$/.test(c)) return 'Do not repeat a single character.';
+  if (/^(0123|1234|2345|3456|4567|5678|6789)/.test(c) && /^\d+$/.test(c)) return 'Avoid simple sequences.';
+  if (c === '54025402') return 'Choose a unique password.';
+  return '';
+}
+
 async function setCode(current, next){
   const pr = codeProblem(next); if (pr) return toast(pr, true);
-  if (LOCK.doc) { let ok = false; try { ok = sameStr(await pbkdf2(current, LOCK.doc.salt, LOCK.doc.iter), LOCK.doc.hash); } catch {} if (!ok) return toast('The current code isn’t right.', true); }
-  const salt = b64(crypto.getRandomValues(new Uint8Array(16)).buffer), iter = 210000, hash = await pbkdf2(next, salt, iter);
-  const doc = {salt, iter, hash, mustChange:false, autoLock:LOCK.doc?.autoLock || 30, changedAt:Date.now(), changedBy:S.uid};
-  if (await write(() => db.doc('secure/adminlock').set(doc), 'Admin code changed.')) { LOCK.doc = doc; LOCK.mustChange = false; LOCK.until = Date.now() + autoLockMin() * 60000; saveLockSession(); S.codeForm = {}; logDeploy({file:'admin code', format:'security', mode:'admin', outcome:'changed'}); render(); }
+  if (!adminCap) return toast('Admin authentication service unavailable.', true);
+  const res = await adminCap.changePassword(current, next);
+  if (!res.ok) return toast(res.error || 'Could not update Admin password.', true);
+  S.codeForm = {};
+  logDeploy({file:'admin password', format:'security', mode:'admin', outcome:'changed'});
+  toast('Admin password updated.');
+  render();
 }
+
 function unlockView(){
-  const blocked = Date.now() < LOCK.blockUntil;
-  if (!LOCK.loaded) return '<p class="note">Checking admin security…</p>';
-  return `<section class="page" style="max-width:520px;margin:30px auto"><h2>Admin login</h2>
-    <p class="lede">You’re signed in as ${esc(S.myName || 'an administrator')}. Enter the admin code to open the admin screens.</p>
-    <form id="funlock" autocomplete="off"><label class="f" for="admincode">Admin code</label>
-    <input id="admincode" type="password" inputmode="text" autocomplete="current-password" maxlength="64" ${blocked || S.lockBusy ? 'disabled' : ''}>
-    <div class="actions" style="margin-top:10px"><button class="btn" ${blocked || S.lockBusy ? 'disabled' : ''}>${S.lockBusy ? 'Checking…' : 'Unlock'}</button></div></form>
-    <p class="note">${blocked ? `Blocked after 5 wrong attempts — try again after ${new Date(LOCK.blockUntil).toLocaleTimeString()}.` : `Admin screens lock again after ${autoLockMin()} minutes without activity. Learner pages stay available.`}</p>
-    <p class="note">Forgot the code? The Academy owner can ask Claude to reset it.</p></section>`;
+  if (ADMIN_STATE.boot) return '<p class="note">Checking admin security…</p>';
+  if (ADMIN_STATE.needsSetup) {
+    return `<section class="page" style="max-width:520px;margin:30px auto"><h2>First-Run Admin Setup</h2>
+      <p class="lede">Create the Admin login password to secure Admin Control. Only Admin can open Admin Control after signing in.</p>
+      <form id="fclaim" autocomplete="off">
+        <label class="f" for="claim-p1">New Admin password (8+ characters)</label>
+        <input id="claim-p1" type="password" autocomplete="new-password" maxlength="128" ${S.lockBusy ? 'disabled' : ''}>
+        <label class="f" for="claim-p2">Confirm Admin password</label>
+        <input id="claim-p2" type="password" autocomplete="new-password" maxlength="128" ${S.lockBusy ? 'disabled' : ''}>
+        <div class="actions" style="margin-top:12px">
+          <button class="btn" ${S.lockBusy ? 'disabled' : ''}>${S.lockBusy ? 'Saving…' : 'Set Admin Password & Sign In'}</button>
+          <button class="btn ghost" type="button" data-act="tab" data-v="catalog">Back to Courses</button>
+        </div>
+      </form>
+      ${ADMIN_STATE.error ? `<p class="note" style="color:#a42828">${esc(ADMIN_STATE.error)}</p>` : ''}
+      <p class="note">For production deployment, you may also configure <code>ADMIN_PASSCODE</code> in server environment Secrets (which overrides any local password).</p>
+    </section>`;
+  }
+  return `<section class="page" style="max-width:520px;margin:30px auto"><h2>Admin Login</h2>
+    <p class="lede">Sign in with the Academy Admin password to open Admin Control. Learners, instructors, and applicants remain in learner mode.</p>
+    <form id="funlock" autocomplete="off"><label class="f" for="admincode">Admin password</label>
+    <input id="admincode" type="password" inputmode="text" autocomplete="current-password" maxlength="128" ${S.lockBusy ? 'disabled' : ''}>
+    <div class="actions" style="margin-top:12px">
+      <button class="btn" ${S.lockBusy ? 'disabled' : ''}>${S.lockBusy ? 'Signing in…' : 'Sign In to Admin Control'}</button>
+      <button class="btn ghost" type="button" data-act="tab" data-v="catalog">Back to Courses</button>
+    </div></form>
+    ${ADMIN_STATE.error ? `<p class="note" style="color:#a42828">${esc(ADMIN_STATE.error)}</p>` : ''}
+    <p class="note">Admin sessions auto-lock after ${autoLockMin()} minutes of inactivity and are cleared when leaving or refreshing this tab. Learner pages stay available.</p>
+  </section>`;
 }
-function changeCodeForm(force){
-  return `<form id="fcode" class="page" autocomplete="off"><h3 style="font-size:22px">${force ? 'Set a new admin code to continue' : 'Change the admin code'}</h3>
-    ${force ? '<p class="note">The starting code was shared in a chat, so it must be replaced before the admin screens open.</p>' : ''}
-    <div class="three"><div><label class="f" for="code-cur">Current code</label><input id="code-cur" type="password" autocomplete="current-password" maxlength="64"></div>
-    <div><label class="f" for="code-new">New code (8+ characters)</label><input id="code-new" type="password" autocomplete="new-password" maxlength="64"></div>
-    <div><label class="f" for="code-new2">Repeat new code</label><input id="code-new2" type="password" autocomplete="new-password" maxlength="64"></div></div>
-    <p class="note">Use a phrase or a mix of letters and numbers. Don’t send it by chat, SMS or email.</p>
-    <div class="actions"><button class="btn sm">Save new code</button></div></form>`;
+
+function changeCodeForm(){
+  if (ADMIN_STATE.envManaged) {
+    return `<section class="page"><h3 style="font-size:22px">Admin login credential</h3><p class="note">Admin login is managed by the server-side <code>ADMIN_PASSCODE</code> secret in Settings → Secrets.</p></section>`;
+  }
+  return `<form id="fcode" class="page" autocomplete="off"><h3 style="font-size:22px">Change Admin password</h3>
+    <div class="three"><div><label class="f" for="code-cur">Current password</label><input id="code-cur" type="password" autocomplete="current-password" maxlength="128"></div>
+    <div><label class="f" for="code-new">New password (8+ characters)</label><input id="code-new" type="password" autocomplete="new-password" maxlength="128"></div>
+    <div><label class="f" for="code-new2">Repeat new password</label><input id="code-new2" type="password" autocomplete="new-password" maxlength="128"></div></div>
+    <p class="note">Use a strong phrase or mix of letters and numbers. Passwords are verified only on the server.</p>
+    <div class="actions"><button class="btn sm">Save new password</button></div></form>`;
 }
+
 function adminConsole(){
-  if (LOCK.mustChange) return changeCodeForm(true);
   const pub = S.courses.filter(c => statusOf(c) === 'published').length, pend = S.courses.filter(c => statusOf(c) === 'pending').length, drafts = S.courses.filter(c => statusOf(c) === 'draft').length;
   const regsP = S.allRegs.filter(r => r.status === 'pending').length, regsInstP = S.allRegs.filter(r => r.status === 'pending' && r.role === 'instructor').length, regsA = S.allRegs.filter(r => r.status === 'approved').length, payP = S.allPay.reduce((a, p) => a + (p.items||[]).filter(x => x.status === 'pending').length, 0);
   const qs = (() => { try { return askList().length; } catch { return 0; } })();
+  const fcfg = featuresCfg(), liveMods = (fcfg.modules || []).filter(m => m.status === 'live').length, prevMods = (fcfg.modules || []).filter(m => m.status === 'preview').length;
   const groups = [
-    ['Approvals, People & Governance', [
-      ['regs', `Registrations (Learners & Instructors)${regsP ? ' · ' + regsP + ' pending' : ''}`],
-      ['approvals', `Course Approvals${pend ? ' · ' + pend + ' waiting' : ''}`],
+    ['Live Upgrades, People & Academy Editing', [
+      ['upgrades', `Live Upgrades & Team Feature Hub (${liveMods} live${prevMods ? ', ' + prevMods + ' preview' : ''})`],
+      ['academy', 'Edit Academy & AI Improver (Google AI Studio / Gemini)'],
+      ['regs', `Learners & Instructors (Approve, Download, Delete)${regsP ? ' · ' + regsP + ' pending' : ''}`],
+      ['approvals', `Course Approvals & Pricing${pend ? ' · ' + pend + ' waiting' : ''}`],
       ['questions', `Questions for You${qs ? ' · ' + qs : ''}`],
       ['inbox', 'Learner Support Inbox'],
       ['reports', 'Admin Roles & Interop Reports']
     ]],
     ['Curriculum, Standards & Departments', [
-      ['studio', 'Instructor Studio'],
+      ['studio', 'Courses (Create, Price Birr/USD, Download, Delete)'],
       ['design', 'Design Assistant'],
       ['depts', 'Departments'],
       ['comps', 'Competencies & Rubrics'],
@@ -2091,23 +3250,304 @@ function adminConsole(){
       ['engine', 'Learning Engine & Security'],
       ['sysmap', 'System Map']
     ]]
-  ];
+  ].map(([title, items]) => [title, items.filter(([k]) => canTab(k))]).filter(([, items]) => items.length);
   const logs = (S.logs||[]).slice(0, 15); wantNames(logs.map(l => l.by));
-  return `<div class="row"><div><h2>Admin Control</h2><p class="lede">All Academy controls, approvals, configuration, analytics, and production workspaces stay under Admin Control — separate from what learners use to learn. ${LOCK.doc ? `Unlocked (auto-locks after ${autoLockMin()} min).` : ''}</p></div>${LOCK.doc ? '<button class="btn ghost" data-act="locknow">Lock now</button>' : ''}</div>
-  <div class="stats"><div class="stat"><b>${pub}</b><span>live courses (${pend} awaiting approval, ${drafts} drafts)</span></div><div class="stat"><b>${regsA}</b><span>approved members (${regsP} waiting${regsInstP ? ', ' + regsInstP + ' instructor' + (regsInstP>1?'s':'') : ''})</span></div>
-    <div class="stat"><b>${payP}</b><span>payments to confirm</span></div><div class="stat"><b>${qs}</b><span>questions for you</span></div><div class="stat"><b>${S.offers.filter(o => o.active).length}</b><span>active offers (${monCfg().enabled ? 'shown' : 'switched off'})</span></div></div>
-  <div class="grid" style="margin:14px 0">${groups.map(([title, items]) => `<section class="card" style="margin:0"><h3 style="font-size:19px;margin-bottom:8px">${esc(title)}</h3><div class="actions" style="flex-wrap:wrap">${items.filter(([k]) => canTab(k)).map(([k, v]) => `<button class="btn ghost sm" data-act="tab" data-v="${k}">${esc(v)}</button>`).join('')}</div></section>`).join('')}</div>
-  <div class="actions" style="margin:10px 0 18px">${canTab('regs') ? '<button class="btn sm" data-act="tab" data-v="regs">Approve Learners &amp; Instructors</button>' : ''}${canTab('approvals') ? '<button class="btn ghost sm" data-act="tab" data-v="approvals">Approve Courses</button>' : ''}${canTab('books') ? '<button class="btn ghost sm" data-act="tab" data-v="books">Upload Books &amp; Convert to Audio/Video</button>' : ''}${S.isOwner ? '<button class="btn ghost sm" data-act="backup">Download full backup (.json)</button>' : ''}</div>
-  ${S.isOwner ? finishSetup() : ''}
-  <section class="page"><h3 style="font-size:22px">Who has Admin &amp; Instructor access</h3><p class="note">Signed in as <strong>${esc(S.myName || 'admin')}</strong> (${S.isOwner ? 'Admin / Owner — Full Control' : 'Instructor'}). Learners and instructors both register for approval under <strong>Registrations</strong>; approved instructors receive authoring access while all governance, approval, finance, and system controls remain exclusively under Admin Control.</p></section>
-  ${S.isOwner ? `${founderEditor(founder())}${changeCodeForm(false)}<section class="page"><h3 style="font-size:22px">Auto-lock</h3><label class="f" for="autolock">Lock admin screens after</label><select id="autolock" style="max-width:220px">${[10,15,30,60,120].map(m => `<option value="${m}" ${autoLockMin()===m?'selected':''}>${m} minutes without activity</option>`).join('')}</select></section>` : '<p class="note">Only the owner can change admin settings, founder details, or the admin code.</p>'}
-  <section class="page"><h3 style="font-size:22px">Recent admin activity</h3>${logs.length ? `<div class="list">${logs.map(l => `<div class="item"><div>${esc(l.file || '')} — ${esc(l.format || '')}: <strong>${esc(l.outcome || '')}</strong><br><span class="note">${esc(nameOf(l.by) || 'someone')} · ${esc(new Date(l.at).toLocaleString())}</span></div></div>`).join('')}</div>` : '<p class="note">No activity yet.</p>'}</section>`;
+  const roleDesc = ROLES[myRole()]?.n || 'Team Member';
+  return `<div class="row"><div><h2>${S.owner ? 'Admin Control' : 'Team Feature Studio'} · ${esc(acadCfg().name)}</h2><p class="lede">${S.owner
+    ? `Signed-in Owner workspace. Safely add new features online with zero downtime, protect core capabilities, improve pages &amp; courses using Google AI Studio, Gemini or DeepSeek, and roll back any change in one click (auto-locks after ${autoLockMin()} min).`
+    : `Signed in as <strong>${esc(roleDesc)}</strong>. Propose or test new feature modules, draft courses, and improve the Academy live without touching existing learner records.`}</p></div>${S.owner ? '<button class="btn ghost" data-act="locknow">Log out Admin</button>' : ''}</div>
+  <div class="stats"><div class="stat"><b>${pub}</b><span>live courses (${pend} waiting, ${drafts} drafts)</span></div><div class="stat"><b>${Object.keys(fcfg.coreShield || {}).length}</b><span>core features shielded</span></div>
+    <div class="stat"><b>${liveMods}</b><span>custom live modules (${prevMods} in preview)</span></div>${S.owner ? `<div class="stat"><b>${regsA}</b><span>approved members (${regsP} waiting${regsInstP ? ', ' + regsInstP + ' inst' : ''})</span></div><div class="stat"><b>${payP}</b><span>payments to confirm</span></div>` : ''}</div>
+  <div class="grid" style="margin:14px 0">${groups.map(([title, items]) => `<section class="card" style="margin:0"><h3 style="font-size:19px;margin-bottom:8px">${esc(title)}</h3><div class="actions" style="flex-wrap:wrap">${items.map(([k, v]) => `<button class="btn ghost sm" data-act="tab" data-v="${k}">${esc(v)}</button>`).join('')}</div></section>`).join('')}</div>
+  <div class="actions" style="margin:10px 0 18px">
+    ${canTab('upgrades') ? '<button class="btn sm" data-act="tab" data-v="upgrades">Live Upgrades &amp; Feature Hub</button>' : ''}
+    ${canTab('academy') ? '<button class="btn ghost sm" data-act="tab" data-v="academy">Edit Academy &amp; AI Improver</button>' : ''}
+    ${canTab('studio') ? '<button class="btn ghost sm" data-act="tab" data-v="studio">Manage Courses</button>' : ''}
+    ${canTab('regs') ? '<button class="btn ghost sm" data-act="tab" data-v="regs">Learners &amp; Instructors</button>' : ''}
+    ${canTab('teach') ? '<button class="btn ghost sm" data-act="tab" data-v="teach">Founder Online Signature</button>' : ''}
+    ${canTab('books') ? '<button class="btn ghost sm" data-act="tab" data-v="books">Books to Audio/Video</button>' : ''}
+    ${S.owner ? '<button class="btn ghost sm" data-act="backup">Download full backup (.json)</button><button class="btn ghost sm" data-act="synccloud">Sync Courses &amp; Configs to Cloud Firestore</button>' : ''}
+  </div>
+  ${S.owner ? finishSetup() : ''}
+  <section class="page"><h3 style="font-size:22px">${S.owner ? 'Admin security' : 'Team access'}</h3><p class="note">Signed in as <strong>${esc(S.myName || 'Team Member')}</strong> (${esc(roleDesc)}). ${S.owner ? 'Only the Owner can roll back restore points, delete courses/members, assign team roles, or export member backups.' : 'Your role lets you safely stage improvements and build courses while core Academy features and learner records remain protected.'}</p></section>
+  ${S.owner ? founderEditor(founder()) + changeCodeForm() : ''}
+  ${S.owner ? `<section class="page"><h3 style="font-size:22px">Auto-lock</h3><label class="f" for="autolock">Lock Admin session after</label><select id="autolock" style="max-width:220px">${[10,15,30,60,120].map(m => `<option value="${m}" ${autoLockMin()===m?'selected':''}>${m} minutes without activity</option>`).join('')}</select></section>` : ''}
+  ${S.owner ? `<section class="page"><h3 style="font-size:22px">Recent admin activity</h3>${logs.length ? `<div class="list">${logs.map(l => `<div class="item"><div>${esc(l.file || '')} — ${esc(l.format || '')}: <strong>${esc(l.outcome || '')}</strong><br><span class="note">${esc(nameOf(l.by) || 'Admin')} · ${esc(new Date(l.at).toLocaleString())}</span></div></div>`).join('')}</div>` : '<p class="note">No activity yet.</p>'}</section>` : ''}`;
+}
+async function createLiveSavePoint(label){
+  if (!S.owner && !hasTeamSnapshotAccess()) return null;
+  try {
+    const resp = await fetch('/api/admin/snapshots', {
+      method: 'POST',
+      headers: apiHdrs({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ label: String(label || 'Manual Live Save Point').slice(0, 140) }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (resp.ok) {
+      await refreshSnapshots(true);
+      return data.snapshot || null;
+    }
+  } catch {}
+  return null;
+}
+function hasTeamSnapshotAccess(){
+  const r = myRole();
+  return S.owner || r === 'super' || r === 'content';
+}
+async function refreshSnapshots(silent = false){
+  if (S.snapBusy) return;
+  S.snapBusy = true;
+  if (!silent) render();
+  try {
+    const resp = await fetch('/api/admin/snapshots', { headers: apiHdrs() });
+    const data = await resp.json().catch(() => ({}));
+    if (resp.ok) S.featSnap = data;
+    else if (!silent) toast(data?.error || 'Could not load snapshots.', true);
+  } catch (er) {
+    if (!silent) toast(er?.message || 'Could not reach server checkpoints.', true);
+  } finally {
+    S.snapBusy = false;
+    render();
+  }
+}
+function upgradesView(){
+  if (!S.featSnap && !S.snapBusy) {
+    setTimeout(() => { if (!S.featSnap && !S.snapBusy) refreshSnapshots(true); }, 0);
+  }
+  const fcfg = featuresCfg();
+  const canPublishLive = S.owner || myRole() === 'content' || myRole() === 'super';
+  const ed = S.featEd || (S.featEd = {id:'',title:'',description:'',placement:'catalog-bottom',kind:'resource-pack',badge:'New Feature',items:'',ctaLabel:'',ctaUrl:''});
+  const ai = S.featAi || (S.featAi = {provider:'gemini',idea:'',busy:false,result:null,rawJson:'',error:'',importJson:''});
+  const srvList = S.aiw?.providers || [
+    {id:'gemini', name:'Google Gemini (Built-in)', configured:true},
+    {id:'deepseek', name:'DeepSeek', configured:false},
+    {id:'groq', name:'Groq Free', configured:false},
+    {id:'openrouter', name:'OpenRouter Free', configured:false},
+    {id:'mistral', name:'Mistral AI', configured:false},
+    {id:'huggingface', name:'Hugging Face', configured:false},
+  ];
+  const snaps = Array.isArray(S.featSnap?.snapshots) ? S.featSnap.snapshots : [];
+  const stats = S.featSnap?.stats || { courses: S.courses.length, liveCourses: live().length, members: S.allRegs.length, customModules: fcfg.modules.length };
+  const promptPreview = `Design a safe additive feature module for "${acadCfg().name}" (live online).\nTeam Idea: ${ai.idea || 'Weekly goal & study accountability tracker for mobile learners.'}\nReply ONLY with valid JSON:\n{"title":string,"description":string,"placement":"catalog-top"|"catalog-bottom"|"learning-hub"|"course-sidebar"|"toolkit-tab","kind":"announcement"|"resource-pack"|"interactive-checklist"|"ai-study-helper","badge":string,"items":[string],"ctaLabel":string,"ctaUrl":string}`;
+
+  return `<div class="row">
+    <div><h2>Live Upgrades &amp; Team Feature Hub</h2>
+      <p class="lede">Any authorized team member can design and add new features <strong>while the Academy keeps operating live online</strong> — with core capabilities shielded, automatic save points before every update, Team Preview canary testing, and instant one-click rollback.</p></div>
+    <div class="actions">
+      <button type="button" class="btn ghost sm" data-up="export-pack">Export Feature Pack (.json)</button>
+      <button type="button" class="btn ghost sm" data-act="tab" data-v="academy">Edit Academy Settings</button>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b>Online ✓</b><span>zero-downtime live mode (${stats.liveCourses} live / ${stats.courses} total courses)</span></div>
+    <div class="stat"><b>${CORE_SHIELD_LABELS.length}/${CORE_SHIELD_LABELS.length}</b><span>core Academy features shielded</span></div>
+    <div class="stat"><b>${fcfg.modules.filter(m => m.status === 'live').length} live</b><span>+ ${fcfg.modules.filter(m => m.status === 'preview').length} in Team Preview</span></div>
+    <div class="stat"><b>${snaps.length}</b><span>saved rollback checkpoints</span></div>
+  </div>
+
+  <section class="page" style="margin-bottom:20px">
+    <h3 style="font-size:22px;margin-bottom:6px">1 · Protected Core Features Shield</h3>
+    <p class="note">New features and AI edits are strictly <strong>additive</strong> — these core pillars stay locked, active, and synced across all devices.</p>
+    <div class="shield-list">
+      ${CORE_SHIELD_LABELS.map(([k, lbl]) => `<div class="shield-item"><span class="ta-pill ok">✓ Active &amp; Protected</span><strong>${esc(lbl)}</strong></div>`).join('')}
+    </div>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:14px">
+      <label class="opt" style="min-height:auto"><input type="checkbox" data-upflag="zeroDowntimeAutoSnapshot" ${fcfg.flags.zeroDowntimeAutoSnapshot !== false ? 'checked' : ''} ${S.owner ? '' : 'disabled'}> Auto-create save point before live changes</label>
+      <label class="opt" style="min-height:auto"><input type="checkbox" data-upflag="preserveTeachingAidsOnAiEdit" ${fcfg.flags.preserveTeachingAidsOnAiEdit !== false ? 'checked' : ''} ${S.owner ? '' : 'disabled'}> Preserve Video, Audio, PPT, Icons &amp; Flashcards during AI edits</label>
+      <label class="opt" style="min-height:auto"><input type="checkbox" data-upflag="teamFeatureProposals" ${fcfg.flags.teamFeatureProposals !== false ? 'checked' : ''} ${S.owner ? '' : 'disabled'}> Allow Team &amp; Approved Instructors to stage Preview features</label>
+    </div>
+  </section>
+
+  <section class="builder" style="margin-bottom:20px" aria-label="AI Feature Builder">
+    <h3>2 · Add New Feature While Live (AI Designer + Custom Module Builder)</h3>
+    <p style="margin-bottom:10px">Describe any new tool, checklist, announcement, or study aid in plain language — built-in <strong>Google Gemini</strong>, <strong>DeepSeek</strong>, or <strong>Google AI Studio</strong> turns it into a modular live component without touching existing code.</p>
+    <div class="two" style="margin-bottom:8px">
+      <div><label class="f" for="up-prov" style="color:#fff">AI Provider</label><select id="up-prov" data-upf="provider">${srvList.map(p => `<option value="${esc(p.id)}" ${ai.provider===p.id?'selected':''}>${esc(p.name)} ${p.configured ? '✓ Ready' : '(or Free Web)'}</option>`).join('')}</select></div>
+      <div><label class="f" for="up-idea" style="color:#fff">Feature Idea (what should it do for learners?)</label><input id="up-idea" data-upf="idea" value="${esc(ai.idea||'')}" placeholder="e.g. Weekly study habit tracker, Ethiopian tech glossary pack, exam prep checklist…"></div>
+    </div>
+    <div class="actions" style="flex-wrap:wrap;margin-top:8px">
+      <button type="button" class="btn alt ai" data-up="ai-run" ${ai.busy?'disabled':''}>${ai.busy ? 'Designing feature with AI…' : 'Design Feature with AI'}</button>
+      <a class="btn ghost sm" style="background:#ffffff18;color:#fff;border-color:#ffffff44" data-up="ai-web" href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer">Open Google AI Studio ↗</a>
+      <a class="btn ghost sm" style="background:#ffffff18;color:#fff;border-color:#ffffff44" data-up="ai-web" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Open Google Gemini ↗</a>
+      <a class="btn ghost sm" style="background:#ffffff18;color:#fff;border-color:#ffffff44" data-up="ai-web" href="https://chat.deepseek.com/" target="_blank" rel="noopener noreferrer">Open DeepSeek ↗</a>
+      <button type="button" class="btn ghost sm" style="background:#ffffff18;color:#fff;border-color:#ffffff44" data-up="ai-copy">Copy Feature Prompt</button>
+    </div>
+    ${ai.error ? `<p style="background:#7f1d1d;color:#fecaca;padding:8px 12px;border-radius:8px;margin-top:10px;font-size:14px">${esc(ai.error)}</p>` : ''}
+    <details style="margin-top:10px;color:#e2e8f0"><summary style="cursor:pointer">Or paste JSON feature module from Google AI Studio / Gemini Web / Team Pack</summary>
+      <label class="f" for="up-prompt" style="color:#cbd5e1;margin-top:8px">Prompt</label>
+      <textarea id="up-prompt" rows="3" readonly style="font-size:12px">${esc(promptPreview)}</textarea>
+      <label class="f" for="up-raw" style="color:#fff">Paste AI JSON module here</label>
+      <textarea id="up-raw" data-upf="rawJson" rows="3" placeholder='{"title":"...","placement":"catalog-bottom","kind":"interactive-checklist","items":["..."]}'>${esc(ai.rawJson||'')}</textarea>
+      <div class="actions" style="margin-top:8px"><button type="button" class="btn alt sm" data-up="ai-parse">Load JSON into Builder Below</button></div>
+    </details>
+  </section>
+
+  <section class="page" style="margin-bottom:20px">
+    <h3 style="font-size:22px;margin-bottom:8px">${ed.id ? 'Editing Feature Module' : 'Configure & Publish Feature Module'}</h3>
+    <div class="three">
+      <div><label class="f" for="mod-title">Feature Title</label><input id="mod-title" data-upm="title" value="${esc(ed.title||'')}" maxlength="90" placeholder="e.g. Weekly Study Tracker"></div>
+      <div><label class="f" for="mod-place">Where it Appears Live</label><select id="mod-place" data-upm="placement">${MOD_PLACEMENTS.map(([k, l]) => `<option value="${k}" ${ed.placement===k?'selected':''}>${esc(l)}</option>`).join('')}</select></div>
+      <div><label class="f" for="mod-kind">Module Type</label><select id="mod-kind" data-upm="kind">${MOD_KINDS.map(([k, l]) => `<option value="${k}" ${ed.kind===k?'selected':''}>${esc(l)}</option>`).join('')}</select></div>
+    </div>
+    <div class="three" style="margin-top:8px">
+      <div><label class="f" for="mod-badge">Badge Label</label><input id="mod-badge" data-upm="badge" value="${esc(ed.badge||'')}" maxlength="32" placeholder="e.g. New Tool"></div>
+      <div><label class="f" for="mod-ctalbl">Button Text <span class="note">(optional)</span></label><input id="mod-ctalbl" data-upm="ctaLabel" value="${esc(ed.ctaLabel||'')}" maxlength="50" placeholder="e.g. Open Guide"></div>
+      <div><label class="f" for="mod-ctaurl">Button Link (https://…) <span class="note">(optional)</span></label><input id="mod-ctaurl" data-upm="ctaUrl" value="${esc(ed.ctaUrl||'')}" maxlength="400" placeholder="https://…"></div>
+    </div>
+    <label class="f" for="mod-desc">Description</label>
+    <textarea id="mod-desc" data-upm="description" rows="2" maxlength="320" placeholder="Explain what this feature gives learners.">${esc(ed.description||'')}</textarea>
+    <label class="f" for="mod-items">Checklist / Bullet Items <span class="note">(one item per line)</span></label>
+    <textarea id="mod-items" data-upm="items" rows="4" placeholder="Set your 30-minute study goal&#10;Watch lesson video &amp; review flashcards&#10;Pass lesson quiz at 70%+">${esc(Array.isArray(ed.items) ? ed.items.join('\n') : (ed.items || ''))}</textarea>
+    <div class="actions" style="margin-top:12px;flex-wrap:wrap">
+      <button type="button" class="btn ghost" data-up="save-preview" ${S.busy?'disabled':''}>Stage in Team Preview (Staff Only)</button>
+      ${canPublishLive ? `<button type="button" class="btn" data-up="save-live" ${S.busy?'disabled':''}>Publish Live Online Now</button>` : '<span class="note">Instructors can stage Team Preview modules — Owner / Content Admin publishes them live to all learners.</span>'}
+      ${ed.id ? '<button type="button" class="btn ghost sm" data-up="clear-ed">Cancel Edit</button>' : ''}
+    </div>
+
+    <h3 style="font-size:20px;margin:24px 0 8px">Active &amp; Staged Feature Modules (${fcfg.modules.length})</h3>
+    ${!fcfg.modules.length ? '<div class="empty">No custom modules added yet. Use AI above or the form to add your first live feature.</div>' : `<div class="list">${fcfg.modules.map(mod => {
+      const placeLabel = (MOD_PLACEMENTS.find(x => x[0] === mod.placement)?.[1]) || mod.placement;
+      const canModEdit = canPublishLive || mod.by === S.uid;
+      return `<div class="item">
+        <div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
+            <span class="tag ${mod.status==='live'?'st-published':mod.status==='preview'?'st-pending':'st-draft'}">${mod.status === 'live' ? 'Live Online' : mod.status === 'preview' ? 'Team Preview' : 'Paused'}</span>
+            <span class="tag">${esc(placeLabel)}</span>
+            ${mod.badge ? `<span class="tag">${esc(mod.badge)}</span>` : ''}
+          </div>
+          <strong>${esc(mod.title || 'Feature Module')}</strong>
+          ${mod.description ? `<br><span class="note">${esc(mod.description)}</span>` : ''}
+        </div>
+        <div class="actions" style="flex-wrap:wrap">
+          ${canPublishLive && mod.status !== 'live' ? `<button type="button" class="btn sm" data-up="status" data-v="${esc(mod.id)}" data-st="live">Go Live</button>` : ''}
+          ${canPublishLive && mod.status !== 'preview' ? `<button type="button" class="btn ghost sm" data-up="status" data-v="${esc(mod.id)}" data-st="preview">Team Preview</button>` : ''}
+          ${canPublishLive && mod.status !== 'paused' ? `<button type="button" class="btn ghost sm" data-up="status" data-v="${esc(mod.id)}" data-st="paused">Pause</button>` : ''}
+          ${canModEdit ? `<button type="button" class="btn ghost sm" data-up="edit-mod" data-v="${esc(mod.id)}">Edit</button>` : ''}
+          ${canPublishLive ? `<button type="button" class="btn ghost sm" style="color:var(--bad);border-color:#fca5a5" data-up="del-mod" data-v="${esc(mod.id)}">Remove</button>` : ''}
+        </div>
+      </div>`;
+    }).join('')}</div>`}
+    ${canPublishLive ? `<details style="margin-top:14px"><summary class="note" style="cursor:pointer">Import Feature Pack (.json) safely without losing existing modules</summary>
+      <textarea id="up-imp" data-upf="importJson" rows="3" placeholder="Paste exported Feature Pack JSON here…">${esc(ai.importJson||'')}</textarea>
+      <div class="actions" style="margin-top:6px"><button type="button" class="btn ghost sm" data-up="import-pack">Merge Feature Pack</button></div>
+    </details>` : ''}
+  </section>
+
+  <section class="page">
+    <div class="row" style="margin:0 0 10px">
+      <div><h3 style="font-size:22px;margin:0">3 · Automatic Save Points &amp; One-Click Rollback</h3>
+        <p class="note" style="margin:4px 0 0">Snapshots capture all Academy configurations, custom feature modules, and courses. Restoring a checkpoint runs <strong>live with zero downtime</strong> and <strong>never deletes learner registrations, progress, payments, receipts, or certificates</strong>.</p></div>
+      <button type="button" class="btn ghost sm" data-up="snap-refresh" ${S.snapBusy?'disabled':''}>${S.snapBusy ? 'Refreshing…' : 'Refresh List'}</button>
+    </div>
+    ${hasTeamSnapshotAccess() ? `<div class="ask" style="margin-bottom:14px">
+      <label class="sr" for="snap-label">Checkpoint label</label>
+      <input id="snap-label" data-upf="snapLabel" value="${esc(S.snapLabel||'')}" placeholder="Label this live save point (e.g. Before new payment channel)">
+      <button type="button" class="btn" data-up="snap-create" ${S.busy?'disabled':''}>Create Live Save Point Now</button>
+    </div>` : ''}
+    ${!snaps.length ? '<div class="empty">No save points recorded yet. Click “Create Live Save Point Now” or make any edit to generate an automatic save point.</div>'
+      : `<div class="list">${snaps.map(s => `<div class="item snap-row">
+        <div>
+          <span class="tag ${s.kind==='manual'?'st-published':'st-draft'}">${s.kind === 'manual' ? 'Manual' : 'Auto'}</span>
+          <strong>${esc(s.label || 'Live Save Point')}</strong><br>
+          <span class="note">${esc(new Date(s.at || Date.now()).toLocaleString())} · By ${esc(nameOf(s.by) || s.by || 'Admin')} · ${esc(s.courseCount || 0)} courses · ${esc(s.configCount || 0)} configs · ${esc(s.moduleCount || 0)} modules</span>
+        </div>
+        ${S.owner ? `<div class="actions">
+          <button type="button" class="btn ghost sm" data-up="restore-cfg" data-v="${esc(s.id)}">Restore Settings Only</button>
+          <button type="button" class="btn ghost sm" data-up="restore-all" data-v="${esc(s.id)}">Restore Settings &amp; Courses</button>
+        </div>` : '<span class="note">Owner only can roll back</span>'}
+      </div>`).join('')}</div>`}
+  </section>`;
+}
+function academyEditor(){
+  const a = acadCfg();
+  const st = S.acadAi || (S.acadAi = {provider:'gemini', mode:'academy', courseId:'', instruction:'', busy:false, result:null, rawJson:''});
+  if (!st.courseId && S.courses.length) st.courseId = S.courses[0].id;
+  const targetCourse = course(st.courseId) || S.courses[0] || null;
+  const srvList = S.aiw?.providers || [
+    {id:'gemini', name:'Google Gemini (Built-in)', configured:true},
+    {id:'deepseek', name:'DeepSeek', configured:false},
+    {id:'groq', name:'Groq Free', configured:false},
+    {id:'openrouter', name:'OpenRouter Free', configured:false},
+    {id:'mistral', name:'Mistral AI', configured:false},
+    {id:'huggingface', name:'Hugging Face', configured:false},
+  ];
+  const promptPreview = st.mode === 'course' && targetCourse
+    ? `You are improving an existing course on "${a.name}".\nAdmin instruction: ${st.instruction || 'Improve clarity, outcomes, and global/Ethiopian relevance.'}\nCurrent course JSON:\n${JSON.stringify({title:targetCourse.title, category:targetCourse.category, level:targetCourse.level, description:targetCourse.description, outcomes:targetCourse.outcomes||[], price:targetCourse.price||''}, null, 2)}\nReply with ONLY valid JSON: {"title":string,"description":string,"outcomes":[string],"aiUse":string}`
+    : `You are improving the branding and copy of "${a.name}".\nAdmin instruction: ${st.instruction || 'Make headlines welcoming, clear, trustworthy, and practical across all devices.'}\nCurrent Academy settings:\n${JSON.stringify({name:a.name, tagline:a.tagline, heroTitle:a.heroTitle, heroSubtitle:a.heroSubtitle, heroNotice:a.heroNotice, footerNote:a.footerNote}, null, 2)}\nReply with ONLY valid JSON: {"name":string,"tagline":string,"heroTitle":string,"heroSubtitle":string,"heroNotice":string,"footerNote":string}`;
+  const res = st.result;
+  return `<div class="row"><div><h2>Edit Academy &amp; Free AI Improver</h2><p class="lede">Edit every part of your Academy — name, tagline, hero banner, Owner payment contacts (WhatsApp, Telegram, Email), default currency (Birr / USD), and footer — or polish any section or course using <strong>Google AI Studio</strong>, <strong>Google Gemini</strong>, <strong>DeepSeek</strong>, or other free AIs. A live restore checkpoint is saved automatically before updates.</p></div>
+    <div class="actions"><button class="btn ghost sm" data-act="tab" data-v="upgrades">Live Upgrades &amp; Rollback Hub</button><button class="btn ghost sm" data-act="dlacademy">Download Academy config (.json)</button></div></div>
+  <form id="facad" class="page">
+    <h3 style="font-size:22px;margin-bottom:8px">1 · Academy Identity, Landing Page &amp; Footer</h3>
+    <div class="two">
+      <div><label class="f" for="ac-name">Academy Name</label><input id="ac-name" value="${esc(a.name)}" maxlength="120" required></div>
+      <div><label class="f" for="ac-cur">Default Course Currency</label><select id="ac-cur"><option value="ETB" ${a.defaultCurrency==='ETB'?'selected':''}>ETB — Ethiopian Birr</option><option value="USD" ${a.defaultCurrency==='USD'?'selected':''}>USD — US Dollar ($)</option></select></div>
+    </div>
+    <label class="f" for="ac-tag">Header Tagline</label><input id="ac-tag" value="${esc(a.tagline)}" maxlength="200">
+    <div class="two">
+      <div><label class="f" for="ac-ht">Catalog Hero Heading</label><input id="ac-ht" value="${esc(a.heroTitle)}" maxlength="120"></div>
+      <div><label class="f" for="ac-hn">Announcement / Welcome Banner <span class="note">(optional)</span></label><input id="ac-hn" value="${esc(a.heroNotice||'')}" maxlength="240" placeholder="e.g. Scholarships &amp; Birr/USD mobile payments now open!"></div>
+    </div>
+    <label class="f" for="ac-hs">Catalog Hero Subtitle</label><textarea id="ac-hs" rows="2" maxlength="500">${esc(a.heroSubtitle)}</textarea>
+    <label class="f" for="ac-ft">Website Footer Text</label><input id="ac-ft" value="${esc(a.footerNote)}" maxlength="240">
+
+    <h3 style="font-size:22px;margin:18px 0 8px">2 · Owner Contact for Learner Payment Proofs</h3>
+    <p class="note">When learners submit a payment code or link during registration or course enrolment, these contacts power 1-click <strong>WhatsApp</strong>, <strong>Telegram</strong>, and <strong>Email</strong> sharing to the Owner.</p>
+    <div class="three">
+      <div><label class="f" for="ac-email">Owner Email</label><input id="ac-email" type="email" value="${esc(a.ownerEmail||'mohammedscho2023@gmail.com')}" maxlength="120"></div>
+      <div><label class="f" for="ac-wa">Owner WhatsApp Number <span class="note">(e.g. +251 9…)</span></label><input id="ac-wa" type="tel" value="${esc(a.ownerWhatsApp||'')}" maxlength="30" placeholder="+251 9…"></div>
+      <div><label class="f" for="ac-tg">Owner Telegram Username or t.me link</label><input id="ac-tg" value="${esc(a.ownerTelegram||'')}" maxlength="80" placeholder="@username or https://t.me/…"></div>
+    </div>
+    <div class="actions" style="margin-top:12px">
+      <button class="btn">Save Academy Changes</button>
+      <button type="button" class="btn ghost sm" data-act="tab" data-v="regs">Telebirr &amp; Payment Methods</button>
+      <button type="button" class="btn ghost sm" data-act="tab" data-v="social">Social Media Profiles</button>
+      <button type="button" class="btn ghost sm" data-act="tab" data-v="depts">Departments</button>
+      <button type="button" class="btn ghost sm" data-act="tab" data-v="langs">Languages &amp; UI Wording</button>
+    </div>
+  </form>
+
+  <section class="builder" style="margin-top:20px" aria-label="Improve Academy with Google AI Studio, Google Gemini and Free AI">
+    <h3>3 · Improve Any Part of Academy with Free AI · Google AI Studio, Google Gemini &amp; DeepSeek</h3>
+    <p style="margin-bottom:10px">Ask built-in <strong>Google Gemini</strong> or your configured provider to rewrite Academy copy or polish any course, OR open <strong>Google AI Studio</strong> / <strong>Google Gemini Web</strong> / <strong>DeepSeek</strong> with your structured prompt auto-copied.</p>
+    <div class="three" style="margin-bottom:10px">
+      <div><label class="f" for="acai-mode" style="color:#fff">What to improve</label><select id="acai-mode" data-acaif="mode"><option value="academy" ${st.mode==='academy'?'selected':''}>Academy Name, Hero, Tagline &amp; Footer</option><option value="course" ${st.mode==='course'?'selected':''}>A Deployed / Draft Course</option></select></div>
+      ${st.mode === 'course' ? `<div><label class="f" for="acai-cid" style="color:#fff">Select Course</label><select id="acai-cid" data-acaif="courseId">${S.courses.map(x => `<option value="${esc(x.id)}" ${st.courseId===x.id?'selected':''}>${esc(x.title.slice(0,60))} (${esc(formatCoursePrice(x))})</option>`).join('')}</select></div>` : '<div></div>'}
+      <div><label class="f" for="acai-prov" style="color:#fff">Server AI Provider</label><select id="acai-prov" data-acaif="provider">${srvList.map(p => `<option value="${esc(p.id)}" ${st.provider===p.id?'selected':''}>${esc(p.name)} ${p.configured ? '✓ Ready' : '(or Free Web)'}</option>`).join('')}</select></div>
+    </div>
+    <label class="f" for="acai-inst" style="color:#fff">Improvement Goal / Instruction</label>
+    <textarea id="acai-inst" data-acaif="instruction" rows="3" placeholder="e.g. Make the Academy hero welcoming for Ethiopian &amp; global learners, clarify mobile payment options in Birr/USD, and sharpen the learning promise.">${esc(st.instruction||'')}</textarea>
+    <div class="actions" style="margin-top:8px;flex-wrap:wrap">
+      <button type="button" class="btn alt ai" data-acai="run" ${st.busy?'disabled':''}>${st.busy ? 'Improving with AI…' : 'Improve Now with Server AI'}</button>
+      <a class="btn ghost sm" style="background:#ffffff18;color:#fff;border-color:#ffffff44" data-acai="web" data-v="aistudio" href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer">Open Google AI Studio ↗</a>
+      <a class="btn ghost sm" style="background:#ffffff18;color:#fff;border-color:#ffffff44" data-acai="web" data-v="gemini" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Open Google Gemini ↗</a>
+      <a class="btn ghost sm" style="background:#ffffff18;color:#fff;border-color:#ffffff44" data-acai="web" data-v="deepseek" href="https://chat.deepseek.com/" target="_blank" rel="noopener noreferrer">Open DeepSeek ↗</a>
+      <button type="button" class="btn ghost sm" style="background:#ffffff18;color:#fff;border-color:#ffffff44" data-acai="copyprompt">Copy JSON Prompt</button>
+    </div>
+    ${st.error ? `<p style="background:#7f1d1d;color:#fecaca;padding:8px 12px;border-radius:8px;margin-top:10px;font-size:14px">${esc(st.error)}</p>` : ''}
+    ${res ? `<div style="margin-top:12px;padding:12px;border-radius:12px;background:#0f172acc;border:1px solid #ffffff33;color:#e2e8f0">
+      <strong>AI Suggestion Ready (${esc(res.provider || st.provider)})</strong>
+      <pre style="white-space:pre-wrap;font-size:13px;background:#020617;padding:10px;border-radius:8px;margin:8px 0;color:#e2e8f0">${esc(JSON.stringify(res.improved, null, 2))}</pre>
+      <div class="actions">
+        <button type="button" class="btn alt sm" data-acai="apply">Apply AI Improvements Live</button>
+        <button type="button" class="btn ghost sm" style="background:#ffffff18;color:#fff;border-color:#ffffff44" data-acai="clear">Discard</button>
+      </div>
+    </div>` : ''}
+    <details style="margin-top:12px;color:#e2e8f0"><summary style="cursor:pointer">Paste JSON from Google AI Studio / Gemini / DeepSeek manually</summary>
+      <label class="f" for="acai-prompt" style="color:#cbd5e1;margin-top:8px">Prompt sent / copied</label>
+      <textarea id="acai-prompt" rows="3" readonly style="font-size:12px">${esc(promptPreview)}</textarea>
+      <label class="f" for="acai-raw" style="color:#fff">Paste AI JSON reply here</label>
+      <textarea id="acai-raw" data-acaif="rawJson" rows="4" placeholder='{"name": "...", "tagline": "...", ...} or {"title": "...", "description": "...", "outcomes": [...]}'>${esc(st.rawJson||'')}</textarea>
+      <div class="actions" style="margin-top:8px"><button type="button" class="btn alt sm" data-acai="parse">Preview &amp; Stage JSON</button></div>
+    </details>
+  </section>`;
 }
 function finishSetup(){
   const drafts = S.courses.filter(c => ['draft','pending'].includes(statusOf(c))).length, rc = (() => { try { return regCfg(); } catch { return {}; } })();
   const unmapped = (S.comps||[]).filter(c => c.status === 'active' && (c.align||[]).some(a => /to map|to confirm/i.test(a.code||''))).length;
   const items = [
-    [!!LOCK.doc && !LOCK.doc.mustChange, 'Admin code changed from the one shared in chat', 'admin'],
+    [!ADMIN_STATE.needsSetup, ADMIN_STATE.envManaged ? 'Admin login secured via server secret (ADMIN_PASSCODE)' : 'Admin login password configured', 'admin'],
     [!drafts, drafts ? `${drafts} course draft${drafts > 1 ? 's' : ''} to review (check Amharic terms), then approve` : 'All course drafts reviewed', 'studio'],
     [!!String(rc.payName||'').trim(), 'telebirr account name added for registration payments', 'regs'],
     [!(S.offers||[]).some(o => /sample/i.test(o.id + ' ' + (o.title||''))), 'Sample offers replaced with your own affiliate links (they stay off until then)', 'revenue'],
@@ -2116,11 +3556,11 @@ function finishSetup(){
     [(S.logs||[]).some(l => l.file === 'full backup'), 'Download a first full backup and store it safely', '']
   ];
   const left = items.filter(x => !x[0]).length;
-  return `<section class="page"><h3 style="font-size:22px">Finish setup ${left ? `<span class="count">${left}</span>` : '✓'}</h3><p class="note">${left ? 'Only you can do these. Everything else is built and running.' : 'Setup is complete.'}</p>
+  return `<section class="page"><h3 style="font-size:22px">Finish setup ${left ? `<span class="count">${left}</span>` : '✓'}</h3><p class="note">${left ? 'Only the Admin can review these items.' : 'Setup is complete.'}</p>
     <ul style="list-style:none;padding-left:0">${items.map(([ok, t, tab]) => `<li style="margin:6px 0">${ok ? '✓' : '○'} ${esc(t)}${!ok ? (tab ? ` <button class="btn ghost sm" data-act="tab" data-v="${tab}">Open</button>` : ' <button class="btn ghost sm" data-act="backup">Download</button>') : ''}</li>`).join('')}</ul></section>`;
 }
 function fullBackup(){
-  const data = {exportedAt:new Date().toISOString(), note:'Long Life Vision Academy backup. Contains learner contact details: store it securely.', courses:S.courses, registrations:S.allRegs, paymentClaims:S.allPay, offers:S.offers, programmes:S.programs, conversions:S.conversions, competencies:S.comps, learnerCompetencyRecords:S.cbeAll, masteryDecisions:S.masteryAll, aiJobs:S.jobs, aiAssets:S.assets, openCourseImports:S.oerItems, research:S.research, proposals:S.proposals, scenarios:S.scenarios, designs:S.designs, settings:{approval:S.levels, monetisation:S.monCfg, registration:S.regCfg, prefs:S.prefs}};
+  const data = {exportedAt:new Date().toISOString(), note:`${acadCfg().name} backup. Contains learner contact details: store it securely.`, academy:S.acad, courses:S.courses, registrations:S.allRegs, paymentClaims:S.allPay, offers:S.offers, programmes:S.programs, conversions:S.conversions, competencies:S.comps, learnerCompetencyRecords:S.cbeAll, masteryDecisions:S.masteryAll, aiJobs:S.jobs, aiAssets:S.assets, openCourseImports:S.oerItems, research:S.research, proposals:S.proposals, scenarios:S.scenarios, designs:S.designs, settings:{approval:S.levels, monetisation:S.monCfg, registration:S.regCfg, prefs:S.prefs}};
   deliver('academy-backup-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(data, null, 2)); logDeploy({file:'full backup', format:'backup', mode:'admin', outcome:'downloaded'});
 }
 
@@ -2328,28 +3768,43 @@ document.addEventListener('click', e => { const b = e.target.closest?.('[data-br
 const SKIN = ['#f1d3b3','#d9a679','#b47a4c','#8d5a36','#6b4226','#4a2d1a'], HAIRC = ['#1b1b1b','#3b2a1d','#6b4a2b','#9b9b9b','#c9a15a'], CLOTH = ['#1f6f8b','#2e8b57','#8e44ad','#c0392b','#34495e','#d68910'];
 function faceSvg(p, id){
   const sk = SKIN[p.skin ?? 3], hc = HAIRC[p.hairc ?? 0], cl = CLOTH[p.cloth ?? 0], h = p.hair || 'short';
-  const hair = {short:`<path d="M58 78 Q60 30 100 28 Q140 30 142 78 Q132 50 100 48 Q68 50 58 78Z" fill="${hc}"/>`, long:`<path d="M52 150 Q46 40 100 28 Q154 40 148 150 L136 150 Q140 70 100 52 Q60 70 64 150Z" fill="${hc}"/>`, curly:`<g fill="${hc}">${[[64,62],[78,44],[98,36],[118,40],[136,58],[60,82],[140,82]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="16"/>`).join('')}</g>`, wrap:`<path d="M54 84 Q52 26 100 24 Q148 26 146 84 Q140 52 100 50 Q60 52 54 84Z" fill="${cl}"/><path d="M140 60 Q160 70 150 96" stroke="${cl}" stroke-width="10" fill="none"/>`, bald:''}[h] || '';
-  return `<svg viewBox="0 0 200 200" width="100%" height="100%" role="img" aria-label="Illustrated presenter" data-face="${esc(id||'')}"><rect width="200" height="200" rx="24" fill="#e9f2f6"/>
-    <path d="M40 200 Q44 150 100 146 Q156 150 160 200Z" fill="${cl}"/><rect x="88" y="124" width="24" height="26" fill="${sk}"/>
-    <g class="fa"><path d="M146 168 L170 140" stroke="${cl}" stroke-width="16" stroke-linecap="round"/><circle cx="173" cy="134" r="9" fill="${sk}"/><path d="M176 127 L184 112" stroke="${sk}" stroke-width="5" stroke-linecap="round"/></g>
-    <g class="fh">${h === 'long' ? hair : ''}<ellipse cx="100" cy="92" rx="42" ry="50" fill="${sk}"/>${h !== 'long' ? hair : ''}
-    <g class="fe"><ellipse cx="84" cy="90" rx="5" ry="6" fill="#222"/><ellipse cx="116" cy="90" rx="5" ry="6" fill="#222"/></g>
-    ${p.glasses ? '<g fill="none" stroke="#333" stroke-width="2.5"><circle cx="84" cy="90" r="12"/><circle cx="116" cy="90" r="12"/><line x1="96" y1="90" x2="104" y2="90"/></g>' : ''}
-    <path d="M78 76 Q84 72 90 76 M110 76 Q116 72 122 76" stroke="${hc === '#9b9b9b' ? '#555' : hc}" stroke-width="3" fill="none"/>
-    <path d="M100 96 Q96 108 102 110" stroke="#00000033" stroke-width="2" fill="none"/>
-    <ellipse class="fm" cx="100" cy="122" rx="11" ry="2.5" fill="#7a2b2b"/></g></svg>`;
+  const uid = String(id || 'pv').replace(/[^a-z0-9]/gi, '');
+  const hair = {short:`<path d="M56 80 Q58 26 100 24 Q142 26 144 80 Q132 48 100 46 Q68 48 56 80Z" fill="${hc}"/>`, long:`<path d="M50 156 Q44 38 100 24 Q156 38 150 156 L136 156 Q140 68 100 50 Q60 68 64 156Z" fill="${hc}"/>`, curly:`<g fill="${hc}">${[[62,62],[76,42],[98,34],[120,38],[138,58],[58,82],[142,82]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="16"/>`).join('')}</g>`, wrap:`<path d="M52 86 Q50 24 100 22 Q150 24 148 86 Q140 50 100 48 Q60 50 52 86Z" fill="${cl}"/><path d="M140 60 Q160 70 150 96" stroke="${cl}" stroke-width="10" fill="none"/>`, bald:''}[h] || '';
+  return `<svg viewBox="0 0 200 200" width="100%" height="100%" role="img" aria-label="Illustrated presenter" data-face="${esc(id||'')}">
+    <defs><radialGradient id="bg-${uid}" cx="50%" cy="35%" r="65%"><stop offset="0%" stop-color="#f2f8fc"/><stop offset="100%" stop-color="#c9dfee"/></radialGradient></defs>
+    <rect width="200" height="200" rx="24" fill="url(#bg-${uid})"/>
+    <circle cx="100" cy="96" r="78" fill="#ffffff55"/>
+    <path d="M34 200 Q40 148 100 144 Q160 148 166 200Z" fill="${cl}"/>
+    <path d="M84 145 L100 166 L116 145" fill="#ffffffdd"/>
+    <rect x="87" y="122" width="26" height="28" rx="8" fill="${sk}"/><rect x="87" y="122" width="26" height="10" fill="#00000018"/>
+    <g class="fa"><path d="M148 170 L172 138" stroke="${cl}" stroke-width="16" stroke-linecap="round"/><circle cx="174" cy="133" r="9" fill="${sk}"/><path d="M177 126 L185 111" stroke="${sk}" stroke-width="5" stroke-linecap="round"/></g>
+    <g class="fh">${h === 'long' ? hair : ''}<ellipse cx="57" cy="94" rx="7" ry="11" fill="${sk}"/><ellipse cx="143" cy="94" rx="7" ry="11" fill="${sk}"/><ellipse cx="100" cy="90" rx="42" ry="50" fill="${sk}"/>${h !== 'long' ? hair : ''}
+    <ellipse cx="74" cy="105" rx="9" ry="5" fill="#d9726833"/><ellipse cx="126" cy="105" rx="9" ry="5" fill="#d9726833"/>
+    <g class="fe">
+      <ellipse cx="83" cy="88" rx="7" ry="6" fill="#fff"/><ellipse cx="117" cy="88" rx="7" ry="6" fill="#fff"/>
+      <circle cx="83" cy="88" r="4.5" fill="#1e293b"/><circle cx="117" cy="88" r="4.5" fill="#1e293b"/>
+      <circle cx="84.5" cy="86.5" r="1.6" fill="#fff"/><circle cx="118.5" cy="86.5" r="1.6" fill="#fff"/>
+    </g>
+    ${p.glasses ? '<g fill="none" stroke="#1e293b" stroke-width="2.4"><circle cx="83" cy="88" r="12.5"/><circle cx="117" cy="88" r="12.5"/><line x1="95.5" y1="88" x2="104.5" y2="88"/></g>' : ''}
+    <path class="fbrow" d="M75 74 Q83 69 91 74 M109 74 Q117 69 125 74" stroke="${hc === '#9b9b9b' ? '#555' : hc}" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <path d="M100 94 Q95 106 102 108" stroke="#00000033" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+    <ellipse class="fm" cx="100" cy="121" rx="11" ry="2.8" fill="#6b1d20"/>
+    <path class="flp" d="M88 120 Q95 116 100 118 Q105 116 112 120" stroke="#9e3b3f" stroke-width="2.2" stroke-linecap="round" fill="none"/></g></svg>`;
 }
 let faceAnim = null;
 function startFace(){
-  cancelAnimationFrame(faceAnim); let blinkAt = performance.now() + 2500;
+  cancelAnimationFrame(faceAnim); let blinkAt = performance.now() + 2200;
   const loop = now => { const box = $('vface'); if (!box || !$('vid').open) return;
-    const speaking = V.playing && (!tts || tts.active()), m = box.querySelector('.fm'), eyes = box.querySelector('.fe'), ring = box.querySelector('.vring');
-    if (m) m.setAttribute('ry', speaking ? (2 + Math.abs(Math.sin(now / 90) * Math.sin(now / 37)) * 9).toFixed(1) : '2.5');
-    if (eyes) { const bl = now > blinkAt && now < blinkAt + 140; eyes.setAttribute('transform', bl ? 'translate(0 90) scale(1 0.1) translate(0 -90)' : ''); if (now > blinkAt + 140) blinkAt = now + 2500 + Math.random() * 3000; }
+    const speaking = V.playing && (!tts || tts.active()), m = box.querySelector('.fm'), eyes = box.querySelector('.fe'), ring = box.querySelector('.vring'), brow = box.querySelector('.fbrow'), lip = box.querySelector('.flp');
+    const open = speaking ? (2.2 + Math.abs(Math.sin(now / 88) * Math.sin(now / 39)) * 8.5) : 2.6;
+    if (m) m.setAttribute('ry', open.toFixed(1));
+    if (lip) lip.setAttribute('transform', speaking ? `translate(0 ${(-open * 0.14).toFixed(2)})` : '');
+    if (brow) brow.setAttribute('transform', speaking ? `translate(0 ${(-1.5 - Math.sin(now / 420) * 1.6).toFixed(2)})` : '');
+    if (eyes) { const bl = now > blinkAt && now < blinkAt + 140; eyes.setAttribute('transform', bl ? 'translate(0 88) scale(1 0.08) translate(0 -88)' : ''); if (now > blinkAt + 140) blinkAt = now + 2200 + Math.random() * 2800; }
     const hd = box.querySelector('.fh'), arm = box.querySelector('.fa');
-    if (hd) hd.setAttribute('transform', speaking ? `rotate(${(Math.sin(now / 650) * 3).toFixed(2)} 100 130) translate(0 ${(Math.sin(now / 300) * 1.2).toFixed(2)})` : '');
-    if (arm) arm.setAttribute('transform', speaking ? `rotate(${(-6 + Math.sin(now / 420) * 14).toFixed(1)} 146 168)` : 'rotate(72 146 168)');
-    if (ring) ring.style.boxShadow = speaking ? `0 0 0 ${3 + Math.round(Math.abs(Math.sin(now / 120)) * 6)}px #f2c14e` : 'none';
+    if (hd) hd.setAttribute('transform', speaking ? `rotate(${(Math.sin(now / 620) * 3.2).toFixed(2)} 100 130) translate(0 ${(Math.sin(now / 280) * 1.4).toFixed(2)})` : `translate(0 ${(Math.sin(now / 1200) * 0.6).toFixed(2)})`);
+    if (arm) arm.setAttribute('transform', speaking ? `rotate(${(-8 + Math.sin(now / 410) * 15).toFixed(1)} 148 170)` : 'rotate(70 148 170)');
+    if (ring) ring.style.boxShadow = speaking ? `0 0 0 ${3 + Math.round(Math.abs(Math.sin(now / 115)) * 7)}px #f2c14e` : 'none';
     faceAnim = requestAnimationFrame(loop); };
   faceAnim = requestAnimationFrame(loop);
 }
@@ -2524,22 +3979,34 @@ async function portraitKit(p){
 function drawPortrait(ctx, kit, x, y, size, o){
   const {img, L, R, M, d} = kit, sc = size / Math.min(img.width, img.height), ox = (img.width - Math.min(img.width, img.height)) / 2, oy = (img.height - Math.min(img.width, img.height)) / 2;
   ctx.save(); ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, size, size, size * 0.08) : ctx.rect(x, y, size, size); ctx.clip();
-  ctx.fillStyle = '#0b2236'; ctx.fillRect(x, y, size, size);
-  const zoom = 1.04 + (o.breath || 0) * 0.012, cx = x + size / 2, cy = y + size * 0.62;
+  const bgG = ctx.createRadialGradient(x + size * 0.5, y + size * 0.35, size * 0.08, x + size * 0.5, y + size * 0.5, size * 0.72);
+  bgG.addColorStop(0, '#184469'); bgG.addColorStop(1, '#081929');
+  ctx.fillStyle = bgG; ctx.fillRect(x, y, size, size);
+  const zoom = 1.04 + (o.breath || 0) * 0.014, cx = x + size / 2, cy = y + size * 0.62;
+  ctx.save();
   ctx.translate(cx, cy + (o.nod || 0)); ctx.rotate((o.head || 0) * Math.PI / 180); ctx.scale(zoom, zoom); ctx.translate(-cx, -cy);
   ctx.translate(x - ox * sc, y - oy * sc); ctx.scale(sc, sc);
   ctx.drawImage(img, 0, 0);
   const open = Math.max(0, Math.min(1, o.open || 0));
-  if (open > 0.02) { // jaw: move the chin region down, then show the mouth opening
-    const jw = d * 1.15, top = M[1] - d * 0.02, h = d * 0.95, drop = open * d * 0.15;
+  if (open > 0.02) { // jaw: move the chin region down, then show the mouth opening cleanly
+    const jw = d * 1.18, top = M[1] - d * 0.02, h = d * 0.96, drop = open * d * 0.16;
     ctx.save(); ctx.beginPath(); ctx.ellipse(M[0], top + h * 0.45, jw / 2, h * 0.62, kit.tilt, 0, 7); ctx.clip();
     ctx.drawImage(img, M[0] - jw / 2, top, jw, h, M[0] - jw / 2, top + drop, jw, h); ctx.restore();
     ctx.save(); ctx.translate(M[0], M[1] + drop * 0.45); ctx.rotate(kit.tilt);
-    const mw = d * 0.24, mh = drop * 0.55 + d * 0.012; ctx.fillStyle = '#2a1010'; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.ellipse(0, 0, mw, mh, 0, 0, 7); ctx.fill();
-    ctx.globalAlpha = 0.35; ctx.fillStyle = '#e8e0d8'; ctx.fillRect(-mw * 0.6, -mh, mw * 1.2, mh * 0.35); ctx.restore();
+    const mw = d * 0.25, mh = drop * 0.58 + d * 0.014;
+    ctx.fillStyle = '#250c0d'; ctx.globalAlpha = 0.88; ctx.beginPath(); ctx.ellipse(0, 0, mw, mh, 0, 0, 7); ctx.fill();
+    ctx.globalAlpha = 0.42; ctx.fillStyle = '#f2eae2'; ctx.fillRect(-mw * 0.58, -mh * 0.88, mw * 1.16, mh * 0.34);
+    ctx.globalAlpha = 0.55; ctx.fillStyle = kit.lip || '#9e4b4f'; ctx.beginPath(); ctx.ellipse(0, mh * 0.72, mw * 0.92, mh * 0.26, 0, 0, 7); ctx.fill();
+    ctx.restore();
   }
   if (o.blink) for (const [E, col] of [[L, kit.lid[0]], [R, kit.lid[1]]]) { ctx.save(); ctx.translate(E[0], E[1]); ctx.rotate(kit.tilt); const g = ctx.createRadialGradient(0, 0, d * 0.05, 0, 0, d * 0.24); g.addColorStop(0, col); g.addColorStop(0.75, col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, d * 0.24, d * 0.15, 0, 0, 7); ctx.fill();
-    ctx.strokeStyle = 'rgba(40,20,10,.55)'; ctx.lineWidth = d * 0.018; ctx.beginPath(); ctx.moveTo(-d * 0.15, d * 0.01); ctx.quadraticCurveTo(0, d * 0.05, d * 0.15, d * 0.01); ctx.stroke(); ctx.restore(); }
+    ctx.strokeStyle = 'rgba(40,20,10,.6)'; ctx.lineWidth = d * 0.02; ctx.beginPath(); ctx.moveTo(-d * 0.16, d * 0.01); ctx.quadraticCurveTo(0, d * 0.055, d * 0.16, d * 0.01); ctx.stroke(); ctx.restore(); }
+  ctx.restore();
+  if ((o.open || 0) > 0.05) {
+    ctx.strokeStyle = `rgba(242,193,78,${Math.min(0.85, 0.3 + o.open * 0.6).toFixed(2)})`;
+    ctx.lineWidth = Math.max(3, size * 0.022);
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x + 2, y + 2, size - 4, size - 4, size * 0.075) : ctx.rect(x + 2, y + 2, size - 4, size - 4); ctx.stroke();
+  }
   ctx.restore();
 }
 /* natural motion: speech-like jaw rhythm with syllables and pauses, slow head turns, nods on stresses, breathing, random blinks */
@@ -2552,9 +4019,9 @@ function teacherMotion(t, speaking, seed){
 /* lesson player hook */
 async function mountPortrait(el, p){
   const kit = await portraitKit(p); if (!kit) return;
-  const cv = document.createElement('canvas'); cv.width = cv.height = 440; cv.style.cssText = 'width:100%;aspect-ratio:1;border-radius:8%;display:block'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', (p.name || 'Teacher') + ', animated portrait');
+  const cv = document.createElement('canvas'); cv.width = cv.height = 480; cv.style.cssText = 'width:100%;aspect-ratio:1;border-radius:8%;display:block'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', (p.name || 'Teacher') + ', animated portrait');
   el.prepend(cv); const ctx = cv.getContext('2d'), t0 = performance.now(), seed = Math.random() * 10;
-  const loop = now => { if (!cv.isConnected || !$('vid').open) return; const speaking = V.playing && (!tts || tts.active()); drawPortrait(ctx, kit, 0, 0, 440, teacherMotion((now - t0) / 1000, speaking, seed)); requestAnimationFrame(loop); };
+  const loop = now => { if (!cv.isConnected || !$('vid').open) return; const speaking = V.playing && (!tts || tts.active()); drawPortrait(ctx, kit, 0, 0, 480, teacherMotion((now - t0) / 1000, speaking, seed)); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
 }
 /* editor: upload, mark eyes + mouth, preview */
@@ -2647,6 +4114,7 @@ function pptTextBox(id, name, x, y, w, h, paras, opt){
   return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${xmlEsc(name)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${Math.round(x * EMU)}" y="${Math.round(y * EMU)}"/><a:ext cx="${Math.round(w * EMU)}" cy="${Math.round(h * EMU)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="${o.anchor || 't'}"><a:normAutofit/></a:bodyPr><a:lstStyle/>${body}</p:txBody></p:sp>`;
 }
 const pptRect = (id, x, y, w, h, color) => `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Shape ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${Math.round(x * EMU)}" y="${Math.round(y * EMU)}"/><a:ext cx="${Math.round(w * EMU)}" cy="${Math.round(h * EMU)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>`;
+const pptShape = (id, prst, x, y, w, h, color) => `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Icon ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${Math.round(x * EMU)}" y="${Math.round(y * EMU)}"/><a:ext cx="${Math.round(w * EMU)}" cy="${Math.round(h * EMU)}"/></a:xfrm><a:prstGeom prst="${prst || 'roundRect'}"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>`;
 const pptPic = (id, rid, x, y, w, h, descr) => `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Picture ${id}" descr="${xmlEsc(descr)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${Math.round(x * EMU)}" y="${Math.round(y * EMU)}"/><a:ext cx="${Math.round(w * EMU)}" cy="${Math.round(h * EMU)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
 /* PowerPoint animation: each bullet fades in on click (classic presenter build) */
 function pptBuild(spid, n){ let id = 3; const tg = i => `<p:tgtEl><p:spTgt spid="${spid}"><p:txEl><p:pRg st="${i}" end="${i}"/></p:txEl></p:spTgt></p:tgtEl>`;
@@ -2659,16 +4127,38 @@ function buildPptx(deck){
   const sld = (bg, tree, nb = 0) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld ${NS_A}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="${bg}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${tree}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr><p:transition spd="med"><p:fade/></p:transition>${nb ? pptBuild(6, nb) : ''}</p:sld>`;
   const slideXml = [], slideRels = [];
   // title slide
-  slideXml.push(sld(T.dark, pptRect(2, 0, 0, 1280, 720, T.dark) + pptRect(3, 80, 300, 120, 8, T.accent) + pptTextBox(4, 'Title', 80, 160, 1100, 140, [{text:deck.title}], {size:4800, bold:true, color:'FFFFFF', anchor:'b', font:'Georgia'}) + pptTextBox(5, 'Subtitle', 80, 330, 1100, 120, [{text:deck.subtitle || ''}], {size:2200, color:'D6E4F0'}) + pptTextBox(6, 'Footer', 80, 640, 1100, 40, [{text:(deck.org || 'Long Life Vision Academy') + (deck.ai ? ' · AI-assisted, reviewed by the author' : '')}], {size:1200, color:'9FB6C8'})));
+  slideXml.push(sld(T.dark,
+    pptRect(2, 0, 0, 1280, 720, T.dark) +
+    pptRect(11, 0, 0, 1280, 12, T.accent) +
+    pptShape(12, 'ellipse', 1020, 70, 190, 190, T.accent) +
+    pptShape(13, 'diamond', 1065, 115, 100, 100, T.dark) +
+    pptRect(3, 80, 300, 140, 8, T.accent) +
+    pptTextBox(14, 'Kicker', 80, 106, 860, 36, [{text:(deck.org || 'LONG LIFE VISION ACADEMY').toUpperCase()}], {size:1400, bold:true, color:T.accent}) +
+    pptTextBox(4, 'Title', 80, 155, 920, 140, [{text:deck.title}], {size:4600, bold:true, color:'FFFFFF', anchor:'b', font:'Georgia'}) +
+    pptTextBox(5, 'Subtitle', 80, 330, 1080, 130, [{text:deck.subtitle || ''}], {size:2200, color:'D6E4F0'}) +
+    pptTextBox(6, 'Footer', 80, 640, 1100, 40, [{text:(deck.org || 'Long Life Vision Academy') + (deck.ai ? ' · AI-assisted presentation, reviewed by instructor' : ' · Structured learning deck')}], {size:1200, color:'9FB6C8'})));
   slideRels.push([]);
-  slides.forEach((s, i) => { const rel = [], img = s.png; let tree = pptRect(2, 0, 0, 1280, 720, T.bg) + pptRect(3, 0, 0, 16, 720, T.accent) + pptTextBox(4, 'Title', 64, 40, 1150, 90, [{text:s.title}], {size:3200, bold:true, color:T.dark, anchor:'b', font:'Georgia'}) + pptRect(5, 64, 140, 80, 5, T.accent);
+  const iconPrst = (t, i) => /quiz|check|test/i.test(t) ? 'star5' : /example|case|activity|practice/i.test(t) ? 'diamond' : /summary|recap|key/i.test(t) ? 'hexagon' : ['roundRect', 'ellipse', 'hexagon', 'diamond'][i % 4];
+  slides.forEach((s, i) => {
+    const rel = [], img = s.png;
+    const badge = iconPrst(s.title + ' ' + (s.kicker || ''), i);
+    let tree =
+      pptRect(2, 0, 0, 1280, 720, T.bg) +
+      pptRect(11, 0, 0, 1280, 10, T.dark) +
+      pptRect(3, 0, 10, 16, 710, T.accent) +
+      pptShape(12, badge, 64, 34, 28, 28, T.accent) +
+      pptTextBox(13, 'Kicker', 102, 34, 1080, 30, [{text:String(s.kicker || `SLIDE ${i + 1} · LESSON OVERVIEW`).toUpperCase()}], {size:1300, bold:true, color:T.sub}) +
+      pptTextBox(4, 'Title', 64, 68, 1150, 78, [{text:s.title}], {size:3000, bold:true, color:T.dark, anchor:'b', font:'Georgia'}) +
+      pptRect(5, 64, 152, 92, 5, T.accent);
     const bul = (s.bullets || []).slice(0, 7).map(b => ({text:b, bullet:true}));
     if (img) { media.push(img.bytes); rel.push(['rId2', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image', `../media/image${media.length}.png`]);
-      const bw = 560, ih = Math.min(470, bw * img.h / img.w), iw = ih * img.w / img.h;
-      tree += pptTextBox(6, 'Body', 64, 175, 560, 470, bul, {size:bul.length > 5 ? 1800 : 2000, color:T.text, bulletColor:T.accent}) + pptRect(7, 660, 175, 560, 470, T.soft) + pptPic(8, 'rId2', 660 + (560 - iw) / 2, 175 + (470 - ih) / 2, iw, ih, s.alt || s.title); }
-    else tree += pptTextBox(6, 'Body', 64, 175, 1150, 470, bul, {size:bul.length > 5 ? 2000 : 2400, color:T.text, bulletColor:T.accent});
-    tree += pptTextBox(9, 'Footer', 64, 670, 900, 30, [{text:deck.title}], {size:1100, color:T.sub}) + pptTextBox(10, 'Number', 1080, 670, 136, 30, [{text:String(i + 2), align:'r'}], {size:1100, color:T.sub});
-    slideXml.push(sld(T.bg, tree, bul.length)); slideRels.push(rel); });
+      const bw = 560, ih = Math.min(440, bw * img.h / img.w), iw = ih * img.w / img.h;
+      tree += pptTextBox(6, 'Body', 64, 178, 560, 440, bul, {size:bul.length > 5 ? 1800 : 2000, color:T.text, bulletColor:T.accent}) + pptShape(7, 'roundRect', 660, 178, 560, 440, T.soft) + pptPic(8, 'rId2', 660 + (560 - iw) / 2, 178 + (440 - ih) / 2, iw, ih, s.alt || s.title); }
+    else tree += pptTextBox(6, 'Body', 64, 178, 1150, 440, bul, {size:bul.length > 5 ? 2000 : 2400, color:T.text, bulletColor:T.accent});
+    if (s.notes) tree += pptShape(14, 'roundRect', 64, 618, 1152, 42, T.soft) + pptTextBox(15, 'Cue', 78, 623, 1124, 34, [{text:'Narrator cue: ' + String(s.notes).slice(0, 145)}], {size:1200, color:T.sub});
+    tree += pptTextBox(9, 'Footer', 64, 674, 900, 30, [{text:deck.title}], {size:1100, color:T.sub}) + pptTextBox(10, 'Number', 1080, 674, 136, 30, [{text:String(i + 2), align:'r'}], {size:1100, color:T.sub});
+    slideXml.push(sld(T.bg, tree, bul.length)); slideRels.push(rel);
+  });
   const n = slideXml.length;
   files.push({name:'[Content_Types].xml', data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>${slideXml.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('')}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>`});
   files.push({name:'_rels/.rels', data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>`});
@@ -2698,7 +4188,11 @@ Exactly ${n} content slides: open with why it matters, build ideas in a logical 
 }
 function deckFromCourse(c){
   const ls = lessonsOf(c).filter(l => l.kind !== 'package');
-  return {title:c.title, subtitle:c.description || '', ai:false, slides:[{title:'What you will be able to do', bullets:(c.outcomes||[]).slice(0, 6)}, ...ls.map(l => ({title:l.title, bullets:(l.points?.length ? l.points : String(l.content||'').split(/(?<=[.!?])\s+/).slice(0, 4)).slice(0, 6), notes:l.objective || ''})), {title:'Check your understanding', bullets:ls.flatMap(l => (l.quiz||[]).slice(0, 1).map(q => q.prompt)).slice(0, 5)}].filter(s => s.bullets.length)};
+  return {title:c.title, subtitle:c.description || '', ai:false, slides:[
+    {kicker:'Course outcomes', title:'What you will be able to do', bullets:(c.outcomes||[]).slice(0, 6)},
+    ...ls.map((l, idx) => ({kicker:l.module || `Lesson ${idx + 1}`, title:l.title, bullets:(l.points?.length ? l.points : String(l.content||'').split(/(?<=[.!?])\s+/).slice(0, 4)).slice(0, 6), notes:l.objective || ''})),
+    {kicker:'Assessment', title:'Check your understanding', bullets:ls.flatMap(l => (l.quiz||[]).slice(0, 1).map(q => q.prompt)).slice(0, 5)}
+  ].filter(s => s.bullets.length)};
 }
 function wsDeckView(){
   const d = WS.deck, cs = S.courses.filter(c => ['published','draft','pending'].includes(statusOf(c)));
@@ -3024,11 +4518,11 @@ function founderPhoto(f, size){ return f.photo ? `<img src="${esc(f.photo)}" alt
 function founderBanner(){ const f = founder(); const am = S.lang === 'am' && f.visionAm;
   return `<section class="page" style="display:flex;gap:16px;align-items:center;margin-bottom:14px">${founderPhoto(f, 64)}<div><p class="note" style="margin:0">Founded by <strong>${esc(f.name)}</strong></p><p style="margin:4px 0">${esc(am ? f.visionAm : f.vision)}</p><button class="link" data-act="tab" data-v="about">About the founder →</button></div></section>`; }
 function aboutView(){
-  const f = founder(), am = S.lang === 'am';
+  const f = founder(), am = S.lang === 'am', ac = acadCfg();
   return `<div class="row"><div><h2>About the founder</h2></div><div class="actions"><button class="btn ${am ? 'ghost' : ''} sm" data-act="flang" data-v="en">English</button><button class="btn ${am ? '' : 'ghost'} sm" data-act="flang" data-v="am">አማርኛ</button></div></div>
   <section class="page" style="display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap">${founderPhoto(f, 140)}<div style="flex:1;min-width:260px"><h3 style="font-size:28px;margin:0">${esc(f.name)}</h3><p class="note">${esc(f.title)} · ${esc(f.role)}</p>
     <h4>${am ? 'ራዕይ' : 'Vision'}</h4><p>${esc(am ? (f.visionAm || f.vision) : f.vision)}</p><h4>${am ? 'ስለ መሥራቹ' : 'Biography'}</h4><p>${esc(am ? (f.bioAm || f.bioEn) : f.bioEn)}</p>${am && !f.bioAm ? '<p class="note">The Amharic version is being prepared.</p>' : ''}
-    ${/^https:\/\//.test(f.linkedin) ? `<p><a href="${esc(f.linkedin)}" target="_blank" rel="noopener">LinkedIn profile ↗</a></p>` : ''}<p class="note">${esc(f.name)} signs every Long Life Vision Academy certificate.</p></div></section>`;
+    ${/^https:\/\//.test(f.linkedin) ? `<p><a href="${esc(f.linkedin)}" target="_blank" rel="noopener">LinkedIn profile ↗</a></p>` : ''}<p class="note">${esc(f.name)} signs every ${esc(ac.name)} certificate.</p></div></section>`;
 }
 function founderEditor(f){
   return `<details class="lesson-ed"><summary>Edit the founder page (owner)</summary>
@@ -3040,20 +4534,25 @@ function founderEditor(f){
     <label class="f" for="fd-bioam">Biography (Amharic)</label><textarea id="fd-bioam" rows="5">${esc(f.bioAm)}</textarea>
     ${AI() ? '<button class="btn ghost sm ai" data-act="fdtrans">Draft the Amharic with AI (check it before saving)</button>' : ''}
     <div class="two"><div><label class="f" for="fd-li">LinkedIn link</label><input id="fd-li" value="${esc(f.linkedin)}"></div><div><label class="f" for="fd-photo">Photo</label><input type="file" id="fd-photo" accept="image/*"></div></div>
-    <div class="actions" style="margin-top:8px"><button class="btn sm" data-act="fdsave">Save founder page</button></div>
+    <div class="actions" style="margin-top:8px"><button class="btn sm" data-act="fdsave">Save founder page</button><button type="button" class="btn ghost sm" data-act="tab" data-v="teach">Draw Founder Signature Online ↗</button></div>
     ${(f.history||[]).length ? `<details><summary class="note">Version history (${f.history.length})</summary><ul class="note">${f.history.slice().reverse().map((h, i) => `<li>${esc(new Date(h.at).toLocaleString())} — ${esc(h.name)} <button class="link" data-act="fdrestore" data-v="${f.history.length - 1 - i}">Restore</button></li>`).join('')}</ul></details>` : ''}</details>`;
 }
-/* ---------- Payments (Pillar 2) ---------- */
+/* ---------- Payments (Pillar 2 — All Birr & USD channels ready) ---------- */
 const PAY_DEFAULTS = [
-  {id:'telebirr', name:'telebirr', kind:'mobile'}, {id:'cbebirr', name:'CBE Birr', kind:'mobile'}, {id:'cbemobile', name:'CBE Mobile Banking', kind:'bank'}, {id:'amole', name:'Amole (Dashen)', kind:'mobile'},
-  {id:'mpesa', name:'M-PESA Ethiopia', kind:'mobile'}, {id:'awash', name:'Awash Bank transfer', kind:'bank'}, {id:'dashen', name:'Dashen Bank transfer', kind:'bank'}, {id:'boa', name:'Bank of Abyssinia transfer', kind:'bank'},
-  {id:'chapa', name:'Chapa (cards & wallets)', kind:'link'}, {id:'flutterwave', name:'Flutterwave (cards, international)', kind:'link'}, {id:'paypal', name:'PayPal (international)', kind:'link'}];
+  {id:'telebirr', name:'telebirr (ETB)', kind:'mobile'}, {id:'cbebirr', name:'CBE Birr (ETB)', kind:'mobile'}, {id:'cbemobile', name:'CBE Mobile Banking (ETB)', kind:'bank'}, {id:'amole', name:'Amole / Dashen (ETB)', kind:'mobile'},
+  {id:'mpesa', name:'M-PESA Ethiopia (ETB)', kind:'mobile'}, {id:'awash', name:'Awash Bank Transfer (ETB)', kind:'bank'}, {id:'dashen', name:'Dashen Bank Transfer (ETB)', kind:'bank'}, {id:'boa', name:'Bank of Abyssinia (ETB)', kind:'bank'},
+  {id:'chapa', name:'Chapa (Birr & Cards)', kind:'link'}, {id:'flutterwave', name:'Flutterwave (USD & Int’l Cards)', kind:'link'}, {id:'paypal', name:'PayPal (USD / Global)', kind:'link'}];
 function payMethods(){ const cfg = S.paycfg?.methods || {}, rc = regCfg();
   return PAY_DEFAULTS.map(d => { const m = {...d, account:'', holder:'', note:'', link:'', enabled:false, ...(cfg[d.id] || {})}; if (d.id === 'telebirr' && !cfg.telebirr && rc.telebirr) Object.assign(m, {account:rc.telebirr, holder:rc.payName || '', enabled:true}); return m; }); }
-const enabledPay = () => payMethods().filter(m => m.enabled && (m.kind === 'link' ? /^https:\/\//.test(m.link) : m.account));
+const enabledPay = () => payMethods().filter(m => m.enabled);
 function payMethodsBlock(c){
   const ms = enabledPay(); if (!ms.length) return '';
-  return `<div class="side-box" style="margin-top:10px"><strong>How to pay ${esc(c.price || 'the course fee')}</strong><ul style="padding-left:18px;margin:6px 0">${ms.map(m => `<li><strong>${esc(m.name)}</strong>: ${m.kind === 'link' ? `<a href="${esc(m.link)}" target="_blank" rel="noopener">pay online ↗</a>` : `send to <strong>${esc(m.account)}</strong>${m.holder ? ' (' + esc(m.holder) + ')' : ''}`}${m.note ? ` <span class="note">— ${esc(m.note)}</span>` : ''}</li>`).join('')}</ul><span class="note">Then report the payment below with its reference. Card details are never entered in the Academy.</span></div>`;
+  return `<div class="side-box" style="margin-top:10px"><strong>Accepted Payment Methods (${esc(formatCoursePrice(c) || 'ETB / USD')})</strong><ul style="padding-left:18px;margin:6px 0">${ms.map(m => {
+    const dest = m.kind === 'link'
+      ? (/^https:\/\//.test(m.link) ? `<a href="${esc(m.link)}" target="_blank" rel="noopener noreferrer">pay online ↗</a>` : `<span class="note">Pay via ${esc(m.name)} and enter payment code or receipt link below</span>`)
+      : (m.account ? `send to <strong>${esc(m.account)}</strong>${m.holder ? ' (' + esc(m.holder) + ')' : ''}` : `<span class="note">Enter your ${esc(m.name)} reference code or receipt link below</span>`);
+    return `<li><strong>${esc(m.name)}</strong>: ${dest}${m.note ? ` <span class="note">— ${esc(m.note)}</span>` : ''}</li>`;
+  }).join('')}</ul><span class="note">Submit your payment code or link below, or share it directly with Owner (${esc(acadCfg().ownerEmail || 'mohammedscho2023@gmail.com')}) via LinkedIn, WhatsApp, Telegram, or Email.</span></div>`;
 }
 async function proofImage(file){ const img = await vsImage(URL.createObjectURL(file)); if (!img) throw new Error('Could not read that image'); const s = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); let q = 0.6, u = c.toDataURL('image/jpeg', q); while (u.length > 110000 && q > 0.25) { q -= 0.1; u = c.toDataURL('image/jpeg', q); } if (u.length > 140000) throw new Error('That image is too large'); return u; }
 function receiptHtml(x, uid){
@@ -3065,10 +4564,10 @@ function receiptHtml(x, uid){
 function myReceipts(){ const ok = (S.payclaims||[]).filter(x => x.status === 'approved'); return ok.length ? `<section class="page"><h3 style="font-size:20px">Payment receipts</h3>${ok.map(x => `<div class="item" style="display:flex;justify-content:space-between;gap:8px;margin:4px 0"><span>${esc(course(x.cid)?.title || x.cid)} · ${esc(new Date(x.decidedAt || x.at).toLocaleDateString())}</span><button class="btn ghost sm" data-act="rcpt" data-v="${x.at}">Download receipt</button></div>`).join('')}</section>` : ''; }
 function payAdmin(){
   const ms = payMethods();
-  return `<section class="page"><h3 style="font-size:22px">Payment methods</h3><p class="note">Switch on the ways learners can pay. Mobile money and bank transfers are confirmed by hand from the reference and proof; online methods use your own payment link. The Academy never stores card numbers.</p>
+  return `<section class="page"><div class="row" style="margin:0 0 8px"><div><h3 style="font-size:22px;margin:0">Payment methods (All Birr &amp; USD Channels)</h3><p class="note" style="margin:4px 0 0">All 11 local Ethiopian (ETB) and international (USD) payment channels are supported. Add your account numbers or online payment links below.</p></div>${S.owner ? '<button type="button" class="btn ghost sm" data-act="pmall">Enable All 11 Channels</button>' : ''}</div>
     <div class="scroll"><table class="stack"><thead><tr><th>On</th><th>Method</th><th>Account / phone, or payment link</th><th>Account holder</th><th>Note for learners</th></tr></thead><tbody>${ms.map(m => `<tr><td><input type="checkbox" id="pm-on-${m.id}" ${m.enabled ? 'checked' : ''} aria-label="Use ${esc(m.name)}"></td><td>${esc(m.name)}</td><td><input id="pm-acc-${m.id}" value="${esc(m.kind === 'link' ? m.link : m.account)}" placeholder="${m.kind === 'link' ? 'https://…' : m.kind === 'bank' ? 'Account number' : '+251 9…'}"></td><td>${m.kind === 'link' ? '' : `<input id="pm-hold-${m.id}" value="${esc(m.holder)}">`}</td><td><input id="pm-note-${m.id}" value="${esc(m.note)}" placeholder="e.g. include your name"></td></tr>`).join('')}</tbody></table></div>
     <div class="actions"><button class="btn sm" data-act="pmsave" ${S.owner ? '' : 'disabled'}>Save payment methods</button>${S.owner ? '' : '<span class="note">Owner only.</span>'}</div>
-    <p class="note">Before switching on a gateway, confirm your merchant account with the provider; availability for Ethiopian merchants changes.</p></section>`;
+    <p class="note">Before switching on a gateway, confirm your merchant account with the provider; learners can also share payment codes and receipt links directly to the Owner.</p></section>`;
 }
 /* ---------- Age-adaptive registration (Pillar 1) ---------- */
 const AGE_BANDS = {u6:'Under 6 (a parent or guardian registers)', '6to12':'6–12 (with a parent or guardian)', '13to17':'13–17 (with a parent’s or guardian’s consent)', adult:'18 or older'};
@@ -3081,12 +4580,19 @@ function ageFields(f){
 /* ---------- Admin roles (Pillar 3) ---------- */
 const ROLES = {
   super:{n:'Super admin (Full Control)', tabs:null},
-  instructor:{n:'Approved instructor (Studio & teaching only)', tabs:['admin','studio','books','design','questions','inbox','teach','vroom','vdesign','aiedit','factory','global','tools','prompts','about']},
-  content:{n:'Content admin', tabs:['admin','books','teach','vroom','factory','global','langs','depts','aiedit','vdesign','sysmap','workspace','comps','aistudio','questions','studio','design','approvals','autopilot','tools','prompts','analytics','insights','about']},
+  instructor:{n:'Approved instructor (Studio, teaching & feature preview)', tabs:['admin','upgrades','studio','books','design','questions','inbox','teach','vroom','vdesign','aiedit','factory','global','tools','prompts','about']},
+  content:{n:'Content admin (Live features, courses & AI)', tabs:['admin','upgrades','academy','books','teach','vroom','factory','global','langs','depts','aiedit','vdesign','sysmap','workspace','comps','aistudio','questions','studio','design','approvals','autopilot','tools','prompts','analytics','insights','about']},
   finance:{n:'Finance admin', tabs:['admin','regs','revenue','reports','about','insights']},
   support:{n:'Support admin', tabs:['admin','regs','questions','inbox','analytics','insights','about']}
 };
-const myRole = () => S.isOwner ? 'super' : (S.rolescfg?.[S.uid]?.role || 'instructor');
+const myRole = () => {
+  if (S.isOwner || ADMIN_STATE.authenticated) return 'super';
+  const assigned = S.rolescfg?.[S.uid]?.role;
+  if (assigned && ROLES[assigned]) return assigned;
+  if (S.myReg?.role === 'instructor' && S.myReg?.status === 'approved') return 'instructor';
+  return 'learner';
+};
+const isTeamMember = () => !!S.uid && !['learner-1','applicant-1','instructor-1'].includes(S.uid) && (!!S.rolescfg?.[S.uid]?.role || (S.myReg?.role === 'instructor' && S.myReg?.status === 'approved')) && !!ROLES[myRole()];
 function rolesAdmin(){
   const known = [...new Set([...(S.logs||[]).map(l => l.by), ...(S.allRegs||[]).filter(r => r.role === 'instructor' && r.status === 'approved').map(r => r.id), ...Object.keys(S.rolescfg || {})].filter(Boolean))].filter(id => id !== S.uid && id !== 'owner-1'); wantNames(known);
   return `<section class="page"><h3 style="font-size:22px">Admin &amp; Instructor roles</h3><p class="note">The Owner controls every Academy governance feature under Admin Control. Approved instructors only see their teaching and course-drafting tools unless you assign them an additional admin role below.</p>
@@ -3159,6 +4665,9 @@ document.addEventListener('click', async e => { const t = e.target.closest?.('[d
       const next = {name:$('fd-name').value.trim() || f.name, title:$('fd-title').value.trim(), role:$('fd-role').value.trim(), vision:$('fd-vision').value.trim(), bioEn:$('fd-bio').value.trim(), visionAm:$('fd-visionam').value.trim(), bioAm:$('fd-bioam').value.trim(), linkedin:li, photo:S.fdPhoto || f.photo || ''};
       const {history, ...prev} = f; await db.doc('config/founder').set({...next, history:[...(history||[]), {...prev, photo:prev.photo ? '(photo)' : '', at:Date.now()}].slice(-10)}); S.fdPhoto = null; logDeploy({file:'Founder page', format:'about', mode:'config', outcome:'saved'}); toast('Founder page saved.'); }
     else if (a === 'fdrestore' && S.owner) { const f = founder(), h = f.history[+v]; if (!h || !confirm2('fdr' + v, 'Tap Restore again to bring back that version.')) return; const {at, ...rest} = h; await db.doc('config/founder').set({...f, ...rest, photo:rest.photo === '(photo)' ? f.photo : rest.photo, history:f.history}); toast('Restored.'); }
+    else if (a === 'pmall' && S.owner) { const methods = {}; for (const m of payMethods()) { const acc = ($('pm-acc-' + m.id)?.value || '').trim();
+        methods[m.id] = {enabled:true, ...(m.kind === 'link' ? {link:acc} : {account:acc.slice(0, 40), holder:($('pm-hold-' + m.id)?.value || '').trim().slice(0, 80)}), note:($('pm-note-' + m.id)?.value || '').trim().slice(0, 120)}; }
+      await db.doc('config/pay').set({methods}); toast('All 11 payment channels enabled.'); }
     else if (a === 'pmsave' && S.owner) { const methods = {}; for (const m of payMethods()) { const acc = $('pm-acc-' + m.id).value.trim(); if (m.kind === 'link' && acc && !/^https:\/\//.test(acc)) return toast(`${m.name}: the link must start with https://`, true);
         methods[m.id] = {enabled:$('pm-on-' + m.id).checked, ...(m.kind === 'link' ? {link:acc} : {account:acc.slice(0, 40), holder:($('pm-hold-' + m.id)?.value || '').trim().slice(0, 80)}), note:$('pm-note-' + m.id).value.trim().slice(0, 120)}; }
       await db.doc('config/pay').set({methods}); logDeploy({file:'Payment methods', format:'settings', mode:'config', outcome:Object.values(methods).filter(m => m.enabled).length + ' on'}); toast('Payment methods saved.'); }
@@ -3169,19 +4678,56 @@ document.addEventListener('click', async e => { const t = e.target.closest?.('[d
   } catch (er) { toast(er?.message || 'Something went wrong', true); }
 });
 
-/* ===================== Completion rules, external media, founder-signed certificate ===================== */
+/* ===================== Completion rules, external media, founder-signed certificate & online signature pad ===================== */
 const LRN_DEFAULT = {strict:true, needReflection:true, needMedia:true, needCourseMedia:false, present:true};
 const lrnCfg = () => ({...LRN_DEFAULT, ...(S.lrncfg || {})});
-const CERT_DEFAULT = {name:'Mohammed Tura', title:'Founder, Long Life Vision Academy', creds:'MBA (Project Management) · MA (Educational Leadership)', sig:''};
+const CERT_DEFAULT = {name:'Mohammed Tura', title:'Founder, Long Life Vision Academy', creds:'MBA (Project Management) · MA (Educational Leadership)', sig:'', seal:true};
 const certCfg = () => ({...CERT_DEFAULT, ...(S.certcfg || {})});
 const isMediaUrl = u => /^https:\/\/\S+$/.test(String(u||'').trim()) || /^\/_blob\/[\w.-]+$/.test(String(u||'').trim());
 const AUDIO_RX = /\.(mp3|m4a|ogg|oga|wav|aac|opus)(\?|#|$)/i, VIDEO_RX = /\.(mp4|webm|ogv|mov)(\?|#|$)/i;
-function seqLocked(c, p, i){ if (!lrnCfg().strict || S.staff || !p || i <= 0) return false; const ls = lessonsOf(c); return ls.slice(0, i).some(x => !(p.completed||[]).includes(x.id)); }
+function parseExternalVideo(raw){
+  const u = String(raw || '').trim();
+  if (!isMediaUrl(u)) return null;
+  if (/^\/_blob\/[\w.-]+$/.test(u) || VIDEO_RX.test(u)) return { provider: 'Direct Video', embedUrl: u, direct: true };
+  try {
+    const parsed = new URL(u);
+    const h = parsed.hostname.replace(/^www\./, '').toLowerCase();
+    if (h === 'youtu.be') {
+      const id = parsed.pathname.split('/').filter(Boolean)[0];
+      if (id && /^[\w-]{6,20}$/.test(id)) return { provider: 'YouTube', embedUrl: `https://www.youtube-nocookie.com/embed/${id}?rel=0`, direct: false };
+    }
+    if (h.endsWith('youtube.com')) {
+      const vId = parsed.searchParams.get('v') || (parsed.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]{6,20})/)?.[1] || '');
+      if (vId && /^[\w-]{6,20}$/.test(vId)) return { provider: 'YouTube', embedUrl: `https://www.youtube-nocookie.com/embed/${vId}?rel=0`, direct: false };
+    }
+    if (h === 'vimeo.com' || h === 'player.vimeo.com') {
+      const m = parsed.pathname.match(/\/(?:video\/)?(\d{5,14})/);
+      if (m) return { provider: 'Vimeo', embedUrl: `https://player.vimeo.com/video/${m[1]}`, direct: false };
+    }
+    if (h.endsWith('loom.com')) {
+      const m = parsed.pathname.match(/\/(?:share|embed)\/([a-f0-9]{16,40})/i);
+      if (m) return { provider: 'Loom', embedUrl: `https://www.loom.com/embed/${m[1]}`, direct: false };
+    }
+    if (h === 'drive.google.com') {
+      const m = parsed.pathname.match(/\/file\/d\/([\w-]{10,60})/) || [null, parsed.searchParams.get('id') || ''];
+      if (m[1]) return { provider: 'Google Drive', embedUrl: `https://drive.google.com/file/d/${m[1]}/preview`, direct: false };
+    }
+    return { provider: h || 'External Video', embedUrl: '', direct: false };
+  } catch {
+    return { provider: 'External Video', embedUrl: '', direct: false };
+  }
+}
+const isCourseStrict = c => !!(c && c.strictOrder !== false && lrnCfg().strict !== false);
+function seqLocked(c, p, i){
+  if (!c || !isCourseStrict(c) || (S.owner && !S.previewStrict) || i <= 0) return false;
+  const ls = lessonsOf(c), done = new Set(p?.completed || []);
+  return ls.slice(0, i).some(x => !done.has(x.id));
+}
 function lessonNeeds(c, l, p){
-  const cfg = lrnCfg(), out = [];
-  if (!cfg.strict || !p) return out;
+  const cfg = lrnCfg(), strict = isCourseStrict(c), out = [];
+  if (!strict || !p) return out;
   if (cfg.needReflection && String(l.practice||'').trim()) { const txt = (S.refl[l.id] ?? p.notes?.[l.id] ?? '').trim(); out.push({k:'refl', ok:txt.length >= 15, t:'Write your response to “Try it now” (at least a sentence)'}); }
-  if (cfg.needMedia && isMediaUrl(l.vUrl)) out.push({k:'video', ok:!!p.media?.[l.id]?.v, t:'Watch the lesson video and tick “I watched it”'});
+  if (cfg.needMedia && isMediaUrl(l.vUrl)) out.push({k:'video', ok:!!p.media?.[l.id]?.v, t:'Watch the linked external video and confirm completion'});
   if (cfg.needMedia && isMediaUrl(l.aUrl)) out.push({k:'audio', ok:!!p.media?.[l.id]?.a, t:'Listen to the lesson audio and tick “I listened”'});
   if ((l.quiz||[]).length) out.push({k:'quiz', ok:(p.completed||[]).includes(l.id) || (p.scores?.[l.id] ?? 0) >= PASS, t:`Answer every knowledge-check question and score ${PASS}% or more`});
   return out;
@@ -3189,14 +4735,29 @@ function lessonNeeds(c, l, p){
 function mediaBlock(c, l, p){
   const v = isMediaUrl(l.vUrl), a = isMediaUrl(l.aUrl); if (!v && !a) return '';
   const md = p?.media?.[l.id] || {}, preview = !p;
-  return `<section class="practice" style="border-style:solid" aria-label="Video and audio"><h3>Watch &amp; listen</h3>
-    ${v ? `<div style="margin:8px 0">${VIDEO_RX.test(l.vUrl) ? `<video controls preload="none" src="${esc(l.vUrl)}" style="width:100%;max-height:360px;border-radius:8px;background:#000"></video>` : ''}
-      <a class="btn ghost sm" href="${esc(l.vUrl)}" target="_blank" rel="noopener">▶ ${esc(l.vTitle || 'Watch the video')} ↗</a>
-      ${preview ? '' : `<label class="opt"><input type="checkbox" data-media="v" data-l="${esc(l.id)}" ${md.v ? 'checked' : ''}> I watched the video</label>`}</div>` : ''}
+  const pv = v ? parseExternalVideo(l.vUrl) : null;
+  const ls = lessonsOf(c), idx = ls.findIndex(x => x.id === l.id), next = idx >= 0 ? ls[idx + 1] : null;
+  return `<section class="practice" style="border-style:solid" aria-label="Video and audio">
+    <div class="actions" style="justify-content:space-between;margin-bottom:6px">
+      <h3 style="margin:0">Watch &amp; listen</h3>
+      ${pv ? `<span class="tag">${esc(pv.provider)}</span>` : ''}
+    </div>
+    ${v ? `<div style="margin:8px 0">
+      ${pv?.direct
+        ? `<video controls playsinline preload="metadata" data-vtrack="${esc(l.id)}" src="${esc(l.vUrl)}" style="width:100%;max-height:420px;border-radius:10px;background:#000"></video>`
+        : pv?.embedUrl
+          ? `<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:10px;background:#0b1520"><iframe loading="lazy" src="${esc(pv.embedUrl)}" title="${esc(l.vTitle || l.title || 'External video')}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>`
+          : ''}
+      <div class="actions" style="margin-top:8px">
+        <a class="btn ghost sm" href="${esc(l.vUrl)}" target="_blank" rel="noopener">▶ ${esc(l.vTitle || 'Open external video')} ↗</a>
+        ${preview ? '<span class="note">Enroll to track video completion and unlock the next lesson.</span>'
+          : `<label class="opt" style="padding:4px 8px;min-height:auto"><input type="checkbox" data-media="v" data-l="${esc(l.id)}" ${md.v ? 'checked' : ''}> I watched this video${md.v ? ' ✓' : ''}</label>`}
+      </div>
+    </div>` : ''}
     ${a ? `<div style="margin:8px 0">${AUDIO_RX.test(l.aUrl) ? `<audio controls preload="none" src="${esc(l.aUrl)}" style="width:100%"></audio>` : ''}
       <a class="btn ghost sm" href="${esc(l.aUrl)}" target="_blank" rel="noopener">🎧 ${esc(l.aTitle || 'Listen to the audio')} ↗</a>
       ${preview ? '' : `<label class="opt"><input type="checkbox" data-media="a" data-l="${esc(l.id)}" ${md.a ? 'checked' : ''}> I listened to the audio</label>`}</div>` : ''}
-    <p class="note">These open on another website. Data may apply — the lesson text and offline pack still work without internet.</p></section>`;
+    ${next && isCourseStrict(c) ? `<p class="note" style="margin-top:8px">Structured order: finish this lesson${v ? ' and video' : ''} to unlock <strong>${esc(next.title)}</strong>.</p>` : '<p class="note">External media loads safely inside your lesson or opens in a new tab.</p>'}</section>`;
 }
 function needsBlock(c, l, p){
   const n = lessonNeeds(c, l, p); if (!n.length || (p?.completed||[]).includes(l.id)) return '';
@@ -3207,30 +4768,172 @@ function courseMediaProblem(c){
   const ls = lessonsOf(c), v = ls.some(l => isMediaUrl(l.vUrl)), a = ls.some(l => isMediaUrl(l.aUrl));
   return !v || !a ? `Every course needs at least one external ${!v && !a ? 'video and one audio link' : !v ? 'video link' : 'audio link'} (add them under a lesson: “External video” / “External audio”).` : '';
 }
-/* guard lesson navigation and completion */
-document.addEventListener('click', e => { const t = e.target.closest?.('[data-act="lesson"]'); if (!t) return;
-  const c = course(S.cid), p = c && S.prog[c.id]; if (!c || !p) return; const i = lessonsOf(c).findIndex(x => x.id === t.dataset.v);
-  if (seqLocked(c, p, i)) { e.preventDefault(); e.stopImmediatePropagation(); toast('Complete the lessons before this one first — no skipping.', true); } }, true);
+/* guard lesson navigation, structured progression, and video completion */
+document.addEventListener('click', e => {
+  const sp = e.target.closest?.('[data-act="togstrictprev"]');
+  if (sp) { S.previewStrict = !!sp.checked; render(); return; }
+  const t = e.target.closest?.('[data-act="lesson"]'); if (!t) return;
+  const c = course(S.cid); if (!c) return;
+  const p = S.prog[c.id], ls = lessonsOf(c), i = ls.findIndex(x => x.id === t.dataset.v);
+  if (i >= 0 && seqLocked(c, p, i)) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    toast(`Structured order active: complete Step ${i} before opening "${ls[i].title}" — no skipping.`, true);
+  }
+}, true);
+document.addEventListener('ended', async e => {
+  const v = e.target;
+  if (!v || v.tagName !== 'VIDEO' || !v.dataset?.vtrack) return;
+  const c = course(S.cid), p = c && S.prog[c.id]; if (!p) return;
+  const lid = v.dataset.vtrack;
+  if (p.media?.[lid]?.v) return;
+  const media = {...(p.media||{}), [lid]:{...(p.media?.[lid]||{}), v:true}};
+  await saveProg(c.id, {...p, media, updatedAt:Date.now()});
+  toast('Video finished — marked as watched.');
+  render();
+}, true);
 document.addEventListener('change', async e => { const t = e.target; if (!t.dataset?.media) return; const c = course(S.cid), p = c && S.prog[c.id]; if (!p) return;
   const lid = t.dataset.l, media = {...(p.media||{}), [lid]:{...(p.media?.[lid]||{}), [t.dataset.media]:t.checked}}; await saveProg(c.id, {...p, media, updatedAt:Date.now()}); render(); });
 const _submitLesson = submitLesson;
 submitLesson = async function(){
   const c = course(S.cid), l = curLesson(), p = c && S.prog[c.id]; if (!l || !p) return _submitLesson();
-  const i = lessonsOf(c).findIndex(x => x.id === l.id); if (seqLocked(c, p, i)) return toast('Complete the lessons before this one first.', true);
+  const i = lessonsOf(c).findIndex(x => x.id === l.id); if (seqLocked(c, p, i)) return toast('Complete the lessons before this one first — no skipping.', true);
   const txt = (S.refl[l.id] ?? '').trim(); if (txt.length >= 15 && txt !== (p.notes?.[l.id] || '')) { await saveProg(c.id, {...p, notes:{...(p.notes||{}), [l.id]:txt.slice(0, 4000)}, updatedAt:Date.now()}); }
   const miss = lessonNeeds(c, l, S.prog[c.id]).filter(x => !x.ok && x.k !== 'quiz');
   if (miss.length) { toast('Before completing: ' + miss.map(x => x.t.toLowerCase()).join('; ') + '.', true); render(); return; }
   return _submitLesson();
 };
-/* founder-signed certificate */
+/* founder-signed certificate + online signature pad + print/PDF export */
+const SIG = { strokes: [], color: '#16294a', width: 3.2, drawing: null };
+function redrawSigPad(){
+  const cv = $('sigpad'); if (!cv) return;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(31, 42, 82, 0.14)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(28, cv.height - 34); ctx.lineTo(cv.width - 28, cv.height - 34); ctx.stroke();
+  ctx.restore();
+  for (const st of SIG.strokes) {
+    if (!st.pts.length) continue;
+    ctx.save();
+    ctx.strokeStyle = st.color;
+    ctx.fillStyle = st.color;
+    ctx.lineWidth = st.width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (st.pts.length === 1) {
+      ctx.beginPath(); ctx.arc(st.pts[0][0], st.pts[0][1], st.width * 0.55, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(st.pts[0][0], st.pts[0][1]);
+      for (let i = 1; i < st.pts.length; i++) {
+        const prev = st.pts[i - 1], cur = st.pts[i];
+        ctx.quadraticCurveTo(prev[0], prev[1], (prev[0] + cur[0]) / 2, (prev[1] + cur[1]) / 2);
+      }
+      ctx.lineTo(st.pts[st.pts.length - 1][0], st.pts[st.pts.length - 1][1]);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+function exportSigPadPng(){
+  const cv = $('sigpad'); if (!cv || !SIG.strokes.length) return '';
+  const tmp = document.createElement('canvas'); tmp.width = cv.width; tmp.height = cv.height;
+  const ctx = tmp.getContext('2d');
+  for (const st of SIG.strokes) {
+    if (!st.pts.length) continue;
+    ctx.strokeStyle = st.color; ctx.fillStyle = st.color; ctx.lineWidth = st.width;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (st.pts.length === 1) { ctx.beginPath(); ctx.arc(st.pts[0][0], st.pts[0][1], st.width * 0.55, 0, Math.PI * 2); ctx.fill(); }
+    else {
+      ctx.beginPath(); ctx.moveTo(st.pts[0][0], st.pts[0][1]);
+      for (let i = 1; i < st.pts.length; i++) {
+        const prev = st.pts[i - 1], cur = st.pts[i];
+        ctx.quadraticCurveTo(prev[0], prev[1], (prev[0] + cur[0]) / 2, (prev[1] + cur[1]) / 2);
+      }
+      ctx.lineTo(st.pts[st.pts.length - 1][0], st.pts[st.pts.length - 1][1]);
+      ctx.stroke();
+    }
+  }
+  return tmp.toDataURL('image/png');
+}
+function scriptSignaturePng(name, color = '#16294a'){
+  const tmp = document.createElement('canvas'); tmp.width = 560; tmp.height = 170;
+  const ctx = tmp.getContext('2d');
+  ctx.fillStyle = color;
+  ctx.font = 'italic 54px "Brush Script MT", "Segoe Script", "Lucida Handwriting", Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(name || 'Mohammed Tura').slice(0, 42), 280, 82);
+  ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(130, 126); ctx.quadraticCurveTo(280, 114, 430, 124); ctx.stroke();
+  return tmp.toDataURL('image/png');
+}
+function mountSigPad(){
+  const cv = $('sigpad'); if (!cv || cv.dataset.sigBound) return;
+  cv.dataset.sigBound = '1';
+  redrawSigPad();
+  const pt = e => {
+    const r = cv.getBoundingClientRect();
+    return [(e.clientX - r.left) * (cv.width / r.width), (e.clientY - r.top) * (cv.height / r.height)];
+  };
+  cv.addEventListener('pointerdown', e => {
+    if (!S.owner) return;
+    cv.setPointerCapture?.(e.pointerId);
+    SIG.drawing = { color: SIG.color, width: SIG.width, pts: [pt(e)] };
+    SIG.strokes.push(SIG.drawing);
+    redrawSigPad();
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!SIG.drawing) return;
+    SIG.drawing.pts.push(pt(e));
+    redrawSigPad();
+  });
+  const finish = () => {
+    if (!SIG.drawing) return;
+    SIG.drawing = null;
+    if (SIG.strokes.length) {
+      S.sigDraft = exportSigPadPng();
+      const box = $('sig-prev-box');
+      if (box && S.sigDraft) box.innerHTML = `<img src="${esc(S.sigDraft)}" alt="Drawn signature preview" style="max-height:70px;max-width:100%">`;
+    }
+  };
+  cv.addEventListener('pointerup', finish);
+  cv.addEventListener('pointercancel', finish);
+}
+function printSvgCertificate(svg, title){
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0';
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument || frame.contentWindow?.document;
+  if (!doc) { frame.remove(); return toast('Print dialog is unavailable here — downloading .svg instead.', true); }
+  doc.open();
+  doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)} — Certificate</title><style>@page{size:landscape;margin:8mm}body{margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#fff}svg{max-width:100%;height:auto}</style></head><body>${svg}</body></html>`);
+  doc.close();
+  setTimeout(() => {
+    try { frame.contentWindow?.focus(); frame.contentWindow?.print(); } catch {}
+    setTimeout(() => frame.remove(), 4000);
+  }, 150);
+}
 const _certificate = certificate;
-certificate = async function(id){
+certificate = async function(id, opts = {}){
   const c = course(id), p = S.prog[id], ls = lessonsOf(c);
   if (!S.staff && ls.some(x => !(p?.completed||[]).includes(x.id))) return toast('Complete every lesson first — the certificate unlocks at 100%.', true);
   const cc = certCfg(), date = new Date().toLocaleDateString(undefined, {year:'numeric', month:'long', day:'numeric'});
   let logo = ''; try { logo = await crestDataUri(); } catch {}
   const cst = credStatus(id), code = cst?.credId ? 'ID ' + cst.credId.slice(0, 8).toUpperCase() : 'LLVA-' + (c.id + (S.uid||'')).split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7).toString(36).toUpperCase().slice(0, 8);
-  const sig = cc.sig ? `<image x="470" y="640" width="260" height="80" preserveAspectRatio="xMidYMid meet" href="${cc.sig}" xlink:href="${cc.sig}"/>` : `<text x="600" y="702" text-anchor="middle" font-family="'Brush Script MT','Segoe Script','Lucida Handwriting',cursive" font-size="44" fill="#1f2a52">${esc(cc.name)}</text>`;
+  const sigSrc = (opts.previewSig !== undefined ? opts.previewSig : cc.sig) || '';
+  const sig = sigSrc ? `<image x="455" y="636" width="290" height="86" preserveAspectRatio="xMidYMid meet" href="${sigSrc}" xlink:href="${sigSrc}"/>` : `<text x="600" y="702" text-anchor="middle" font-family="'Brush Script MT','Segoe Script','Lucida Handwriting',cursive" font-size="44" fill="#1f2a52">${esc(cc.name)}</text>`;
+  const sealSvg = cc.seal !== false ? `<g transform="translate(970,635)">
+    <circle cx="0" cy="0" r="64" fill="#fffaf1" stroke="url(#g)" stroke-width="4"/>
+    <circle cx="0" cy="0" r="55" fill="none" stroke="#1f2a52" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <circle cx="0" cy="0" r="42" fill="#1f2a52"/>
+    <text x="0" y="-12" text-anchor="middle" font-family="Georgia,serif" font-size="10" fill="#e2bf7e" letter-spacing="1.4">LONG LIVE VISION</text>
+    <text x="0" y="4" text-anchor="middle" font-family="Georgia,serif" font-size="12" font-weight="bold" fill="#ffffff">OFFICIAL SEAL</text>
+    <text x="0" y="20" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="9" fill="#e2bf7e">VERIFIED ONLINE</text>
+  </g>` : '';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="850" viewBox="0 0 1200 850">
 <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a5a2b"/><stop offset=".5" stop-color="#e2bf7e"/><stop offset="1" stop-color="#8a5a2b"/></linearGradient><clipPath id="r"><rect x="540" y="48" width="120" height="120" rx="24"/></clipPath></defs>
 <rect width="1200" height="850" fill="#fffaf1"/><rect x="26" y="26" width="1148" height="798" fill="none" stroke="url(#g)" stroke-width="8"/><rect x="46" y="46" width="1108" height="758" fill="none" stroke="#1f2a52" stroke-width="2"/>
@@ -3242,20 +4945,27 @@ ${logo ? `<image x="540" y="48" width="120" height="120" clip-path="url(#r)" hre
 <line x1="330" y1="428" x2="870" y2="428" stroke="url(#g)" stroke-width="2"/>
 <text x="600" y="472" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="21" fill="#566573">has completed every lesson, activity and knowledge check of</text>
 <text x="600" y="530" text-anchor="middle" font-family="Georgia,serif" font-size="32" fill="#1f2a52">${esc(c.title)}</text>
+${sealSvg}
 ${sig}<line x1="440" y1="722" x2="760" y2="722" stroke="#1f2a52" stroke-width="1.5"/>
 <text x="600" y="748" text-anchor="middle" font-family="Georgia,serif" font-size="20" fill="#1f2a52">${esc(cc.name)}</text>
 <text x="600" y="772" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="15" fill="#566573">${esc(cc.title)}</text>
 ${cc.creds ? `<text x="600" y="792" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="12" fill="#8a8f96">${esc(cc.creds)}</text>` : ''}
 <text x="210" y="748" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="19" fill="#566573">${esc(date)}</text><text x="210" y="772" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="14" fill="#8a8f96">Date</text>
 <text x="990" y="748" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="19" fill="#566573">${code}</text><text x="990" y="772" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="14" fill="#8a8f96">Certificate ID</text></svg>`;
+  if (opts.print) {
+    printSvgCertificate(svg, c.title);
+    logDeploy({file:c.title, format:'certificate-pdf', mode:'learner', outcome:'printed'});
+    return;
+  }
   deliver('certificate-' + (c.title.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40)) + '.svg', svg);
   logDeploy({file:c.title, format:'certificate', mode:'learner', outcome:'downloaded'});
 };
 void _certificate;
-/* admin: rules + certificate signer */
+/* admin: rules + online founder certificate signature pad */
 function ttRules(){
   const L = lrnCfg(), C = certCfg(), missing = S.courses.filter(c => statusOf(c) === 'published' && courseMediaProblem(c));
   const chk = (k, t) => `<label class="opt"><input type="checkbox" id="lr-${k}" ${L[k] ? 'checked' : ''} ${S.owner ? '' : 'disabled'}> ${t}</label>`;
+  const curSig = S.sigDraft !== undefined && S.sigDraft !== null ? S.sigDraft : C.sig;
   return `<div class="card" style="margin:12px 0"><h3>Completion rules</h3>
     ${chk('strict', 'Lessons unlock in order — no skipping (staff can still preview)')}
     ${chk('needReflection', 'Learners must write a response to every “Try it now” activity')}
@@ -3264,30 +4974,82 @@ function ttRules(){
     ${chk('present', 'Deployed lessons open as animated slides / video lesson first — the text sits behind “Read as text”')}
     <p class="note">Knowledge checks always need ${PASS}% to pass. The certificate unlocks only when every lesson is complete.</p>
     ${missing.length ? `<p class="note bad"><strong>${missing.length} live course${missing.length > 1 ? 's' : ''} still need${missing.length > 1 ? '' : 's'} video/audio links:</strong> ${missing.map(c => esc(c.title)).join(', ')}. Open each in the Instructor studio and add them under a lesson.</p>` : ''}</div>
-  <div class="card" style="margin:12px 0"><h3>Certificate signature</h3><p class="note">Every certificate is signed by the founder of the Academy.</p>
+  <div class="card" style="margin:12px 0"><h3>Online Founder Signature &amp; Official Academy Seal</h3><p class="note">Sign directly online with your mouse, finger, or stylus (or upload a transparent PNG). Your live signature &amp; Long Live Vision Official Seal appear on every issued certificate.</p>
     <div class="two"><div><label class="f" for="cs-name">Signer’s name</label><input id="cs-name" value="${esc(C.name)}"></div><div><label class="f" for="cs-title">Title</label><input id="cs-title" value="${esc(C.title)}"></div></div>
     <label class="f" for="cs-creds">Qualifications line (optional)</label><input id="cs-creds" value="${esc(C.creds)}">
-    <label class="f" for="cs-sig">Handwritten signature image (PNG with transparent background works best)</label><input type="file" id="cs-sig" accept="image/*">
-    <div style="margin-top:8px;padding:10px;background:#fffaf1;border:1px solid #e2bf7e;border-radius:8px;max-width:360px;text-align:center">${S.sigDraft || C.sig ? `<img src="${esc(S.sigDraft || C.sig)}" alt="Signature" style="max-height:70px;max-width:100%">` : `<span style="font-family:'Brush Script MT','Segoe Script',cursive;font-size:34px;color:#1f2a52">${esc(C.name)}</span>`}<div style="border-top:1px solid #1f2a52;margin-top:4px;font-size:13px">${esc(C.name)}<br><span class="note">${esc(C.title)}</span></div></div>
-    <p class="note">Until a signature image is uploaded, the name is shown in a handwriting style.</p>
-    <div class="actions" style="margin-top:8px"><button class="btn sm" data-act="rlsave" ${S.owner ? '' : 'disabled'}>Save rules and signature</button>${S.sigDraft || C.sig ? '<button class="btn ghost sm" data-act="rlsigclear">Remove signature image</button>' : ''}<button class="btn ghost sm" data-act="rlpreview">Preview a certificate</button></div></div>`;
+    <label class="opt" style="margin:8px 0"><input type="checkbox" id="cs-seal" ${C.seal !== false ? 'checked' : ''} ${S.owner ? '' : 'disabled'}><span>Stamp certificates with the Official Long Live Vision Academy Seal</span></label>
+    <div class="sigbox">
+      <div class="sig-tools">
+        <span class="note" style="margin:0">Ink:</span>
+        ${[['#16294a','Navy Ink'],['#111827','Obsidian Ink'],['#7c4d14','Royal Gold Ink']].map(([col, lbl]) => `<button type="button" class="sig-dot ${SIG.color===col?'on':''}" style="background:${col}" data-act="sigcolor" data-v="${col}" aria-label="${lbl}" title="${lbl}"></button>`).join('')}
+        <select id="sig-width" style="width:auto;padding:4px 8px;font-size:13px" aria-label="Pen thickness">${[[2,'Fine (2px)'],[3.2,'Medium (3.2px)'],[5,'Bold (5px)']].map(([w, lbl]) => `<option value="${w}" ${Number(SIG.width)===w?'selected':''}>${lbl}</option>`).join('')}</select>
+        <button type="button" class="btn ghost sm" data-act="sigundo" ${S.owner?'':'disabled'}>Undo</button>
+        <button type="button" class="btn ghost sm" data-act="sigclear" ${S.owner?'':'disabled'}>Clear Pad</button>
+        <button type="button" class="btn ghost sm" data-act="sigscript" ${S.owner?'':'disabled'}>Sign from Typed Name</button>
+        <button type="button" class="btn alt sm" data-act="sigapply" ${S.owner?'':'disabled'}>Apply Drawn Signature</button>
+      </div>
+      <canvas id="sigpad" class="sigpad" width="560" height="170" aria-label="Founder online signature canvas"></canvas>
+      <p class="note" style="margin:6px 0 0">Draw your signature above on mobile, tablet, or desktop, then click <strong>Save rules and signature</strong>.</p>
+    </div>
+    <label class="f" for="cs-sig" style="margin-top:10px">Or upload a signature image (transparent PNG works best)</label><input type="file" id="cs-sig" accept="image/*">
+    <div style="margin-top:10px;padding:12px;background:#fffaf1;border:1px solid #e2bf7e;border-radius:10px;max-width:400px;text-align:center">
+      <div id="sig-prev-box">${curSig ? `<img src="${esc(curSig)}" alt="Signature" style="max-height:70px;max-width:100%">` : `<span style="font-family:'Brush Script MT','Segoe Script',cursive;font-size:34px;color:#1f2a52">${esc(C.name)}</span>`}</div>
+      <div style="border-top:1px solid #1f2a52;margin-top:4px;padding-top:4px;font-size:13px">${esc(C.name)}<br><span class="note">${esc(C.title)}</span></div>
+    </div>
+    <div class="actions" style="margin-top:10px">
+      <button class="btn sm" data-act="rlsave" ${S.owner ? '' : 'disabled'}>Save rules and signature</button>
+      ${curSig ? '<button class="btn ghost sm" data-act="rlsigclear">Remove signature image</button>' : ''}
+      <button class="btn ghost sm" data-act="rlpreview">Preview &amp; Download Certificate (.svg)</button>
+      <button class="btn ghost sm" data-act="rlprint">Print / Save Certificate PDF</button>
+    </div></div>`;
 }
-document.addEventListener('change', async e => { if (e.target.id !== 'cs-sig' || !e.target.files?.[0] || !S.owner) return; const f = e.target.files[0];
-  try { if (!/^image\//.test(f.type)) throw new Error('Choose an image'); const img = await vsImage(URL.createObjectURL(f)); const s = Math.min(1, 600 / img.width), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); S.sigDraft = c.toDataURL('image/png'); if (S.sigDraft.length > 400000) throw new Error('That image is too large — crop it to just the signature'); render(); } catch (er) { S.sigDraft = null; toast(er.message, true); } });
-document.addEventListener('click', async e => { const t = e.target.closest?.('[data-act^="rl"]'); if (!t || !S.staff) return; const a = t.dataset.act;
+document.addEventListener('change', async e => {
+  if (e.target.id === 'sig-width') { SIG.width = Number(e.target.value) || 3.2; return; }
+  if (e.target.id !== 'cs-sig' || !e.target.files?.[0] || !S.owner) return; const f = e.target.files[0];
+  try { if (!/^image\//.test(f.type)) throw new Error('Choose an image'); const img = await vsImage(URL.createObjectURL(f)); const s = Math.min(1, 600 / img.width), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); S.sigDraft = c.toDataURL('image/png'); if (S.sigDraft.length > 400000) throw new Error('That image is too large — crop it to just the signature'); render(); } catch (er) { S.sigDraft = null; toast(er.message, true); }
+});
+document.addEventListener('click', async e => {
+  const sigBtn = e.target.closest?.('[data-act^="sig"]');
+  if (sigBtn && S.owner) {
+    const sa = sigBtn.dataset.act;
+    if (sa === 'sigcolor') { SIG.color = sigBtn.dataset.v || '#16294a'; render(); return; }
+    if (sa === 'sigundo') { SIG.strokes.pop(); S.sigDraft = SIG.strokes.length ? exportSigPadPng() : ''; render(); return; }
+    if (sa === 'sigclear') { SIG.strokes = []; S.sigDraft = ''; redrawSigPad(); render(); return; }
+    if (sa === 'sigscript') {
+      const nm = ($('cs-name')?.value || certCfg().name || 'Mohammed Tura').trim();
+      S.sigDraft = scriptSignaturePng(nm, SIG.color);
+      render();
+      toast('Generated handwritten signature from typed name — save to apply.');
+      return;
+    }
+    if (sa === 'sigapply') {
+      if (!SIG.strokes.length) return toast('Draw your signature on the pad first.', true);
+      S.sigDraft = exportSigPadPng();
+      render();
+      toast('Drawn signature staged — click “Save rules and signature” to publish to all certificates.');
+      return;
+    }
+  }
+  const t = e.target.closest?.('[data-act^="rl"]'); if (!t || !S.staff) return; const a = t.dataset.act;
   try {
     if (a === 'rlsave') { if (!S.owner) return; const L = Object.fromEntries(['strict','needReflection','needMedia','needCourseMedia','present'].map(k => [k, $('lr-' + k).checked]));
-      await db.doc('config/learning').set(L); await db.doc('config/cert').set({name:$('cs-name').value.trim().slice(0, 80) || CERT_DEFAULT.name, title:$('cs-title').value.trim().slice(0, 100) || CERT_DEFAULT.title, creds:$('cs-creds').value.trim().slice(0, 140), sig:S.sigDraft ?? certCfg().sig ?? ''});
-      S.sigDraft = null; logDeploy({file:'Completion rules and certificate', format:'settings', mode:'config', outcome:'saved'}); toast('Saved.'); }
-    else if (a === 'rlsigclear') { S.sigDraft = ''; render(); }
-    else if (a === 'rlpreview') { const c = S.courses.find(x => statusOf(x) === 'published'); if (!c) return toast('Publish a course first.', true); await certificate(c.id); }
-  } catch (er) { toast('Couldn’t save: ' + (er?.message || 'error'), true); } });
+      const drawn = SIG.strokes.length ? exportSigPadPng() : null;
+      const finalSig = S.sigDraft !== undefined && S.sigDraft !== null ? S.sigDraft : (drawn ?? certCfg().sig ?? '');
+      const sealOn = $('cs-seal') ? $('cs-seal').checked : true;
+      await db.doc('config/learning').set(L);
+      await db.doc('config/cert').set({name:$('cs-name').value.trim().slice(0, 80) || CERT_DEFAULT.name, title:$('cs-title').value.trim().slice(0, 100) || CERT_DEFAULT.title, creds:$('cs-creds').value.trim().slice(0, 140), sig:finalSig, seal:sealOn});
+      S.sigDraft = null; logDeploy({file:'Completion rules and certificate', format:'settings', mode:'config', outcome:'saved'}); toast('Completion rules, Official Seal & Founder signature saved.'); }
+    else if (a === 'rlsigclear') { SIG.strokes = []; S.sigDraft = ''; render(); }
+    else if (a === 'rlpreview') { const c = S.courses.find(x => statusOf(x) === 'published'); if (!c) return toast('Publish a course first.', true); await certificate(c.id, { previewSig: S.sigDraft ?? certCfg().sig }); }
+    else if (a === 'rlprint') { const c = S.courses.find(x => statusOf(x) === 'published'); if (!c) return toast('Publish a course first.', true); await certificate(c.id, { print: true, previewSig: S.sigDraft ?? certCfg().sig }); }
+  } catch (er) { toast('Couldn’t save: ' + (er?.message || 'error'), true); }
+});
 
 /* ===================== Teacher avatar library + "generate one like these" ===================== */
 const AVATAR_LIB = [
-  {id:'t1', label:'Young teacher, close-up', src:'avatars/t1.jpg', pts:{eyeL:[0.43,0.43], eyeR:[0.57,0.43], mouth:[0.50,0.57]}},
-  {id:'t2', label:'Teacher with books, classroom', src:'avatars/t2.jpg', pts:{eyeL:[0.44,0.34], eyeR:[0.56,0.34], mouth:[0.50,0.44]}},
-  {id:'t3', label:'Senior teacher, explaining', src:'avatars/t3.jpg', pts:{eyeL:[0.43,0.39], eyeR:[0.55,0.39], mouth:[0.49,0.52]}}
+  {id:'t1', label:'Young teacher, close-up', src:'/avatars/t1.jpg', pts:{eyeL:[0.43,0.43], eyeR:[0.57,0.43], mouth:[0.50,0.57]}},
+  {id:'t2', label:'Teacher with books, classroom', src:'/avatars/t2.jpg', pts:{eyeL:[0.44,0.34], eyeR:[0.56,0.34], mouth:[0.50,0.44]}},
+  {id:'t3', label:'Senior teacher, explaining', src:'/avatars/t3.jpg', pts:{eyeL:[0.43,0.39], eyeR:[0.55,0.39], mouth:[0.49,0.52]}}
 ];
 async function libPhoto(src){ const img = await vsImage(src); if (!img) throw new Error('Could not load that portrait'); const c = document.createElement('canvas'), s = Math.min(1, 512 / Math.max(img.width, img.height)); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.86); }
 function avatarLibrary(){
@@ -3332,42 +5094,106 @@ const VS = {busy:false, blob:null, ext:'', vtt:'', cancel:false, look:null, slid
 function drawFace(ctx, look, x, y, size, o){
   const s = size / 200, sk = SKIN[look.skin ?? 3], hc = HAIRC[look.hairc ?? 0], cl = CLOTH[look.cloth ?? 0], hair = look.hair || 'short';
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  const rr = new Path2D('M24 0H176Q200 0 200 24V176Q200 200 176 200H24Q0 200 0 176V24Q0 0 24 0Z'); ctx.fillStyle = '#e9f2f6'; ctx.fill(rr); ctx.save(); ctx.clip(rr);
-  ctx.fillStyle = cl; ctx.fill(new Path2D('M40 200 Q44 150 100 146 Q156 150 160 200Z')); ctx.fillStyle = sk; ctx.fillRect(88, 124, 24, 26);
-  ctx.save(); ctx.translate(146, 168); ctx.rotate((o.arm || 0) * Math.PI / 180); ctx.translate(-146, -168);
-  ctx.lineCap = 'round'; ctx.strokeStyle = cl; ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(146, 168); ctx.lineTo(170, 140); ctx.stroke();
-  ctx.fillStyle = sk; ctx.beginPath(); ctx.arc(173, 134, 9, 0, 7); ctx.fill(); ctx.strokeStyle = sk; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(176, 127); ctx.lineTo(184, 112); ctx.stroke(); ctx.restore();
+  const rr = new Path2D('M24 0H176Q200 0 200 24V176Q200 200 176 200H24Q0 200 0 176V24Q0 0 24 0Z');
+  const bgG = ctx.createRadialGradient(100, 72, 16, 100, 100, 140);
+  bgG.addColorStop(0, '#f0f7fc'); bgG.addColorStop(1, '#c5dced');
+  ctx.fillStyle = bgG; ctx.fill(rr); ctx.save(); ctx.clip(rr);
+  ctx.fillStyle = cl; ctx.fill(new Path2D('M34 200 Q40 148 100 144 Q160 148 166 200Z'));
+  ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fill(new Path2D('M84 145 L100 166 L116 145Z'));
+  ctx.fillStyle = sk; ctx.fillRect(87, 122, 26, 28);
+  ctx.fillStyle = 'rgba(0,0,0,.1)'; ctx.fillRect(87, 122, 26, 10);
+  ctx.save(); ctx.translate(148, 170); ctx.rotate((o.arm || 0) * Math.PI / 180); ctx.translate(-148, -170);
+  ctx.lineCap = 'round'; ctx.strokeStyle = cl; ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(148, 170); ctx.lineTo(172, 138); ctx.stroke();
+  ctx.fillStyle = sk; ctx.beginPath(); ctx.arc(174, 133, 9, 0, 7); ctx.fill(); ctx.strokeStyle = sk; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(177, 126); ctx.lineTo(185, 111); ctx.stroke(); ctx.restore();
   ctx.save(); ctx.translate(100, 130); ctx.rotate((o.head || 0) * Math.PI / 180); ctx.translate(-100, -130 + (o.bob || 0));
-  const HP = {short:'M58 78 Q60 30 100 28 Q140 30 142 78 Q132 50 100 48 Q68 50 58 78Z', long:'M52 150 Q46 40 100 28 Q154 40 148 150 L136 150 Q140 70 100 52 Q60 70 64 150Z', wrap:'M54 84 Q52 26 100 24 Q148 26 146 84 Q140 52 100 50 Q60 52 54 84Z'};
+  const HP = {short:'M56 80 Q58 26 100 24 Q142 26 144 80 Q132 48 100 46 Q68 48 56 80Z', long:'M50 156 Q44 38 100 24 Q156 38 150 156 L136 156 Q140 68 100 50 Q60 68 64 156Z', wrap:'M52 86 Q50 24 100 22 Q150 24 148 86 Q140 50 100 48 Q60 50 52 86Z'};
   if (hair === 'long') { ctx.fillStyle = hc; ctx.fill(new Path2D(HP.long)); }
-  ctx.fillStyle = sk; ctx.beginPath(); ctx.ellipse(100, 92, 42, 50, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = sk;
+  ctx.beginPath(); ctx.ellipse(57, 94, 7, 11, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(143, 94, 7, 11, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(100, 90, 42, 50, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(217,114,104,.22)';
+  ctx.beginPath(); ctx.ellipse(74, 105, 9, 5, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(126, 105, 9, 5, 0, 0, 7); ctx.fill();
   if (hair === 'short') { ctx.fillStyle = hc; ctx.fill(new Path2D(HP.short)); }
   if (hair === 'wrap') { ctx.fillStyle = cl; ctx.fill(new Path2D(HP.wrap)); ctx.strokeStyle = cl; ctx.lineWidth = 10; ctx.stroke(new Path2D('M140 60 Q160 70 150 96')); }
-  if (hair === 'curly') { ctx.fillStyle = hc; for (const [cx, cy] of [[64,62],[78,44],[98,36],[118,40],[136,58],[60,82],[140,82]]) { ctx.beginPath(); ctx.arc(cx, cy, 16, 0, 7); ctx.fill(); } }
-  ctx.fillStyle = '#222'; for (const ex of [84, 116]) { ctx.beginPath(); ctx.ellipse(ex, 90, 5, o.blink ? 0.6 : 6, 0, 0, 7); ctx.fill(); }
-  if (look.glasses) { ctx.strokeStyle = '#333'; ctx.lineWidth = 2.5; for (const ex of [84, 116]) { ctx.beginPath(); ctx.arc(ex, 90, 12, 0, 7); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(96, 90); ctx.lineTo(104, 90); ctx.stroke(); }
-  ctx.strokeStyle = hc === '#9b9b9b' ? '#555' : hc; ctx.lineWidth = 3; ctx.stroke(new Path2D('M78 76 Q84 72 90 76 M110 76 Q116 72 122 76'));
-  ctx.strokeStyle = '#00000033'; ctx.lineWidth = 2; ctx.stroke(new Path2D('M100 96 Q96 108 102 110'));
-  ctx.fillStyle = '#7a2b2b'; ctx.beginPath(); ctx.ellipse(100, 122, 11, Math.max(1, o.mouth || 2.5), 0, 0, 7); ctx.fill();
+  if (hair === 'curly') { ctx.fillStyle = hc; for (const [cx, cy] of [[62,62],[76,42],[98,34],[120,38],[138,58],[58,82],[142,82]]) { ctx.beginPath(); ctx.arc(cx, cy, 16, 0, 7); ctx.fill(); } }
+  for (const ex of [83, 117]) {
+    if (o.blink) { ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(ex - 7, 88); ctx.quadraticCurveTo(ex, 92, ex + 7, 88); ctx.stroke(); }
+    else {
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, 88, 7, 6, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(ex, 88, 4.4, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + 1.5, 86.5, 1.5, 0, 7); ctx.fill();
+    }
+  }
+  if (look.glasses) { ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.4; for (const ex of [83, 117]) { ctx.beginPath(); ctx.arc(ex, 88, 12.5, 0, 7); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(95.5, 88); ctx.lineTo(104.5, 88); ctx.stroke(); }
+  const browLift = o.mouth > 4 ? -2 : 0;
+  ctx.strokeStyle = hc === '#9b9b9b' ? '#555' : hc; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.stroke(new Path2D(`M75 ${74 + browLift} Q83 ${69 + browLift} 91 ${74 + browLift} M109 ${74 + browLift} Q117 ${69 + browLift} 125 ${74 + browLift}`));
+  ctx.strokeStyle = '#00000033'; ctx.lineWidth = 2.2; ctx.stroke(new Path2D('M100 94 Q95 106 102 108'));
+  const mh = Math.max(2.4, o.mouth || 2.5);
+  ctx.fillStyle = '#6b1d20'; ctx.beginPath(); ctx.ellipse(100, 121, 11, mh, 0, 0, 7); ctx.fill();
+  if (mh > 4.5) { ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.fillRect(93, 121 - mh * 0.65, 14, Math.min(3.5, mh * 0.35)); }
+  ctx.strokeStyle = '#9e3b3f'; ctx.lineWidth = 2.2; ctx.stroke(new Path2D('M88 120 Q95 116 100 118 Q105 116 112 120'));
   ctx.restore(); ctx.restore(); ctx.restore();
 }
 function wrapText(ctx, text, maxW){ const out = []; let line = ''; for (const w of String(text).split(/\s+/)) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; } if (line) out.push(line); return out; }
 async function vsImage(src){ return new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }); }
+async function vrFetchTtsAudio(text, voiceName){
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  if (t.length < 3) return '';
+  try {
+    const res = await fetch('/api/tts', {
+      method: 'POST',
+      headers: apiHdrs({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ text: t.slice(0, 1600), voiceName: voiceName || 'Kore' }),
+    });
+    if (!res.ok) return '';
+    const blob = await res.blob();
+    return blob?.size ? URL.createObjectURL(blob) : '';
+  } catch { return ''; }
+}
 async function renderVideo(opts){
   const W = 1280, H = 720, fps = 30, slides = opts.slides, look = opts.look, rate = opts.rate || 1;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
-  const per = 0.38 / rate, durs = slides.map(s => 1.6 + String(s.say||'').split(/\s+/).length * per), starts = []; let tot = 0; for (const d of durs) { starts.push(tot); tot += d; } tot += 1;
-  const imgs = await Promise.all(slides.map(s => s.img ? vsImage(s.img) : null)), photo = opts.photo ? await vsImage(opts.photo) : null, crest = await vsImage('brand/crest.jpg'), kit = opts.portrait ? await portraitKit(opts.portrait) : null;
-  const stream = cv.captureStream(fps); let mic = null;
-  if (opts.mic) { try { mic = await navigator.mediaDevices.getUserMedia({audio:true}); mic.getAudioTracks().forEach(t => stream.addTrack(t)); } catch { toast('Microphone not allowed here — the video will be silent, with captions.', true); } }
+  const AC = opts.ttsVoice ? new (window.AudioContext || window.webkitAudioContext)() : null;
+  const dest = AC ? AC.createMediaStreamDestination() : null;
+  const an = AC ? AC.createAnalyser() : null;
+  if (an) an.fftSize = 64;
+  const ttsUrls = [], ttsAudios = [];
+  if (opts.ttsVoice && AC && dest && an) {
+    for (let i = 0; i < slides.length; i++) {
+      const s = slides[i];
+      const u = s.say ? await vrFetchTtsAudio(s.say, opts.ttsVoice) : '';
+      if (u) {
+        ttsUrls.push(u);
+        const a = new Audio(u);
+        await new Promise(res => { const tm = setTimeout(res, 6000); a.onloadedmetadata = () => { clearTimeout(tm); res(); }; a.onerror = () => { clearTimeout(tm); res(); }; });
+        try { const src = AC.createMediaElementSource(a); src.connect(an); an.connect(dest); } catch {}
+        ttsAudios[i] = a;
+      }
+    }
+  }
+  const per = 0.38 / rate, durs = slides.map((s, i) => Math.max(ttsAudios[i]?.duration ? ttsAudios[i].duration + 0.5 : 0, 1.6 + String(s.say||'').split(/\s+/).length * per)), starts = []; let tot = 0; for (const d of durs) { starts.push(tot); tot += d; } tot += 1;
+  const imgs = await Promise.all(slides.map(s => s.img ? vsImage(s.img) : null)), photo = opts.photo ? await vsImage(opts.photo) : null, crest = await vsImage('/brand/crest.jpg'), kit = opts.portrait ? await portraitKit(opts.portrait) : null;
+  const videoTracks = cv.captureStream(fps).getVideoTracks();
+  const audioTracks = dest ? [...dest.stream.getAudioTracks()] : [];
+  const stream = new MediaStream([...videoTracks, ...audioTracks]); let mic = null;
+  if (opts.mic) { try { mic = await navigator.mediaDevices.getUserMedia({audio:true}); mic.getAudioTracks().forEach(t => stream.addTrack(t)); } catch { toast('Microphone not allowed here — using captions and studio audio.', true); } }
   const types = ['video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp9','video/webm'];
   const mime = types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)); if (!mime) throw new Error('This browser can’t record video. Try Chrome or Edge.');
   const rec = new MediaRecorder(stream, {mimeType:mime, videoBitsPerSecond:3_000_000}), chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-  const done = new Promise(r => rec.onstop = r); rec.start(1000);
-  const t0 = performance.now(), faceX = W - 360, faceY = H / 2 - 170, faceS = 300; let blinkAt = 2.5;
+  const done = new Promise(r => rec.onstop = r);
+  try { await AC?.resume(); } catch {}
+  rec.start(1000);
+  const t0 = performance.now(), faceX = W - 360, faceY = H / 2 - 170, faceS = 300; let blinkAt = 2.5, lastSlide = -1;
+  const freqBuf = an ? new Uint8Array(an.frequencyBinCount) : null;
   const frame = () => {
     const t = (performance.now() - t0) / 1000; let k = starts.findIndex((s, i) => t >= s && t < s + durs[i]); if (k < 0) k = slides.length - 1;
-    const s = slides[k], st = t - starts[k], speaking = st > 0.4 && st < durs[k] - 0.6 && t < tot - 1;
+    if (k !== lastSlide) { lastSlide = k; if (ttsAudios[k]) ttsAudios[k].play().catch(() => {}); }
+    let amp = 0;
+    if (an && freqBuf) { an.getByteFrequencyData(freqBuf); amp = freqBuf.reduce((a, b) => a + b, 0) / (freqBuf.length * 180); }
+    const s = slides[k], st = t - starts[k], speaking = (amp > 0.04) || (st > 0.4 && st < durs[k] - 0.6 && t < tot - 1);
     const g = ctx.createRadialGradient(W * (0.75 + 0.1 * Math.sin(t / 8)), H * 0.15, 40, W * 0.6, H * 0.5, W * 0.9); g.addColorStop(0, '#1d5a85'); g.addColorStop(1, '#0b2236'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     const ap = Math.min(1, st / 0.7), ease = 1 - Math.pow(1 - ap, 3), dx = (1 - ease) * 60; ctx.save(); ctx.globalAlpha = ease; ctx.translate(dx, 0);
     let y = 120; const X = 90, maxW = faceX - X - 60;
@@ -3379,9 +5205,10 @@ async function renderVideo(opts){
       for (const ln of wrapText(ctx, s.p, maxW).slice(0, 8)) { y += 44; let xx = X; for (const w of ln.split(' ')) { ctx.fillStyle = wi === n ? '#f2c14e' : (wi <= n || st >= durs[k] - 0.6 ? '#ffffff' : '#ffffff55'); ctx.fillText(w, xx, y); xx += ctx.measureText(w + ' ').width; wi++; } } void words; }
     if (s.list) { ctx.font = '30px system-ui, sans-serif'; s.list.slice(0, 6).forEach((it, i) => { const show = st > 0.9 + i * Math.max(0.9, (durs[k] - 1.5) / (s.list.length + 1)); if (!show) return; for (const [j, ln] of wrapText(ctx, it, maxW - 30).slice(0, 2).entries()) { y += 42; ctx.fillStyle = '#fff'; ctx.fillText((j ? '   ' : '•  ') + ln, X, y); } }); }
     ctx.restore();
-    if (kit) drawPortrait(ctx, kit, faceX, faceY, faceS, teacherMotion(t, speaking, 2));
-    else if (photo) { ctx.save(); ctx.beginPath(); ctx.arc(faceX + faceS / 2, faceY + faceS / 2, faceS / 2, 0, 7); ctx.closePath(); if (speaking) { ctx.lineWidth = 6 + Math.abs(Math.sin(t * 8)) * 8; ctx.strokeStyle = '#f2c14e'; ctx.stroke(); } ctx.clip(); ctx.drawImage(photo, faceX, faceY, faceS, faceS); ctx.restore(); }
-    else if (look) { if (t > blinkAt + 0.14) blinkAt = t + 2.5 + Math.random() * 3; drawFace(ctx, look, faceX, faceY, faceS, {mouth:speaking ? 2 + Math.abs(Math.sin(t * 11) * Math.sin(t * 27)) * 9 : 2.5, blink:t > blinkAt && t < blinkAt + 0.14, head:speaking ? Math.sin(t * 1.5) * 3 : 0, bob:speaking ? Math.sin(t * 3.3) * 1.2 : 0, arm:speaking ? -6 + Math.sin(t * 2.4) * 14 : 72}); }
+    const lipLevel = amp > 0.04 ? Math.min(1, amp * 2.2) : (speaking ? 0.55 : 0);
+    if (kit) { const mot = teacherMotion(t, speaking, 2); if (amp > 0.04) mot.open = lipLevel; drawPortrait(ctx, kit, faceX, faceY, faceS, mot); }
+    else if (photo) { ctx.save(); ctx.beginPath(); ctx.arc(faceX + faceS / 2, faceY + faceS / 2, faceS / 2, 0, 7); ctx.closePath(); if (speaking) { ctx.lineWidth = 6 + (amp > 0.04 ? amp * 12 : Math.abs(Math.sin(t * 8)) * 8); ctx.strokeStyle = '#f2c14e'; ctx.stroke(); } ctx.clip(); ctx.drawImage(photo, faceX, faceY, faceS, faceS); ctx.restore(); }
+    else if (look) { if (t > blinkAt + 0.14) blinkAt = t + 2.5 + Math.random() * 3; drawFace(ctx, look, faceX, faceY, faceS, {mouth:speaking ? 2 + (amp > 0.04 ? amp * 16 : Math.abs(Math.sin(t * 11) * Math.sin(t * 27)) * 9) : 2.5, blink:t > blinkAt && t < blinkAt + 0.14, head:speaking ? Math.sin(t * 1.5) * 3 : 0, bob:speaking ? Math.sin(t * 3.3) * 1.2 : 0, arm:speaking ? -6 + Math.sin(t * 2.4) * 14 : 72}); }
     if (look || photo || kit) { ctx.fillStyle = '#d6e4f0'; ctx.font = '18px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(opts.label, faceX + faceS / 2, faceY + faceS + 32); ctx.textAlign = 'start'; }
     if (opts.captions && s.say && t < tot - 1) { ctx.font = '26px system-ui, sans-serif'; const lines = wrapText(ctx, s.say, W - 200).slice(-2), bh = 20 + lines.length * 34; ctx.fillStyle = '#000000b0'; ctx.fillRect(80, H - 40 - bh, W - 160, bh); ctx.fillStyle = '#fff'; lines.forEach((ln, i) => ctx.fillText(ln, 100, H - 40 - bh + 38 + i * 34)); }
     ctx.fillStyle = '#ffffff22'; ctx.fillRect(0, H - 8, W, 8); ctx.fillStyle = '#f2c14e'; ctx.fillRect(0, H - 8, W * Math.min(1, t / tot), 8);
@@ -3390,7 +5217,11 @@ async function renderVideo(opts){
     return t;
   };
   await new Promise(res => { const iv = setInterval(() => { const t = frame(); if (t >= tot || VS.cancel) { clearInterval(iv); res(); } }, 1000 / fps); });
-  rec.stop(); await done; if (mic) mic.getTracks().forEach(t => t.stop());
+  rec.stop(); await done;
+  ttsAudios.forEach(a => { try { a?.pause(); } catch {} });
+  ttsUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch {} });
+  try { AC?.close(); } catch {}
+  if (mic) mic.getTracks().forEach(t => t.stop());
   const ts = x => { const hh = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60), sec = (x % 60).toFixed(3); return `${String(hh).padStart(2,'0')}:${String(m).padStart(2,'0')}:${sec.padStart(6,'0')}`; };
   const vtt = 'WEBVTT\n\n' + slides.map((s, i) => `${i + 1}\n${ts(starts[i] + 0.4)} --> ${ts(starts[i] + durs[i] - 0.2)}\n${s.say}`).join('\n\n') + '\n';
   return {blob:new Blob(chunks, {type:mime.split(';')[0]}), ext:mime.includes('mp4') ? 'mp4' : 'webm', vtt, seconds:Math.round(tot), cancelled:VS.cancel};
@@ -3421,9 +5252,11 @@ function ttVideo(cid, lid){
     ${VS.slides ? `<details><summary>Read the script</summary><ol class="note">${VS.slides.map(s => `<li>${esc(s.say)}</li>`).join('')}</ol></details>` : ''}</div>
   <div class="card" style="margin:12px 0"><h3>3 · Develop the video</h3>
     <label class="opt"><input type="checkbox" id="vscap" checked> Burn captions into the video</label>
-    <label class="opt"><input type="checkbox" id="vsmic"> Record my own narration with the microphone while it plays (read the captions aloud)</label>
-    <label class="f" for="vsrate">Pace</label><select id="vsrate" style="width:auto"><option value="0.85">Slower</option><option value="1" selected>Normal</option><option value="1.2">Faster</option></select>
-    <p class="note">1280×720 video, made in real time on this computer — keep this tab open. The Claude voice can’t be recorded into a file, so without your own narration the video is silent with captions; the lesson’s in-Academy video and the SCORM package still speak.</p>
+    <label class="opt"><input type="checkbox" id="vstts" checked> Synthesise automatic AI voice narration (synced with captions &amp; avatar lips)</label>
+    <label class="opt"><input type="checkbox" id="vsmic"> Record my own microphone narration instead while it plays</label>
+    <div class="two"><div><label class="f" for="vsrate">Pace</label><select id="vsrate" style="width:auto"><option value="0.85">Slower</option><option value="1" selected>Normal</option><option value="1.2">Faster</option></select></div>
+    <div><label class="f" for="vsvoice">AI Voice</label><select id="vsvoice" style="width:auto">${['Kore','Zephyr','Puck','Charon','Fenrir'].map(v => `<option value="${v}">${v}</option>`).join('')}</select></div></div>
+    <p class="note">1280×720 studio video with animated slides, presenter lips synced to real audio amplitude, and captions.</p>
     <div class="actions">${VS.busy === 'render' ? `<button class="btn sm" disabled>Developing… ${Math.round(VS.pct * 100)}%</button><button class="btn ghost sm" data-act="vscancel">Cancel</button>` : `<button class="btn sm" data-act="vsrender" ${l && !VS.busy ? '' : 'disabled'}>Develop video</button>`}</div>
     ${VS.busy === 'render' ? `<div class="vbar" style="background:#0002;margin-top:8px"><i style="width:${Math.round(VS.pct * 100)}%"></i></div>` : ''}
     ${VS.blob ? `<div style="margin-top:12px"><video id="vsprev" controls playsinline style="width:100%;max-width:640px;border-radius:8px;background:#000"></video>
@@ -3444,7 +5277,9 @@ document.addEventListener('click', async e => {
       VS.busy = 'render'; VS.cancel = false; VS.blob = null; VS.pct = 0; render();
       const look = pr?.mode === 'none' && !VS.look ? null : (VS.look || pr?.look || {skin:3, hair:'short', hairc:0, cloth:0});
       const usePortrait = pr?.mode === 'portrait' && !VS.look;
-      const res = await renderVideo({slides, portrait:usePortrait ? pr : null, look:(pr?.mode === 'photo' || usePortrait) && !VS.look ? null : look, photo:pr?.mode === 'photo' && !VS.look ? pr.photo : null, label:(VS.look ? VS.name : pr?.name || 'Your teacher') + (usePortrait ? (pr.consent?.kind === 'real' ? ' · animated portrait' : ' · AI-generated person') : pr?.mode === 'photo' && !VS.look ? '' : ' · illustrated'), captions:$('vscap').checked, mic:$('vsmic').checked, rate:+$('vsrate').value,
+      const micOn = $('vsmic')?.checked;
+      const ttsVoice = (!micOn && $('vstts')?.checked) ? ($('vsvoice')?.value || 'Kore') : '';
+      const res = await renderVideo({slides, portrait:usePortrait ? pr : null, look:(pr?.mode === 'photo' || usePortrait) && !VS.look ? null : look, photo:pr?.mode === 'photo' && !VS.look ? pr.photo : null, label:(VS.look ? VS.name : pr?.name || 'Your teacher') + (usePortrait ? (pr.consent?.kind === 'real' ? ' · animated portrait' : ' · AI-generated person') : pr?.mode === 'photo' && !VS.look ? '' : ' · illustrated'), captions:$('vscap').checked, mic:micOn, ttsVoice, rate:+$('vsrate').value,
         onProgress:p => { if (Math.abs(p - VS.pct) > 0.02) { VS.pct = p; const b = document.querySelector('[data-act="vscancel"]')?.previousElementSibling; if (b) b.textContent = `Developing… ${Math.round(p * 100)}%`; const bar = document.querySelector('.card .vbar i'); if (bar) bar.style.width = Math.round(p * 100) + '%'; } } });
       VS.busy = false; if (res.cancelled) { toast('Cancelled.'); render(); return; }
       Object.assign(VS, {blob:res.blob, ext:res.ext, vtt:res.vtt, title:`${c.title} - ${l.title}`});
@@ -4330,14 +6165,21 @@ function regBlock(){
     name: r?.name || (S.myName && S.myName !== 'a colleague' ? S.myName : ''),
     email: r?.email || '', phone: r?.phone || '', social: r?.social || 'None', handle: r?.handle || '',
     region: r?.region || '', interests: r?.interests || '', expertise: r?.expertise || '', bio: r?.bio || '',
-    pay: r?.pay || 'telebirr', consent: !!r?.consent
+    pay: r?.pay || 'telebirr', payCurrency: r?.payCurrency || (acadCfg().defaultCurrency || 'ETB'),
+    payAmount: r?.payAmount || '', payCode: r?.payCode || '', payLink: r?.payLink || '',
+    consent: !!r?.consent
   };
   if (wantInst && f.role !== 'instructor') f.role = 'instructor';
   if (r?.status === 'pending' && (!wantInst || r?.role === 'instructor')) {
     const isInst = r.role === 'instructor';
-    return `<section class="offbox" role="status"><strong>Thanks, ${esc(r.name)} — your ${isInst ? 'Instructor' : 'Learner'} registration is waiting for Admin approval.</strong> ${isInst ? 'Instructor studio and course tools unlock once the administrator approves your application.' : 'You can browse and preview every course now; you’ll be able to enroll as soon as an administrator approves you.'}${regCfg().payNote ? ' ' + esc(regCfg().payNote) : ''}</section>`;
+    const sh = (r.payCode || r.payLink) ? ownerPayShareLinks({ who: r.name, contextLabel: `${isInst ? 'Instructor' : 'Learner'} Registration`, currency: r.payCurrency || 'ETB', amount: r.payAmount, code: r.payCode, link: r.payLink, method: r.pay }) : null;
+    return `<section class="offbox" role="status"><strong>Thanks, ${esc(r.name)} — your ${isInst ? 'Instructor' : 'Learner'} registration is waiting for Admin approval.</strong> ${isInst ? 'Instructor studio and course tools unlock once the administrator approves your application.' : 'You can browse and preview every course now; you’ll be able to enroll as soon as an administrator approves you.'}${regCfg().payNote ? ' ' + esc(regCfg().payNote) : ''}${r.payCode || r.payLink ? `<br><span class="note">Payment proof submitted: ${r.payCode ? 'Code <strong>' + esc(r.payCode) + '</strong>' : ''}${r.payAmount ? ' · ' + esc(r.payAmount) + ' ' + esc(r.payCurrency || 'ETB') : ''}${r.payLink ? ` · <a href="${esc(r.payLink)}" target="_blank" rel="noopener noreferrer">Receipt link ↗</a>` : ''}</span>` : ''}
+      ${sh ? `<div class="actions" style="margin-top:8px"><a class="btn ghost sm" href="${esc(sh.linkedin)}" target="_blank" rel="noopener noreferrer">LinkedIn Owner ↗</a><a class="btn ghost sm" href="${esc(sh.whatsapp)}" target="_blank" rel="noopener noreferrer">Share Payment to Owner WhatsApp ↗</a><a class="btn ghost sm" href="${esc(sh.telegram)}" target="_blank" rel="noopener noreferrer">Telegram ↗</a>${sh.email ? `<a class="btn ghost sm" href="${esc(sh.email)}">Email Owner ✉</a>` : ''}</div>` : ''}</section>`;
   }
   const isInst = f.role === 'instructor';
+  const rc = regCfg();
+  const shReg = ownerPayShareLinks({ who: f.name || S.myName, contextLabel: `${isInst ? 'Instructor' : 'Learner'} Registration`, currency: f.payCurrency || 'ETB', amount: f.payAmount, code: f.payCode, link: f.payLink, method: f.pay });
+  const regPayOpts = [...payMethods().filter(m => m.enabled).map(m => [m.id, m.name]), ['free', 'Free courses only']];
   return `<section class="page" aria-labelledby="regh"><div class="row" style="margin:0"><div><h3 id="regh" style="font-size:24px">${r?.status === 'rejected' ? 'Registration not approved yet' : isInst ? 'Register as an Instructor (Admin approval)' : 'Register as a Learner or Instructor'}</h3>
     ${r?.status === 'rejected' ? `<p class="bad">${esc(r.reason || 'The administrator couldn’t approve this registration.')} You can update your details and submit again.</p>` : '<p class="note">Both Learner and Instructor accounts are approved by the Academy administrator. Learners can preview courses while waiting.</p>'}</div>${wantInst ? '<button class="btn ghost sm" type="button" data-act="regcancelinst">Cancel</button>' : ''}</div>
     <form id="freg">
@@ -4354,20 +6196,40 @@ function regBlock(){
       ${isInst ? `<div><label class="f" for="rg-exp">Area of expertise / subjects</label><input id="rg-exp" data-rg="expertise" maxlength="160" value="${esc(f.expertise||'')}" placeholder="e.g. AI, Community Health, Languages"></div>` : '<div></div>'}
       </div>
       ${isInst ? `<label class="f" for="rg-bio">Qualifications &amp; teaching background</label><textarea id="rg-bio" data-rg="bio" rows="3" maxlength="800" placeholder="Briefly share your teaching experience, subject credentials, or courses you plan to build.">${esc(f.bio||'')}</textarea>` : `${ageFields(f)}
-      <label class="f" for="rg-int">What would you like to learn?</label><input id="rg-int" data-rg="interests" maxlength="200" value="${esc(f.interests)}">
-      <label class="f" for="rg-pay">How will you pay for paid courses?</label><select id="rg-pay" data-rg="pay">${[['telebirr','telebirr'],['bank','Bank transfer'],['card','Card'],['free','Free courses only']].map(([v,l]) => `<option value="${v}" ${f.pay===v?'selected':''}>${l}</option>`).join('')}</select>`}
+      <label class="f" for="rg-int">What would you like to learn?</label><input id="rg-int" data-rg="interests" maxlength="200" value="${esc(f.interests)}">`}
+      <div class="side-box" style="margin:12px 0">
+        <strong>All Payment Methods Ready (ETB Birr / USD) &amp; Share Payment Code / Link</strong>
+        ${rc.telebirr ? `<p class="note" style="margin:4px 0">telebirr Owner Account: <strong>${esc(rc.telebirr)}</strong>${rc.payName ? ' (' + esc(rc.payName) + ')' : ''}</p>` : ''}
+        <div class="three" style="margin-top:6px">
+          <div><label class="f" for="rg-pay">Payment method</label><select id="rg-pay" data-rg="pay">${regPayOpts.map(([v,l]) => `<option value="${esc(v)}" ${f.pay===v?'selected':''}>${esc(l)}</option>`).join('')}</select></div>
+          <div><label class="f" for="rg-pcur">Currency</label><select id="rg-pcur" data-rg="payCurrency"><option value="ETB" ${(f.payCurrency||'ETB')==='ETB'?'selected':''}>ETB (Ethiopian Birr)</option><option value="USD" ${f.payCurrency==='USD'?'selected':''}>USD ($)</option></select></div>
+          <div><label class="f" for="rg-pamt">Amount paid (optional)</label><input id="rg-pamt" data-rg="payAmount" type="number" min="0" step="any" value="${esc(f.payAmount||'')}" placeholder="e.g. 500 or 25"></div>
+        </div>
+        <div class="two" style="margin-top:6px">
+          <div><label class="f" for="rg-pcode">Payment / Transaction Code</label><input id="rg-pcode" data-rg="payCode" maxlength="80" value="${esc(f.payCode||'')}" placeholder="e.g. Telebirr / CBE / M-PESA / Chapa / PayPal code"></div>
+          <div><label class="f" for="rg-plink">Payment Receipt Link (https, optional)</label><input id="rg-plink" data-rg="payLink" type="url" maxlength="400" value="${esc(f.payLink||'')}" placeholder="https://… screenshot or payment link"></div>
+        </div>
+        <div class="actions" style="margin-top:8px">
+          <span class="note">Share proof directly with Owner:</span>
+          <a class="btn ghost sm" id="rg-share-li" href="${esc(shReg.linkedin)}" target="_blank" rel="noopener noreferrer">LinkedIn Owner ↗</a>
+          <a class="btn ghost sm" id="rg-share-wa" href="${esc(shReg.whatsapp)}" target="_blank" rel="noopener noreferrer">WhatsApp Owner ↗</a>
+          <a class="btn ghost sm" id="rg-share-tg" href="${esc(shReg.telegram)}" target="_blank" rel="noopener noreferrer">Telegram Owner ↗</a>
+          ${shReg.email ? `<a class="btn ghost sm" id="rg-share-em" href="${esc(shReg.email)}">Email Owner ✉</a>` : ''}
+          <button type="button" class="btn ghost sm" data-act="copypayproof" data-ctx="reg">Copy Proof Message</button>
+        </div>
+      </div>
       <label class="opt"><input type="checkbox" data-rg="consent" ${f.consent?'checked':''}><span>The Academy may contact me by the email, phone or social account above about my ${isInst ? 'instructor application' : 'registration and courses'}. Only the Academy administrator can see these details, and I can remove them any time.</span></label>
       <div class="actions" style="margin-top:10px"><button class="btn">${isInst ? 'Submit instructor application for approval' : 'Send registration'}</button></div></form></section>`;
 }
 function telebirrBlock(c){
   const cfg = regCfg(); if (!cfg.telebirr) return '';
-  return `<div class="side-box" style="margin-top:10px"><strong>Pay with telebirr</strong><br>Send ${esc(c.price || 'the course fee')} to <strong>${esc(cfg.telebirr)}</strong>${cfg.payName ? ' (' + esc(cfg.payName) + ')' : ''}, then enter the transaction ID from your SMS below.</div>`;
+  return `<div class="side-box" style="margin-top:10px"><strong>Pay with telebirr</strong><br>Send ${esc(formatCoursePrice(c) || 'the course fee')} to <strong>${esc(cfg.telebirr)}</strong>${cfg.payName ? ' (' + esc(cfg.payName) + ')' : ''}, then enter the transaction ID or payment link below.</div>`;
 }
 function registrationsView(){
   const cfg = regCfg(), all = S.allRegs.slice().sort((a,b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || b.at - a.at), filt = S.regFilter || 'pending';
   const rows = all.filter(r => filt === 'all' ? true : filt === 'instructors' ? r.role === 'instructor' : filt === 'learners' ? r.role !== 'instructor' : r.status === filt);
   const reqs = S.allRegs.flatMap(r => (r.requests||[]).filter(x => x.status === 'pending').map(x => ({...x, uid:r.id, name:r.name})));
-  return `<div class="row"><div><h2>Registrations &amp; approvals</h2><p class="lede">Approve new learners and instructors, control course access, and confirm telebirr payments. Both learner and instructor accounts require Admin approval.</p></div></div>
+  return `<div class="row"><div><h2>Registrations &amp; Members</h2><p class="lede">Approve, download, or delete Learners and Instructors, control course access, and confirm telebirr/bank/USD payments. Only the signed-in Admin can view, export, or delete member records.</p></div></div>
   ${S.owner ? `<section class="page"><h3 style="font-size:24px">Approval rules &amp; payment settings</h3><div class="three">
     <div><label class="opt"><input type="checkbox" id="rc-req" ${cfg.required?'checked':''}><span><strong>Learners must be approved</strong> before enrolling</span></label>
       <label class="opt"><input type="checkbox" id="rc-ireq" ${cfg.instructorRequired!==false?'checked':''}><span><strong>Instructors must be approved</strong> before authoring or teaching</span></label></div>
@@ -4376,7 +6238,7 @@ function registrationsView(){
     <label class="f" for="rc-note">Message shown to applicants waiting for approval (optional)</label><input id="rc-note" value="${esc(cfg.payNote)}" maxlength="200" placeholder="e.g. We approve learner and instructor registrations within 24 hours.">
     <div class="actions" style="margin-top:8px"><button class="btn sm" data-act="regcfg">Save settings</button></div></section>${payAdmin()}` : ''}
   ${reqs.length ? `<section class="page"><h3 style="font-size:24px">Requests to join a course (${reqs.length})</h3><div class="list">${reqs.map(x => `<div class="item"><div><strong>${esc(x.name)}</strong> → ${esc(course(x.cid)?.title || x.cid)}<br><span class="note">${esc(new Date(x.at).toLocaleString())}</span></div><div class="actions"><button class="btn sm" data-act="reqok" data-v="${esc(x.uid)}" data-at="${x.at}">Let them join</button><button class="link" data-act="reqno" data-v="${esc(x.uid)}" data-at="${x.at}">Decline</button></div></div>`).join('')}</div></section>` : ''}
-  <section class="page"><div class="actions" style="justify-content:space-between"><h3 style="font-size:24px;margin:0">Learners &amp; Instructor Applicants</h3>
+  <section class="page"><div class="actions" style="justify-content:space-between"><h3 style="font-size:24px;margin:0">Learners &amp; Instructors</h3>
     <div class="actions" role="group" aria-label="Filter">${[
       ['pending', 'Pending (' + all.filter(r=>r.status==='pending').length + ')'],
       ['instructors', 'Instructors (' + all.filter(r=>r.role==='instructor').length + ')'],
@@ -4384,12 +6246,49 @@ function registrationsView(){
       ['approved', 'Approved (' + all.filter(r=>r.status==='approved').length + ')'],
       ['rejected', 'Declined (' + all.filter(r=>r.status==='rejected').length + ')'],
       ['all', 'All (' + all.length + ')']
-    ].map(([k, label]) => `<button class="btn ${filt===k?'':'ghost'} sm" data-act="regfilter" data-v="${k}" aria-pressed="${filt===k}">${label}</button>`).join('')}<button class="btn ghost sm" data-act="regexport">Export (.csv)</button></div></div>
-    ${rows.length ? `<div class="list" style="margin-top:10px">${rows.map(r => { const isInst = r.role === 'instructor'; return `<div class="item"><div><strong>${esc(r.name)}</strong> <span class="tag">${isInst ? 'Instructor' : 'Learner'}</span> <span class="tag">${esc(r.status)}</span><br>
-      <span class="note">${[r.email && `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>`, r.phone && `<a href="tel:${esc(r.phone.replace(/[^+\d]/g,''))}">${esc(r.phone)}</a>`, r.social && r.social !== 'None' ? esc(r.social + ': ' + (r.handle||'')) : '', esc(r.region||''), !isInst && r.pay ? 'pays by ' + esc(r.pay) : ''].filter(Boolean).join(' · ')}</span>
+    ].map(([k, label]) => `<button class="btn ${filt===k?'':'ghost'} sm" data-act="regfilter" data-v="${k}" aria-pressed="${filt===k}">${label}</button>`).join('')}<button class="btn ghost sm" data-act="regexport">Export (.csv)</button>${S.owner ? `<button class="btn ghost sm" data-act="dlallmembers">Download all (.json)</button>` : ''}</div></div>
+    ${rows.length ? `<div class="list" style="margin-top:10px">${rows.map(r => { const isInst = r.role === 'instructor';
+      const nLinks = S.lastNotifyLinks?.[r.id] || (() => {
+        const acName = acadCfg().name;
+        const msg = r.status === 'approved'
+          ? `Congratulations ${r.name}! Your ${isInst ? 'Instructor' : 'Learner'} account at ${acName} is approved.${r.instructorId ? ' Instructor ID: ' + r.instructorId : r.studentId ? ' Student ID: ' + r.studentId : ''} Open: ${socialBase()}`
+          : r.status === 'rejected'
+            ? `Hello ${r.name}, please update your ${acName} registration.${r.reason ? ' Note: ' + r.reason : ''} ${socialBase()}`
+            : `Hello ${r.name}, your registration at ${acName} is under review. ${socialBase()}`;
+        const phoneDigits = String(r.phone || '').replace(/\D/g, '');
+        return {
+          email: r.email ? `mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent(acName + ' — Registration Update')}&body=${encodeURIComponent(msg)}` : '',
+          whatsapp: phoneDigits.length >= 7 ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`,
+          telegram: `https://t.me/share/url?url=${encodeURIComponent(socialBase())}&text=${encodeURIComponent(msg)}`,
+          socialUrl: r.social && r.social !== 'None' && r.handle ? (/^https:\/\//i.test(r.handle) ? r.handle : '') : '',
+        };
+      })();
+      return `<div class="item"><div><strong>${esc(r.name)}</strong> <span class="tag">${isInst ? 'Instructor' : 'Learner'}</span> <span class="tag">${esc(r.status)}</span><br>
+      <span class="note">${[r.email && `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>`, r.phone && `<a href="tel:${esc(r.phone.replace(/[^+\d]/g,''))}">${esc(r.phone)}</a>`, r.social && r.social !== 'None' ? esc(r.social + ': ' + (r.handle||'')) : '', esc(r.region||''), r.pay ? 'pays by ' + esc(r.pay) : ''].filter(Boolean).join(' · ')}</span>
+      ${r.payCode || r.payLink || r.payAmount ? `<br><span class="note"><strong>Payment proof:</strong> ${[r.payCode ? 'Code ' + esc(r.payCode) : '', r.payAmount ? esc(r.payAmount) + ' ' + esc(r.payCurrency||'ETB') : '', r.payLink ? `<a href="${esc(r.payLink)}" target="_blank" rel="noopener noreferrer">Receipt link ↗</a>` : ''].filter(Boolean).join(' · ')}</span>` : ''}
       ${isInst && r.expertise ? `<br><span class="note"><strong>Expertise:</strong> ${esc(r.expertise)}</span>` : ''}${isInst && r.bio ? `<br><span class="note">${esc(r.bio)}</span>` : ''}${!isInst && r.interests ? `<br><span class="note">Wants to learn: ${esc(r.interests)}</span>` : ''}${!isInst && r.age && r.age !== 'adult' ? `<br><span class="note"><strong>Minor (${esc(AGE_BANDS[r.age] || r.age)})</strong>${r.guardian ? ` · guardian ${esc(r.guardian.name)}, ${esc(r.guardian.phone)} — consent given ${esc(new Date(r.guardian.at).toLocaleDateString())}` : ' · no guardian consent on file'}</span>` : ''}${r.instructorId ? `<br><span class="note">Instructor ID ${esc(r.instructorId)}</span>` : ''}${r.studentId ? `<br><span class="note">Student ID ${esc(r.studentId)}</span>` : ''}<br><span class="note">Registered ${esc(new Date(r.at).toLocaleString())}</span></div>
-      <div class="actions">${r.status !== 'approved' ? `<button class="btn sm" data-act="regok" data-v="${esc(r.id)}">${isInst ? 'Approve instructor' : 'Approve learner'}</button>` : ''}${r.status === 'pending' ? `<label class="sr" for="rr-${esc(r.id)}">Reason</label><input id="rr-${esc(r.id)}" data-regwhy="${esc(r.id)}" placeholder="Reason (shown to applicant)" style="width:180px" value="${esc(S.regWhy?.[r.id]||'')}"><button class="link" data-act="regno" data-v="${esc(r.id)}">Decline</button>` : ''}${r.status === 'approved' ? `<button class="link" data-act="regrevoke" data-v="${esc(r.id)}">Remove approval</button>` : ''}</div></div>`; }).join('')}</div>` : '<div class="empty">No records in this filter.</div>'}
-    <p class="note">Contact details are visible only under Admin Control. Approved instructors receive studio access while courses still require Admin approval before going live.</p></section>`;
+      <div class="actions">${r.status !== 'approved' ? `<button class="btn sm" data-act="regok" data-v="${esc(r.id)}">${isInst ? 'Approve instructor' : 'Approve learner'}</button>` : ''}${r.status === 'pending' ? `<label class="sr" for="rr-${esc(r.id)}">Reason</label><input id="rr-${esc(r.id)}" data-regwhy="${esc(r.id)}" placeholder="Reason (shown to applicant)" style="width:180px" value="${esc(S.regWhy?.[r.id]||'')}"><button class="link" data-act="regno" data-v="${esc(r.id)}">Decline</button>` : ''}${r.status === 'approved' ? `<button class="link" data-act="regrevoke" data-v="${esc(r.id)}">Remove approval</button>` : ''}
+      ${nLinks.email ? `<a class="btn ghost sm" href="${esc(nLinks.email)}">Notify Email ✉</a>` : ''}
+      ${nLinks.whatsapp ? `<a class="btn ghost sm" href="${esc(nLinks.whatsapp)}" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>` : ''}
+      ${nLinks.telegram ? `<a class="btn ghost sm" href="${esc(nLinks.telegram)}" target="_blank" rel="noopener noreferrer">Telegram ↗</a>` : ''}
+      ${nLinks.socialUrl ? `<a class="btn ghost sm" href="${esc(nLinks.socialUrl)}" target="_blank" rel="noopener noreferrer">${esc(r.social || 'Social')} Profile ↗</a>` : ''}
+      ${S.owner ? `<button class="btn ghost sm" data-act="dlmember" data-v="${esc(r.id)}">Download (.json)</button><button class="btn ghost sm" style="color:var(--bad);border-color:#fca5a5" data-act="delmember" data-v="${esc(r.id)}">Delete</button>` : ''}</div></div>`; }).join('')}</div>` : '<div class="empty">No records in this filter.</div>'}
+    <p class="note">Contact details are visible only under Admin Control. Approved applicants receive instant in-app alerts plus automated email/Telegram/webhook notifications (when configured), or 1-click Email/WhatsApp/Telegram dispatch above.</p></section>`;
+}
+async function notifyDecision(targetUid, opts = {}){
+  try {
+    const resp = await fetch('/api/notify/approval', {
+      method: 'POST',
+      headers: apiHdrs({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ targetUid, ...opts }),
+    });
+    const data = await resp.json().catch(() => null);
+    if (resp.ok && data) {
+      if (data.manualLinks) (S.lastNotifyLinks ||= {})[targetUid] = data.manualLinks;
+      return data;
+    }
+  } catch {}
+  return null;
 }
 async function decideReg(uid, ok, reason = ''){
   const r = S.allRegs.find(x => x.id === uid); if (!r) return 'Not found.';
@@ -4417,16 +6316,20 @@ async function decideReg(uid, ok, reason = ''){
     at: Date.now(),
     by: S.uid
   });
+  const nres = await notifyDecision(uid, { kind:'registration', decision:ok ? 'approved' : 'rejected', reason });
   logDeploy({file:r.name, format:isInst ? 'instructor registration' : 'learner registration', mode:'admin', outcome:ok ? 'approved' : 'declined'});
-  return ok ? (isInst ? `${r.name} is approved as an Instructor.` : `${r.name} is approved and can enroll.`) : `${r.name}’s registration was declined.`;
+  const via = nres?.sentChannels?.length ? ` (notified: ${nres.sentChannels.join(', ')})` : '';
+  return ok ? (isInst ? `${r.name} is approved as an Instructor${via}.` : `${r.name} is approved and can enroll${via}.`) : `${r.name}’s registration was declined${via}.`;
 }
 async function decideReq(uid, at, ok){
   const r = S.allRegs.find(x => x.id === uid); if (!r) return 'Not found.';
   const x = (r.requests||[]).find(y => y.at === at); if (!x) return 'Not found.';
   const {id: _rid, ...rest} = r; await db.doc('regs/' + uid).set({...rest, requests:r.requests.map(y => y.at === at ? {...y, status:ok ? 'approved' : 'rejected', decidedBy:S.uid} : y)});
   if (ok) { const g = (await db.doc('grants/' + uid).get().catch(() => null))?.data?.() || {}; await db.doc('grants/' + uid).set({...g, enrol:{...(g.enrol||{}), [x.cid]:true}, at:Date.now(), by:S.uid}); }
+  const nres = await notifyDecision(uid, { kind:'enrolment', decision:ok ? 'approved' : 'rejected', courseId:x.cid });
   logDeploy({file:r.name + ' → ' + (course(x.cid)?.title || x.cid), format:'enrolment request', mode:'admin', outcome:ok ? 'approved' : 'declined', courseId:x.cid});
-  return ok ? `${r.name} can now join the course.` : 'Request declined.';
+  const via = nres?.sentChannels?.length ? ` (${nres.sentChannels.join(', ')})` : '';
+  return ok ? `${r.name} can now join the course${via}.` : `Request declined${via}.`;
 }
 
 /* ===================== LMS deployment mode: courses and videos play inside the lesson; Academy-hosted media; Video room ===================== */
@@ -4598,24 +6501,53 @@ TOOLS.push(
   {n:'Stable Diffusion (open models)', c:1, lms:['Self-hosted'], free:'Open weights', g:'Unlimited (self-hosted)', e:'High', url:'https://github.com/Stability-AI/generative-models', d:'Open image models for lesson illustrations, run locally with tools such as ComfyUI.', f:'Model licences vary (some limit commercial use) — check before publishing.', h:'Generate, review for bias and accuracy, label as AI-generated, then add to the lesson.'});
 /* ---------- social revenue layer (Section 15) ---------- */
 const PLATFORMS = ['Instagram','TikTok','YouTube','LinkedIn','Facebook','X','WhatsApp','Telegram','Email','Other'];
-const socialBase = () => (S.socialcfg?.base || location.origin).replace(/#.*$/, '');
+const socialBase = () => (S.socialcfg?.base || location.origin).replace(/\/+$|#.*$/, '');
 function srcCode(){ try { const x = JSON.parse(localStorage.getItem('llva-src') || 'null'); return x && Date.now() - x.at < 90 * 864e5 ? x.code : ''; } catch { return S.srcCode || ''; } }
 const _routeSoc = route;
 route = function(){
   const h = location.hash;
-  if (/^#links$/.test(h)) { S.tab = 'links'; S.cid = null; }
-  const m = h.match(/^#go-([a-z0-9]{6})$/);
-  if (m) { S.srcCode = m[1]; try { if (!srcCode()) localStorage.setItem('llva-src', JSON.stringify({code:m[1], at:Date.now()})); } catch {}
-    S.pendingGo = m[1]; if (S.uid && db) db.doc('svisits/' + S.uid).set({code:m[1], at:Date.now()}).catch(() => {}); }
+  const qp = new URLSearchParams(location.search);
+  const pathCourse = location.pathname.match(/^\/course\/([^/?#]+)/)?.[1] || '';
+  const qCourse = qp.get('course') || pathCourse;
+  if (qCourse) { try { S.pendingCourse = decodeURIComponent(qCourse); } catch { S.pendingCourse = qCourse; } }
+  if (/^#links$/.test(h) || qp.get('tab') === 'links') { S.tab = 'links'; S.cid = null; }
+  const goParam = qp.get('go') || (h.match(/^#go-([a-z0-9-]{4,120})$/i)?.[1] || '');
+  if (goParam) {
+    S.srcCode = goParam;
+    try { if (!srcCode()) localStorage.setItem('llva-src', JSON.stringify({code:goParam, at:Date.now()})); } catch {}
+    S.pendingGo = goParam;
+    if (S.uid && db) db.doc('svisits/' + S.uid).set({code:goParam, at:Date.now()}).catch(() => {});
+  }
   _routeSoc();
 };
-function resolveGo(){ if (!S.pendingGo || !S.slinks) return; const x = S.slinks.find(y => y.id === S.pendingGo); if (!x) return; S.pendingGo = null;
-  if (x.cid && course(x.cid)) { S.tab = 'catalog'; S.cid = x.cid; S.lid = null; } else if (!x.cid) { S.tab = 'links'; S.cid = null; } }
+function resolveGo(){
+  if (S.pendingCourse && S.ready) {
+    const reqId = S.pendingCourse;
+    const cc = course(reqId) || S.courses.find(x => String(x.id).toLowerCase() === String(reqId).toLowerCase());
+    S.pendingCourse = null;
+    if (cc && (statusOf(cc) === 'published' || S.staff)) {
+      S.tab = 'catalog'; S.cid = cc.id; S.lid = null;
+      document.title = `${cc.title} · Long life learning Academy`;
+    } else {
+      toast(cc ? 'That course is not published yet.' : 'Shared course link not found.', true);
+      try { if (/^\/course\//.test(location.pathname)) history.replaceState(null, '', '/'); } catch {}
+    }
+  }
+  if (!S.pendingGo || !S.slinks) return;
+  const x = S.slinks.find(y => y.id === S.pendingGo);
+  if (!x) return;
+  S.pendingGo = null;
+  if (x.cid && course(x.cid) && (statusOf(course(x.cid)) === 'published' || S.staff)) {
+    S.tab = 'catalog'; S.cid = x.cid; S.lid = null;
+    document.title = `${course(x.cid).title} · Long life learning Academy`;
+  }
+  else if (!x.cid) { S.tab = 'links'; S.cid = null; }
+}
 const _renderSoc = render;
 render = function(){ try { resolveGo(); } catch {} _renderSoc(); };
 function linksHub(){
   const f = founder(), cs = S.courses.filter(c => statusOf(c) === 'published');
-  return `<section class="page" style="max-width:640px;margin:0 auto;text-align:center"><img src="brand/crest.jpg" alt="" style="width:84px;height:84px;border-radius:50%;object-fit:cover"><h2 style="margin:8px 0 4px">Long Life Vision Academy</h2><p class="note">Founded by ${esc(f.name)} · ${esc(f.vision)}</p>
+  return `<section class="page" style="max-width:640px;margin:0 auto;text-align:center"><img src="/brand/crest.jpg" alt="" style="width:84px;height:84px;border-radius:50%;object-fit:cover"><h2 style="margin:8px 0 4px">Long Life Vision Academy</h2><p class="note">Founded by ${esc(f.name)} · ${esc(f.vision)}</p>
     <div style="display:grid;gap:10px;margin-top:16px">${cs.map(c => `<button class="btn ${c.premium ? 'ghost' : ''}" data-act="open" data-v="${esc(c.id)}" style="width:100%">${esc(c.title)}${c.premium ? ` · ${esc(c.price || 'paid')}` : ' · free'}</button>`).join('')}
     <button class="btn ghost" data-act="tab" data-v="catalog" style="width:100%">All courses &amp; registration</button><button class="btn ghost" data-act="tab" data-v="about" style="width:100%">About the founder</button></div></section>`;
 }
@@ -5152,7 +7084,7 @@ const hashStr = s => { let h = 5381; s = String(s); for (let i = 0; i < s.length
 const lessonSrc = l => ({title:l.title || '', objective:l.objective || '', content:l.content || '', points:l.points || [], practice:l.practice || '', quiz:(l.quiz || []).map(q => ({id:q.id, prompt:q.prompt, options:(q.options || []).filter(x => x !== ''), explain:q.explain || ''}))});
 const lessonHash = l => hashStr(JSON.stringify(lessonSrc(l)));
 const variant = (cid, lang) => (S.xlv || []).find(v => v.id === cid + '~' + lang);
-const ccfg = cid => ({enabled:['en','am','om','ar','fr'], showPending:true, ...(S.langcfg?.courses?.[cid] || {})});
+const ccfg = cid => ({enabled:['en','am','om','ti','so','ar','fr'], showPending:true, ...(S.langcfg?.courses?.[cid] || {})});
 function stale(c, v){ return lessonsOf(c).filter(l => !v?.lessons?.[l.id] || v.lessons[l.id].h !== lessonHash(l)); }
 function coverage(c, v){ const ls = lessonsOf(c).filter(l => l.kind !== 'package'); return ls.length ? Math.round(ls.filter(l => v?.lessons?.[l.id]).length / ls.length * 100) : 0; }
 lessonView = (f => function(l){
@@ -5195,6 +7127,8 @@ const langRule = c => { const k = c ? contentLang(c) : lp().ui; return k && k !=
 const UI_DICT = {
   am:{'Course catalogue':'የኮርሶች ዝርዝር','My learning':'የእኔ ትምህርት','Toolkit':'የመሳሪያ ሳጥን','My competencies':'የእኔ ብቃቶች','About the founder':'ስለ መሥራቹ','← Back':'← ተመለስ','Enroll':'ተመዝገብ','Continue':'ቀጥል','Submit answers':'መልሶችን አስገባ','Mark lesson complete':'ትምህርቱን እንደተጠናቀቀ ምልክት አድርግ','Key points':'ዋና ነጥቦች','Watch video lesson':'የቪዲዮ ትምህርት ተመልከት','Listen to lesson':'ትምህርቱን አዳምጥ','Watch & listen':'ተመልከት እና አዳምጥ','Further resources':'ተጨማሪ ግብዓቶች','Course outline':'የኮርሱ ይዘት','Save reflection':'ሐሳብህን አስቀምጥ','Send registration':'ምዝገባ ላክ','Download certificate':'ሰርተፊኬት አውርድ','Explore courses':'ኮርሶችን ያስሱ','Language':'ቋንቋ','Language preferences':'የቋንቋ ምርጫዎች','Save language preferences':'የቋንቋ ምርጫዎችን አስቀምጥ'},
   om:{'Course catalogue':'Tarree Koorsiiwwanii','My learning':'Barnoota Koo','Toolkit':'Meeshaalee','My competencies':'Dandeettiiwwan Koo','About the founder':'Waa’ee Hundeessaa','← Back':'← Deebi’i','Enroll':'Galmaa’i','Continue':'Itti fufi','Submit answers':'Deebii ergi','Mark lesson complete':'Barumsi xumurameera','Key points':'Qabxiiwwan Ijoo','Watch video lesson':'Barumsa viidiyoo ilaali','Listen to lesson':'Barumsa dhaggeeffadhu','Watch & listen':'Ilaali fi dhaggeeffadhu','Further resources':'Qabeenya Dabalataa','Course outline':'Qabiyyee Koorsii','Save reflection':'Yaada kee olkaa’i','Send registration':'Galmee ergi','Download certificate':'Ragaa buusi','Explore courses':'Koorsiiwwan qoradhu','Language':'Afaan','Language preferences':'Filannoo Afaanii','Save language preferences':'Filannoo afaanii olkaa’i'},
+  ti:{'Course catalogue':'ዝርዝር ኮርሳት','My learning':'ትምህርተይ','Toolkit':'መሳርሒታት','My competencies':'ብቕዓታተይ','About the founder':'ብዛዕባ መስራቲ','← Back':'← ተመለስ','Enroll':'ተመዝገብ','Continue':'ቀጽል','Submit answers':'መልስታት ስደድ','Mark lesson complete':'ትምህርቲ ተወዲኡ ምልክት ግበር','Key points':'ቀንዲ ነጥብታት','Watch video lesson':'ናይ ቪድዮ ትምህርቲ ርአ','Listen to lesson':'ትምህርቲ ስማዕ','Watch & listen':'ርአን ስማዕን','Further resources':'ተወሳኺ ምንጭታት','Course outline':'ትሕዝቶ ኮርስ','Save reflection':'ሓሳብካ ዓቅብ','Send registration':'ምዝገባ ስደድ','Download certificate':'ምስክር ወረቐት ኣውርድ','Explore courses':'ኮርሳት ድለ','Language':'ቋንቋ','Language preferences':'ምርጫታት ቋንቋ','Save language preferences':'ምርጫታት ቋንቋ ዓቅብ'},
+  so:{'Course catalogue':'Liiska Koorsooyinka','My learning':'Waxbarashadayda','Toolkit':'Qalabka','My competencies':'Xirfadahayga','About the founder':'Ku saabsan Aasaasaha','← Back':'← Dib u noqo','Enroll':'Is-diiwaangeli','Continue':'Sii wad','Submit answers':'Gudbi jawaabaha','Mark lesson complete':'Calaamadee casharka la dhammeeyay','Key points':'Qodobada muhiimka ah','Watch video lesson':'Daawo casharka fiidyowga','Listen to lesson':'Dhageyso casharka','Watch & listen':'Daawo & dhageyso','Further resources':'Ilaha dheeraadka ah','Course outline':'Qaabka koorsada','Save reflection':'Keydi fikirkaaga','Send registration':'Dir is-diiwaangelinta','Download certificate':'Soo dejiso shahaadada','Explore courses':'Sahami koorsooyinka','Language':'Luuqadda','Language preferences':'Doorashada Luuqadda','Save language preferences':'Keydi doorashada luuqadda'},
   ar:{'Course catalogue':'دليل الدورات','My learning':'تعلّمي','Toolkit':'الأدوات','My competencies':'كفاءاتي','About the founder':'عن المؤسس','← Back':'→ رجوع','Enroll':'سجّل','Continue':'متابعة','Submit answers':'أرسل الإجابات','Mark lesson complete':'اعتبر الدرس مكتملاً','Key points':'النقاط الرئيسية','Watch video lesson':'شاهد درس الفيديو','Listen to lesson':'استمع إلى الدرس','Watch & listen':'شاهد واستمع','Further resources':'مصادر إضافية','Course outline':'مخطط الدورة','Save reflection':'احفظ تأملك','Send registration':'أرسل التسجيل','Download certificate':'نزّل الشهادة','Explore courses':'استكشف الدورات','Language':'اللغة','Language preferences':'تفضيلات اللغة','Save language preferences':'احفظ تفضيلات اللغة'},
   fr:{'Course catalogue':'Catalogue des cours','My learning':'Mon apprentissage','Toolkit':'Boîte à outils','My competencies':'Mes compétences','About the founder':'À propos du fondateur','← Back':'← Retour','Enroll':'S’inscrire','Continue':'Continuer','Submit answers':'Envoyer les réponses','Mark lesson complete':'Marquer la leçon comme terminée','Key points':'Points clés','Watch video lesson':'Regarder la leçon vidéo','Listen to lesson':'Écouter la leçon','Watch & listen':'Regarder et écouter','Further resources':'Ressources complémentaires','Course outline':'Plan du cours','Save reflection':'Enregistrer la réflexion','Send registration':'Envoyer l’inscription','Download certificate':'Télécharger le certificat','Explore courses':'Découvrir les cours','Language':'Langue','Language preferences':'Préférences de langue','Save language preferences':'Enregistrer les préférences'}};
 const uiDict = k => ({...(UI_DICT[k] || {}), ...(S.langcfg?.ui?.[k]?.overrides || {})});
@@ -5204,10 +7138,10 @@ function i18nApply(){
   if (k === 'en') return; const d = uiDict(k);
   document.querySelectorAll('#nav button, #main button, #main h2, #main h3, #main h4, #main summary, #main label, #main a.btn, #main strong').forEach(el => { if (el.children.length) return; const s = el.textContent.trim(), m = s.match(/^(.*?) \((\d+)\)$/);
     if (d[s]) el.textContent = d[s]; else if (m && d[m[1]]) el.textContent = d[m[1]] + ' (' + m[2] + ')'; });
-  if (['am','om'].includes(k) && !S.langcfg?.ui?.[k]?.approved && !$('ui-mt-note')) $('main')?.insertAdjacentHTML('afterbegin', `<p id="ui-mt-note" class="note" lang="${k}">${esc(L.nat)}: interface wording is machine-translated, pending review by a native speaker.</p>`);
+  if (['am','om','ti','so'].includes(k) && !S.langcfg?.ui?.[k]?.approved && !$('ui-mt-note')) $('main')?.insertAdjacentHTML('afterbegin', `<p id="ui-mt-note" class="note" lang="${k}">${esc(L.nat)}: interface wording is machine-translated, pending review by a native speaker.</p>`);
 }
-const _renderLang = render; render = function(){ _renderLang(); try { i18nApply(); } catch {} };
-function uiPicker(){ const k = lp().ui || 'en'; return `<label class="sr" for="uilang">Interface language</label><select id="uilang" data-xl="ui" style="width:auto;margin-inline-start:8px">${['en','am','om','ar','fr'].map(x => `<option value="${x}" ${x === k ? 'selected' : ''}>${esc(LX()[x].nat)}</option>`).join('')}</select>`; }
+const _renderLang = render; render = function(){ _renderLang(); try { i18nApply(); } catch {} try { mountSigPad(); } catch {} };
+function uiPicker(){ const k = lp().ui || 'en'; return `<label class="sr" for="uilang">Interface language</label><select id="uilang" data-xl="ui" style="width:auto;margin-inline-start:8px">${['en','am','om','ti','so','ar','fr'].map(x => `<option value="${x}" ${x === k ? 'selected' : ''}>${esc(LX()[x].nat)}</option>`).join('')}</select>`; }
 function prefsCard(){ const p = lp(), all = Object.keys(LX()), sel = (id, v, none) => `<select id="${id}" style="width:auto">${none ? `<option value="">${none}</option>` : ''}${all.map(x => `<option value="${x}" ${v === x ? 'selected' : ''}>${esc(LX()[x].nat)} (${esc(LX()[x].n)})</option>`).join('')}</select>`;
   return `<section class="page"><h3 style="font-size:20px">Language preferences</h3><p class="note">Choose each separately. You can switch a course's language at any time from the bar at the top of each lesson, and you can always see the original.</p>
     <div class="two"><div><label class="f" for="lp-ui">Interface</label>${sel('lp-ui', p.ui)}</div><div><label class="f" for="lp-content">Course content</label>${sel('lp-content', p.content, 'Each course’s own language')}</div></div>
@@ -5837,9 +7771,7 @@ async function playSlideMedia(s, tok){
   if (tok !== NARR.tok) throw {code:'stopped'};
   $('vplay').textContent = 'Pause';
 }
-function openSideVideo(url){ const w = Math.min(1000, screen.availWidth * 0.6 | 0), h = Math.round(w * 0.62);
-  let win = null; try { win = window.open(url, 'llva-video', `popup=yes,width=${w},height=${h},left=${Math.max(0, screen.availWidth - w - 20)},top=60`); } catch {}
-  if (!win) { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+function openSideVideo(url){ const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; document.body.appendChild(a); a.click(); a.remove();
   NARR.extOpen = Date.now(); }
 buildSlides = (f => function(c, l){ const s = f(c, l); try {
   const add = []; const mk = (k, url, title) => { const own = isAsset(url); return {tag:k === 'v' ? 'Watch' : 'Listen', h:title || (k === 'v' ? 'Lesson video' : 'Lesson audio'), media:{k, url, own}, say:own ? (k === 'v' ? 'Now watch this video.' : 'Now listen to this recording.') : (k === 'v' ? 'Now watch this video: ' + (title || 'the lesson video') + '.' : 'Now listen to this recording: ' + (title || 'the lesson audio') + '.')}; };
@@ -6033,31 +7965,32 @@ function appSide(c, p){ const ls = lessonsOf(c), done = ls.filter(x => p?.comple
     <div class="sblab">Lessons 1–${ls.length}</div>`; }
 function appTop(c, title){ return `<div class="apptop"><strong class="apptt">${esc(title)}</strong>${S.uid ? `<span class="lbadge">Learner: ${esc(S.myName || 'You')}</span>` : ''}<span class="appsp"></span>
   <input type="search" id="appq" placeholder="Search ${lessonsOf(c).length} lessons…" value="${esc(APPV.q)}" aria-label="Search this course"><button class="appthm" data-appv="theme" aria-label="Dark or light mode" title="Dark / light">${APPV.dark ? '☀' : '☾'}</button></div>`; }
-function appOverview(c, p){ const ls = lessonsOf(c), [tt, sub] = appTitle(c), done = ls.filter(x => p?.completed?.includes(x.id)).length, nextL = ls.find(x => !p?.completed?.includes(x.id)) || ls[0]; let mod = null;
-  const preview = !p, liveC = statusOf(c) === 'published';
+function appOverview(c, p){ const ls = lessonsOf(c), [tt, sub] = appTitle(c), done = ls.filter(x => p?.completed?.includes(x.id)).length, nextL = ls[firstUnlockedIndex(c, p)] || ls[0]; let mod = null;
+  const preview = !p, liveC = statusOf(c) === 'published', strict = isCourseStrict(c) && !(S.owner && !S.previewStrict);
   return `${preview && liveC ? `<div class="acard" style="border-left:4px solid #f2c14e"><div class="arow"><div><strong>Previewing course</strong><p class="note" style="margin:4px 0 0">${enrolState(c).can ? 'Enroll to save quiz scores, reflections, and earn your certificate.' : enrolState(c).why || 'Register in the catalogue to enroll.'}</p></div><div>${enrolButton(c, 'abtn', true)}</div></div></div>` : ''}
   <div class="acard"><div class="arow"><div><span class="apill">Course code: ${esc(appCode(c))}</span><h2>${esc(tt)}</h2>${sub ? `<p class="asub">${esc(sub)}</p>` : ''}<p class="note">${esc(c.description || '')}</p></div>
-    <div class="abtns">${ls.length > 1 ? `<button class="abtn teal" data-appv="all">Read all ${ls.length} lessons (one page)</button>` : ''}${nextL ? `<button class="abtn" data-act="lesson" data-v="${esc(nextL.id)}">${done ? 'Continue' : preview ? 'Preview Lesson 1' : 'Begin'}: ${esc(nextL.title.slice(0, 40))} →</button>` : ''}</div></div></div>
+    <div class="abtns">${ls.length > 1 && !strict ? `<button class="abtn teal" data-appv="all">Read all ${ls.length} lessons (one page)</button>` : ''}${nextL ? `<button class="abtn" data-act="lesson" data-v="${esc(nextL.id)}">${done ? 'Continue' : preview ? 'Start Lesson 1' : 'Begin'}: ${esc(nextL.title.slice(0, 40))} →</button>` : ''}</div></div></div>
   <div class="acard"><h3>How to use this course</h3><ul class="rdots">
-    <li>Each lesson opens with a short video lesson — press play to hear the teacher; captions are on.</li><li>Below it you’ll find the lesson text, a “Try it now” task with your private notes, key points to remember, and the videos and readings.</li>
+    <li>Lessons follow a <strong>structured sequential path</strong> — complete each step and any linked video in order to unlock the next lesson.</li><li>Below the media you’ll find the lesson text, a “Try it now” task with your private notes, key points to remember, and any runnable code.</li>
     <li>Answer the quick check and mark each lesson complete; your progress shows in the sidebar and unlocks your certificate.</li>
     ${(c.outcomes || []).length ? `<li>By the end you will be able to: ${c.outcomes.map(esc).join('; ')}.</li>` : ''}<li>No internet later? Use “Download offline pack” in the sidebar.</li></ul></div>
   ${c.rubric ? `<div class="acard"><h3>How you’ll be assessed</h3>${rubricTable(c.rubric)}</div>` : ''}
-  <div class="acard"><div class="arow"><h3>Contents (lessons 1–${ls.length})</h3><span class="note">${done} of ${ls.length} completed</span></div><div class="alist">
-    ${ls.map((x, i) => { const d = p?.completed?.includes(x.id), head = x.module && x.module !== mod ? `<div class="amod">${esc(mod = x.module)}</div>` : ''; return head + `<div class="aitem"><span class="achip ${d ? 'ok' : ''}">${d ? 'Done' : 'Lesson ' + (i + 1)}</span><span class="aname">${esc(x.title)}</span><span class="note">${esc(x.minutes || '')} min</span><button class="abtn sm" data-act="lesson" data-v="${esc(x.id)}">Open</button></div>`; }).join('')}</div></div>`; }
-function appAll(c, p){ const ls = lessonsOf(c);
-  return `<div class="acard"><span class="apill">${esc(appCode(c))} • Complete single-page edition</span><h2>${esc(appTitle(c)[0])}</h2><div class="ajump">${ls.map((x, i) => `<a href="#aall-${i}" class="${p?.completed?.includes(x.id) ? 'ok' : ''}">L${i + 1}${p?.completed?.includes(x.id) ? ' ✓' : ''}</a>`).join('')}</div><button class="abtn sm" data-act="offpack" data-v="${esc(c.id)}">Download printable course</button></div>
-  ${ls.map((x, i) => { const pts = x.points?.length ? x.points : S.pts?.[x.id]; return `<section class="acard" id="aall-${i}"><span class="apill">Lesson ${i + 1} of ${ls.length}${x.module ? ' • ' + esc(x.module) : ''}</span><h2>${esc(x.title)}</h2>
+  <div class="acard"><div class="arow"><h3>Structured Contents (lessons 1–${ls.length})</h3><span class="note">${done} of ${ls.length} completed</span></div><div class="alist">
+    ${ls.map((x, i) => { const d = p?.completed?.includes(x.id), sq = seqLocked(c, p, i), head = x.module && x.module !== mod ? `<div class="amod">${esc(mod = x.module)}</div>` : '';
+      return head + `<div class="aitem"${sq ? ' style="opacity:.65"' : ''}><span class="achip ${d ? 'ok' : ''}">${d ? 'Done' : sq ? '🔒 Locked' : 'Lesson ' + (i + 1)}</span><span class="aname">${esc(x.title)}${isMediaUrl(x.vUrl) ? ' · 🎬 Video' : ''}${(x.code||[]).length ? ' · 💻 Code' : ''}</span><span class="note">${esc(x.minutes || '')} min</span>${sq ? `<span class="note">Finish Lesson ${i}</span>` : `<button class="abtn sm" data-act="lesson" data-v="${esc(x.id)}">Open</button>`}</div>`; }).join('')}</div></div>`; }
+function appAll(c, p){ const allLs = lessonsOf(c), strict = isCourseStrict(c) && !(S.owner && !S.previewStrict), ls = strict ? allLs.filter((_, i) => !seqLocked(c, p, i)) : allLs;
+  return `<div class="acard"><span class="apill">${esc(appCode(c))} • ${strict ? 'Unlocked steps' : 'Complete single-page edition'}</span><h2>${esc(appTitle(c)[0])}</h2>${strict && ls.length < allLs.length ? `<p class="note">Showing ${ls.length} of ${allLs.length} unlocked lessons because structured no-skipping progression is active.</p>` : ''}<div class="ajump">${ls.map((x, i) => `<a href="#aall-${i}" class="${p?.completed?.includes(x.id) ? 'ok' : ''}">L${i + 1}${p?.completed?.includes(x.id) ? ' ✓' : ''}</a>`).join('')}</div></div>
+  ${ls.map((x, i) => { const pts = x.points?.length ? x.points : S.pts?.[x.id]; return `<section class="acard" id="aall-${i}"><span class="apill">Lesson ${i + 1} of ${allLs.length}${x.module ? ' • ' + esc(x.module) : ''}</span><h2>${esc(x.title)}</h2>
     ${x.objective ? `<p class="asub">${esc(x.objective)}</p>` : ''}${x.kind === 'package' ? '<p class="note">Interactive lesson — open it to play.</p>' : `<div class="body rich">${richBody(x)}</div>`}
     ${x.practice ? `<div class="rbox ract"><strong>Try it now</strong> ${esc(x.practice)}</div>` : ''}${pts?.length ? `<div class="rbox rrem"><strong>Remember</strong><ul>${pts.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
-    <div class="arow"><button class="link" data-appv="top">↑ Back to top</button><button class="abtn sm" data-act="lesson" data-v="${esc(x.id)}">Open lesson ${i + 1} (video &amp; quiz) →</button></div></section>`; }).join('')}`; }
+    <div class="arow"><button class="link" data-appv="top">↑ Back to top</button><button class="abtn sm" data-act="lesson" data-v="${esc(x.id)}">Open lesson ${i + 1} →</button></div></section>`; }).join('')}`; }
 function appLinks(c){ const rows = lessonsOf(c).flatMap((l, i) => lessonLinks(l).map(x => ({...x, i, lt:l.title})));
   return `<div class="acard"><h2>Link check list</h2><p class="note">Every video and reading in this course. Open each one; links open on their own site.</p><div class="rtbl"><table><thead><tr><th>Resource</th><th>Lesson</th><th>Link</th></tr></thead><tbody>${rows.map(r => `<tr><td class="r1">${r.video ? '▶ ' : '🔗 '}${esc(r.title)}</td><td>${r.i + 1}. ${esc(r.lt.slice(0, 40))}</td><td><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(hostOf(r.url))} ↗</a></td></tr>`).join('')}</tbody></table></div></div>`; }
 function appCert(c, p){ const ls = lessonsOf(c), done = ls.filter(x => p?.completed?.includes(x.id)).length, all = ls.length && done === ls.length;
   return `<div class="acard acert ${all ? 'ok' : ''}"><span class="apill">${esc(appCode(c))} credential</span><h2>Certificate of completion</h2><p>Lessons completed: <strong>${done} / ${ls.length}</strong></p><i class="abar"><b style="width:${ls.length ? done / ls.length * 100 : 0}%"></b></i>
     ${all ? `<p class="aok">All ${ls.length} lessons completed!</p><button class="abtn teal" data-act="cert" data-v="${esc(c.id)}">Download your certificate</button>` : `<p class="note">Complete every lesson — watch the video lesson, do the task and pass the quick check — to unlock your signed certificate.</p>${(() => { const n = ls.find(x => !p?.completed?.includes(x.id)); return n ? `<button class="abtn" data-act="lesson" data-v="${esc(n.id)}">Go to: ${esc(n.title.slice(0, 50))} →</button>` : ''; })()}`}</div>`; }
-function appSearch(c){ const q = APPV.q.toLowerCase(), hits = lessonsOf(c).map((l, i) => ({l, i})).filter(({l}) => (l.title + ' ' + (l.content || '') + ' ' + (l.points || []).join(' ')).toLowerCase().includes(q));
-  return `<div class="acard"><div class="arow"><h3>Matching lessons (${hits.length})</h3><button class="abtn sm ghost" data-appv="clearq">Clear</button></div>${hits.length ? `<div class="alist">${hits.map(({l, i}) => { const t = String(l.content || ''), k = t.toLowerCase().indexOf(q); return `<div class="aitem"><span class="achip">Lesson ${i + 1}</span><span class="aname">${esc(l.title)}${k >= 0 ? `<br><span class="note">…${esc(t.slice(Math.max(0, k - 50), k))}<mark>${esc(t.slice(k, k + q.length))}</mark>${esc(t.slice(k + q.length, k + q.length + 60))}…</span>` : ''}</span><button class="abtn sm" data-act="lesson" data-v="${esc(l.id)}">Open</button></div>`; }).join('')}</div>` : `<p class="note">No lessons matched “${esc(APPV.q)}”.</p>`}</div>`; }
+function appSearch(c){ const p = S.prog[c.id], q = APPV.q.toLowerCase(), hits = lessonsOf(c).map((l, i) => ({l, i})).filter(({l}) => (l.title + ' ' + (l.content || '') + ' ' + (l.points || []).join(' ')).toLowerCase().includes(q));
+  return `<div class="acard"><div class="arow"><h3>Matching lessons (${hits.length})</h3><button class="abtn sm ghost" data-appv="clearq">Clear</button></div>${hits.length ? `<div class="alist">${hits.map(({l, i}) => { const sq = seqLocked(c, p, i), t = String(l.content || ''), k = t.toLowerCase().indexOf(q); return `<div class="aitem"><span class="achip">${sq ? '🔒' : 'Lesson ' + (i + 1)}</span><span class="aname">${esc(l.title)}${!sq && k >= 0 ? `<br><span class="note">…${esc(t.slice(Math.max(0, k - 50), k))}<mark>${esc(t.slice(k, k + q.length))}</mark>${esc(t.slice(k + q.length, k + q.length + 60))}…</span>` : ''}</span>${sq ? '<span class="note">Locked</span>' : `<button class="abtn sm" data-act="lesson" data-v="${esc(l.id)}">Open</button>`}</div>`; }).join('')}</div>` : `<p class="note">No lessons matched “${esc(APPV.q)}”.</p>`}</div>`; }
 reader = (f => function(){ let h = f(); const c = course(S.cid); if (!c) return h; const p = S.prog[c.id], ls = lessonsOf(c), l = curLesson();
   if (APPV.seen[c.id] === undefined) { APPV.seen[c.id] = 1; if (!APPV.view[c.id]) APPV.view[c.id] = ls[0]?.kind === 'package' ? 'lesson' : ls.length > 1 && !(p?.completed || []).length ? 'overview' : 'lesson'; }
   const v = APPV.q.length >= 2 ? 'search' : APPV.view[c.id] || 'lesson';
@@ -6065,17 +7998,17 @@ reader = (f => function(){ let h = f(); const c = course(S.cid); if (!c) return 
   h = h.replace('<div class="reader">', `<div class="reader appv${APPV.dark ? ' appdark' : ''}${wide ? ' pkgwide' : ''}">`);
   h = h.replace(`<aside class="side"><button class="link" data-act="back">← Back</button><h3>${esc(c.title)}</h3>`, `<aside class="side">${appSide(c, p)}`);
   const a = h.indexOf('<article class="page">'); if (a < 0) return h;
-  if (v !== 'lesson') { const end = h.lastIndexOf('</article>'); const title = {overview:'How to use this course & contents', all:'Complete course: all lessons (one page)', links:'Link check list', cert:'Course completion & certificate', search:`Search: “${APPV.q}”`}[v];
+  if (v !== 'lesson') { const end = h.lastIndexOf('</article>'); const title = {overview:'How to use this course & contents', all:'Unlocked course steps', links:'Link check list', cert:'Course completion & certificate', search:`Search: “${APPV.q}”`}[v];
     const body = v === 'overview' ? appOverview(c, p) : v === 'all' ? appAll(c, p) : v === 'links' ? appLinks(c) : v === 'cert' ? appCert(c, p) : appSearch(c);
     return h.slice(0, a) + `<article class="page appmain">${appTop(c, title)}${body}` + h.slice(end); }
   if (!l) return h;
   const idx = ls.indexOf(l);
   h = h.slice(0, a) + `<article class="page appmain">${appTop(c, l.title).replace('<strong class="apptt">', l.kind === 'package' ? `<button class="appthm" data-appv="menu" aria-pressed="${!wide}" title="Course menu">☰</button><strong class="apptt">` : '<strong class="apptt">')}` + h.slice(a + '<article class="page">'.length);
-  h = h.replace('<div class="kick">', `<div class="kick"><span class="apill">${esc(appCode(c))} • Lesson ${idx + 1} of ${ls.length}</span><span class="achip ${p?.completed?.includes(l.id) ? 'ok' : ''}" style="margin-inline-start:6px">${p?.completed?.includes(l.id) ? '✓ Completed' : 'In progress'}</span><br>`);
+  h = h.replace('<div class="kick">', `<div class="kick"><span class="apill">${esc(appCode(c))} • Step ${idx + 1} of ${ls.length}</span><span class="achip ${p?.completed?.includes(l.id) ? 'ok' : ''}" style="margin-inline-start:6px">${p?.completed?.includes(l.id) ? '✓ Completed' : 'In progress'}</span><br>`);
   h = h.replace(/<div id="pvtext" hidden>/, '<div id="pvtext">').replace(/<button class="btn ghost sm" data-pv="text"[^>]*>[^<]*<\/button>/, '');
   if (l.kind !== 'package') { const d = h.indexOf('id="dock"'), b = d < 0 ? -1 : h.indexOf('<div class="body"', d); if (b >= 0) { const gt = h.indexOf('>', b), e = h.indexOf('</div>', gt); const rich = richBody(l); if (rich) h = h.slice(0, b) + `<div class="acard alesson"><h3 class="alh">Lesson text</h3><div class="body rich">${rich}</div></div>` + h.slice(e + 6); } }
-  const prev = ls[idx - 1], next = ls[idx + 1], end = h.lastIndexOf('</article>'), canNext = next && (!seqLocked(c, p, idx + 1) || S.staff || !p);
-  h = h.slice(0, end) + `<div class="afoot">${prev ? `<button class="abtn ghost" data-act="lesson" data-v="${esc(prev.id)}">← Lesson ${idx}</button>` : '<button class="abtn ghost" data-appv="overview">← Contents</button>'}${next ? (canNext ? `<button class="abtn" data-act="lesson" data-v="${esc(next.id)}">Lesson ${idx + 2} →</button>` : '<span class="note">Complete this lesson to open the next one.</span>') : `<button class="abtn teal" data-appv="cert">View certificate →</button>`}</div>` + h.slice(end);
+  const prev = ls[idx - 1], next = ls[idx + 1], end = h.lastIndexOf('</article>'), canNext = next && (!seqLocked(c, p, idx + 1) || (S.owner && !S.previewStrict));
+  h = h.slice(0, end) + `<div class="afoot">${prev ? `<button class="abtn ghost" data-act="lesson" data-v="${esc(prev.id)}">← Lesson ${idx}</button>` : '<button class="abtn ghost" data-appv="overview">← Contents</button>'}${next ? (canNext ? `<button class="abtn" data-act="lesson" data-v="${esc(next.id)}">Lesson ${idx + 2} →</button>` : '<span class="note">🔒 Complete this lesson to unlock Lesson ' + (idx + 2) + ' (no skipping).</span>') : `<button class="abtn teal" data-appv="cert">View certificate →</button>`}</div>` + h.slice(end);
   return h;
 })(reader);
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-appv]'); if (b && S.cid) { const v = b.dataset.appv;
@@ -6215,8 +8148,8 @@ function aiePreview(){ const c = course(AIE.cid); if (!c || !AIE.answer) return 
 function aiEditor(){
   const cs = S.courses.filter(c => ['published','draft','pending'].includes(statusOf(c)) && aieLessons(c).length); if (!AIE.cid || !course(AIE.cid)) AIE.cid = cs[0]?.id || '';
   const c = course(AIE.cid), ls = c ? aieLessons(c) : [], sel = AIE.lids || ls.map(l => l.id), prompt = aiePrompt(), big = prompt.length > 28000, revs = c?.revisions || [];
-  const AIS = [...FREE_AIS.filter(a => ['gemini','perplexity','deepseek','chatgpt','copilot','mistral','qwen','duck'].includes(a.id))];
-  return `<h2>Improve courses with AI</h2><p class="lede">Adjust, edit and improve courses that are already deployed, with any free AI — Google Gemini, Perplexity, DeepSeek, ChatGPT, Copilot and more. You copy one prompt, paste the AI’s answer back, review every change side by side, then apply. The previous version is kept so you can undo.</p>
+  const AIS = [...FREE_AIS.filter(a => ['aistudio','gemini','perplexity','deepseek','chatgpt','copilot','mistral','qwen','duck'].includes(a.id))];
+  return `<h2>Improve courses with AI</h2><p class="lede">Adjust, edit and improve courses that are already deployed, with any free AI — Google AI Studio, Google Gemini, Perplexity, DeepSeek, ChatGPT, Copilot and more. You copy one prompt, paste the AI’s answer back, review every change side by side, then apply. The previous version is kept so you can undo.</p>
   <div class="card" style="margin:12px 0"><div class="two"><div><label class="f" for="aie-c">Course</label><select id="aie-c">${cs.map(x => `<option value="${esc(x.id)}" ${x.id === AIE.cid ? 'selected' : ''}>${esc(x.title.slice(0, 80))} (${esc(statusOf(x))})</option>`).join('')}</select></div>
     <div><label class="f" for="aie-t">What should the AI do?</label><select id="aie-t">${Object.entries(AIE_TASKS).map(([k, t]) => `<option value="${k}" ${AIE.task === k ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}</select></div></div>
     ${AIE.task === 'custom' ? `<label class="f" for="aie-x">Your instruction</label><textarea id="aie-x" rows="3" placeholder="e.g. Add a short Amharic glossary to each lesson; make the examples about farming in Amhara">${esc(AIE.custom)}</textarea>` : `<p class="note" style="margin:6px 0 0">${esc(AIE_TASKS[AIE.task].p)}</p>`}
@@ -6639,7 +8572,7 @@ SYSMAP.push(['Under-18 safeguard for video', 'Built', 'Courses whose audience is
 { const sec = PROMPTS.find(x => /^Academy prompt archive/.test(x[0])); if (sec) sec[1].push('#47 · Chat request · Learners can be under 18 and above; narration and captions are needed in Amharic and Afaan Oromo.\n\nYour words: “CAN BE UNDER 18 AND ABOVE , YES NEED AMHARIC AND AFAAN OROMO”'); }
 
 /* ===================== Text-to-video file maker (in the browser, free): storyboard or plain text → MP4/WebM + SRT, job list, daily limit ===================== */
-const VR = {busy:false, cancel:false, src:'', last:null, style:'educational', burn:false, qtext:'', qtitle:'', qstyle:'educational', qdur:30, qar:'16:9', qcid:'', qlid:'', msg:''};
+const VR = {busy:false, cancel:false, src:'', last:null, style:'educational', burn:false, autoVoice:true, voiceName:'Kore', avatar:true, qtext:'', qtitle:'', qstyle:'educational', qdur:30, qar:'16:9', qcid:'', qlid:'', msg:''};
 const VR_LIMIT = 20; /* saved videos per person per day, as in the uploaded service */
 const VR_STYLES = {educational:{n:'Educational', bg1:'#0b2236', bg2:'#1d5a85', ink:'#ffffff', sub:'#d6e6f5', acc:'#f5b82e', dim:'rgba(8,24,40,.62)'},
   minimal:{n:'Minimal', bg1:'#ffffff', bg2:'#e8eef6', ink:'#0f172a', sub:'#334155', acc:'#2563eb', dim:'rgba(255,255,255,.78)'},
@@ -6649,55 +8582,130 @@ const vrSize = ar => ({'16:9':[1280, 720], '9:16':[720, 1280], '1:1':[1080, 1080
 const vrMime = () => ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(m => { try { return window.MediaRecorder && MediaRecorder.isTypeSupported(m); } catch { return false; } }) || '';
 const vrToday = () => (S.designs || []).filter(d => d.type === 'render' && d.by === S.uid && d.at > Date.now() - 864e5).length;
 function vrLines(ctx, text, maxW){ const out = []; for (const para of String(text || '').split('\n')) { let cur = ''; for (const w of para.split(/\s+/).filter(Boolean)) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { out.push(cur); cur = w; } else cur = t; } if (cur) out.push(cur); } return out; }
-function vrDraw(ctx, W, H, st, sc, t, cap, frac){ const u = Math.min(W, H) / 720, ease = x => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
+function vrDrawIcon(ctx, tag, x, y, sz, acc){
+  const k = String(tag || '').toLowerCase();
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = acc; ctx.globalAlpha = 0.22;
+  ctx.beginPath(); ctx.arc(sz / 2, sz / 2, sz / 2, 0, 7); ctx.fill();
+  ctx.globalAlpha = 1; ctx.strokeStyle = acc; ctx.fillStyle = acc; ctx.lineWidth = Math.max(2, sz * 0.1); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (/check|quiz|test/.test(k)) { ctx.beginPath(); ctx.moveTo(sz * 0.28, sz * 0.52); ctx.lineTo(sz * 0.44, sz * 0.68); ctx.lineTo(sz * 0.74, sz * 0.34); ctx.stroke(); }
+  else if (/recap|summary|key/.test(k)) { ctx.beginPath(); for (let i = 0; i < 5; i++) { const a1 = (i * 72 - 90) * Math.PI / 180, a2 = (i * 72 - 54) * Math.PI / 180; ctx[i ? 'lineTo' : 'moveTo'](sz / 2 + Math.cos(a1) * sz * 0.3, sz / 2 + Math.sin(a1) * sz * 0.3); ctx.lineTo(sz / 2 + Math.cos(a2) * sz * 0.14, sz / 2 + Math.sin(a2) * sz * 0.14); } ctx.closePath(); ctx.fill(); }
+  else if (/code|python|program/.test(k)) { ctx.beginPath(); ctx.moveTo(sz * 0.38, sz * 0.34); ctx.lineTo(sz * 0.24, sz * 0.5); ctx.lineTo(sz * 0.38, sz * 0.66); ctx.moveTo(sz * 0.62, sz * 0.34); ctx.lineTo(sz * 0.76, sz * 0.5); ctx.lineTo(sz * 0.62, sz * 0.66); ctx.stroke(); }
+  else { ctx.beginPath(); ctx.moveTo(sz * 0.36, sz * 0.3); ctx.lineTo(sz * 0.72, sz * 0.5); ctx.lineTo(sz * 0.36, sz * 0.7); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+}
+function vrDrawWave(ctx, x, y, w, h, amp, freqBuf, acc){
+  ctx.save(); ctx.fillStyle = acc;
+  const bars = 18, bw = Math.max(3, w / (bars * 1.8));
+  for (let i = 0; i < bars; i++) {
+    const raw = freqBuf?.length ? (freqBuf[i % freqBuf.length] || 0) / 255 : (amp > 0.04 ? (Math.sin(i * 0.7 + performance.now() / 90) + 1) * 0.35 * amp : 0.1);
+    const bh = Math.max(4, Math.min(h, raw * h * 1.4));
+    ctx.globalAlpha = 0.35 + Math.min(0.65, raw * 0.9);
+    ctx.fillRect(x + i * (bw * 1.8), y + h - bh, bw, bh);
+  }
+  ctx.restore();
+}
+function vrDraw(ctx, W, H, st, sc, t, cap, frac, opts){
+  const u = Math.min(W, H) / 720, ease = x => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
   const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, st.bg1); g.addColorStop(1, st.bg2); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // subtle kinetic atmospheric rings
+  ctx.save(); ctx.strokeStyle = st.acc; ctx.globalAlpha = 0.06; ctx.lineWidth = 2 * u;
+  for (let r = 0; r < 2; r++) { ctx.beginPath(); ctx.arc(W * 0.85, H * 0.25, (180 + r * 110 + Math.sin(t * 0.8 + r) * 14) * u, 0, 7); ctx.stroke(); }
+  ctx.restore();
   const v = sc._v; if (v && v.readyState >= 2) { const r = Math.max(W / v.videoWidth, H / v.videoHeight), vw = v.videoWidth * r, vh = v.videoHeight * r; try { ctx.drawImage(v, (W - vw) / 2, (H - vh) / 2, vw, vh); } catch {} ctx.fillStyle = st.dim; ctx.fillRect(0, 0, W, H); }
   if (st === VR_STYLES.cinematic) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H * 0.09); ctx.fillRect(0, H * 0.91, W, H * 0.09); }
   ctx.fillStyle = st.acc; ctx.fillRect(0, 0, W, 8 * u);
-  const x0 = W * 0.08, maxW = W * 0.84; let y = H * (W < H ? 0.36 : 0.22);
-  if (sc.tag) { ctx.font = `700 ${22 * u}px ${VR_FONT}`; const tw = ctx.measureText(sc.tag.toUpperCase()).width; ctx.globalAlpha = ease(t / 0.4); ctx.fillStyle = st.acc; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y - 30 * u, tw + 32 * u, 44 * u, 22 * u) : ctx.rect(x0, y - 30 * u, tw + 32 * u, 44 * u); ctx.fill(); ctx.fillStyle = st === VR_STYLES.minimal ? '#fff' : '#111'; ctx.fillText(sc.tag.toUpperCase(), x0 + 16 * u, y); y += 50 * u; }
-  const hs = (sc.h || '').length > 90 ? 44 : 60; ctx.font = `800 ${hs * u}px ${VR_FONT}`; const hl = vrLines(ctx, sc.h, maxW).slice(0, 4), a = ease(t / 0.7);
-  ctx.globalAlpha = a; ctx.fillStyle = st.ink; hl.forEach((ln, i) => { y += hs * 1.18 * u; ctx.fillText(ln, x0, y + (1 - a) * 24 * u); });
-  if (hl.length) { y += 22 * u; ctx.fillStyle = st.acc; ctx.fillRect(x0, y - 8 * u, 120 * u * a, 7 * u); y += 22 * u; }
-  ctx.font = `500 ${30 * u}px ${VR_FONT}`; (sc.lines || []).slice(0, 6).forEach((ln, i) => { const b = ease((t - 0.9 - i * 0.7) / 0.5); if (b <= 0) return; ctx.globalAlpha = b; ctx.fillStyle = st.acc; ctx.beginPath(); ctx.arc(x0 + 9 * u, y + 30 * u, 7 * u, 0, 7); ctx.fill(); ctx.fillStyle = st.sub;
-    for (const w of vrLines(ctx, ln, maxW - 40 * u).slice(0, 2)) { y += 40 * u; ctx.fillText(w, x0 + 32 * u + (1 - b) * 20 * u, y); } y += 14 * u; });
+  const showAvatar = !!opts?.avatar && W >= H * 0.9;
+  const avSize = Math.round(230 * u), avX = W - avSize - W * 0.055, avY = H * 0.22;
+  const x0 = W * 0.075, maxW = showAvatar ? (avX - x0 - W * 0.04) : W * 0.85;
+  let y = H * (W < H ? 0.34 : 0.20);
+  if (sc.tag) {
+    const icSz = 38 * u;
+    ctx.globalAlpha = ease(t / 0.4);
+    vrDrawIcon(ctx, sc.tag, x0, y - 30 * u, icSz, st.acc);
+    ctx.font = `700 ${21 * u}px ${VR_FONT}`;
+    const tw = ctx.measureText(sc.tag.toUpperCase()).width;
+    const tx = x0 + icSz + 10 * u;
+    ctx.fillStyle = st.acc; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(tx, y - 30 * u, tw + 28 * u, 40 * u, 10 * u) : ctx.rect(tx, y - 30 * u, tw + 28 * u, 40 * u); ctx.fill();
+    ctx.fillStyle = st === VR_STYLES.minimal ? '#fff' : '#111';
+    ctx.fillText(sc.tag.toUpperCase(), tx + 14 * u, y - 2 * u);
+    y += 48 * u;
+  }
+  const hs = (sc.h || '').length > 90 ? 40 : 54; ctx.font = `800 ${hs * u}px ${VR_FONT}`; const hl = vrLines(ctx, sc.h, maxW).slice(0, 4), a = ease(t / 0.7);
+  ctx.globalAlpha = a; ctx.fillStyle = st.ink; hl.forEach((ln) => { y += hs * 1.16 * u; ctx.fillText(ln, x0, y + (1 - a) * 20 * u); });
+  if (hl.length) { y += 18 * u; ctx.fillStyle = st.acc; ctx.fillRect(x0, y - 6 * u, 120 * u * a, 6 * u); y += 20 * u; }
+  ctx.font = `500 ${28 * u}px ${VR_FONT}`; (sc.lines || []).slice(0, 6).forEach((ln, i) => { const b = ease((t - 0.85 - i * 0.65) / 0.45); if (b <= 0) return; ctx.globalAlpha = b; ctx.fillStyle = st.acc; ctx.beginPath(); ctx.arc(x0 + 9 * u, y + 28 * u, 6.5 * u, 0, 7); ctx.fill(); ctx.fillStyle = st.sub;
+    for (const w of vrLines(ctx, ln, maxW - 38 * u).slice(0, 2)) { y += 38 * u; ctx.fillText(w, x0 + 30 * u + (1 - b) * 18 * u, y); } y += 12 * u; });
   ctx.globalAlpha = 1;
-  if (cap) { ctx.font = `600 ${28 * u}px ${VR_FONT}`; const cl = vrLines(ctx, cap, W * 0.8).slice(0, 2), lh = 38 * u, bh = cl.length * lh + 20 * u, by = H * 0.88 - bh; ctx.fillStyle = 'rgba(0,0,0,.78)'; ctx.fillRect(W * 0.08, by, W * 0.84, bh); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; cl.forEach((c, i) => ctx.fillText(c, W / 2, by + 10 * u + (i + 0.78) * lh)); ctx.textAlign = 'left'; }
-  ctx.font = `500 ${16 * u}px ${VR_FONT}`; ctx.fillStyle = st === VR_STYLES.minimal ? 'rgba(15,23,42,.55)' : 'rgba(255,255,255,.6)';
-  if (sc.bgAi && v) ctx.fillText('AI-generated footage', x0, H - 22 * u); ctx.textAlign = 'right'; ctx.fillText('Long Life Vision Academy', W - x0, H - 22 * u); ctx.textAlign = 'left';
-  ctx.fillStyle = st.acc; ctx.fillRect(0, H - 5 * u, W * frac, 5 * u); }
+  const amp = opts?.amp || 0, speaking = (amp > 0.04) || !!(sc._a && !sc._a.paused);
+  if (showAvatar) {
+    if (opts.kit) {
+      const mot = teacherMotion(t, speaking, 3);
+      if (amp > 0.04) mot.open = Math.min(1, amp * 2.2);
+      drawPortrait(ctx, opts.kit, avX, avY, avSize, mot);
+    } else {
+      const blink = ((t * 0.35) % 1) > 0.96;
+      drawFace(ctx, opts.look || {skin:3, hair:'short', hairc:0, cloth:0}, avX, avY, avSize, {
+        mouth: speaking ? 2.5 + (amp > 0.04 ? amp * 16 : Math.abs(Math.sin(t * 11) * Math.sin(t * 23)) * 8.5) : 2.5,
+        blink, head: speaking ? Math.sin(t * 1.4) * 2.6 : 0, bob: speaking ? Math.sin(t * 3.1) * 1.1 : 0, arm: speaking ? -8 + Math.sin(t * 2.4) * 14 : 72
+      });
+    }
+    if (opts.avatarLabel) {
+      ctx.font = `600 ${16 * u}px ${VR_FONT}`; ctx.fillStyle = st.sub; ctx.textAlign = 'center';
+      ctx.fillText(opts.avatarLabel, avX + avSize / 2, avY + avSize + 24 * u); ctx.textAlign = 'left';
+    }
+  }
+  if (speaking || amp > 0.02) vrDrawWave(ctx, x0, H - 56 * u, 160 * u, 28 * u, amp, opts?.freqBuf, st.acc);
+  if (cap) { ctx.font = `600 ${26 * u}px ${VR_FONT}`; const cl = vrLines(ctx, cap, W * 0.8).slice(0, 2), lh = 36 * u, bh = cl.length * lh + 18 * u, by = H * 0.88 - bh; ctx.fillStyle = 'rgba(0,0,0,.78)'; ctx.fillRect(W * 0.08, by, W * 0.84, bh); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; cl.forEach((c, i) => ctx.fillText(c, W / 2, by + 10 * u + (i + 0.78) * lh)); ctx.textAlign = 'left'; }
+  ctx.font = `500 ${16 * u}px ${VR_FONT}`; ctx.fillStyle = st === VR_STYLES.minimal ? 'rgba(15,23,42,.55)' : 'rgba(255,255,255,.65)';
+  if (sc.bgAi && v) ctx.fillText('AI-generated footage', x0, H - 20 * u);
+  ctx.textAlign = 'right'; ctx.fillText('Long Life Vision Academy', W - x0, H - 20 * u); ctx.textAlign = 'left';
+  ctx.fillStyle = st.acc; ctx.fillRect(0, H - 5 * u, W * frac, 5 * u);
+}
 const vrWait = (el, ev, ms) => new Promise(res => { const t = setTimeout(res, ms); el.addEventListener(ev, () => { clearTimeout(t); res(); }, {once:true}); el.addEventListener('error', () => { clearTimeout(t); res(); }, {once:true}); });
 async function vrRender(spec){ const mime = vrMime(); if (!mime) throw new Error('This browser cannot record video. Use Chrome, Edge or Firefox on a computer.');
   const [W, H] = vrSize(spec.ar), st = VR_STYLES[spec.style] || VR_STYLES.educational, cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.style.cssText = 'width:100%;max-width:560px;border-radius:10px;background:#000;display:block'; const ctx = cv.getContext('2d');
-  const AC = new (window.AudioContext || window.webkitAudioContext)(), dest = AC.createMediaStreamDestination(), osc = AC.createOscillator(), mute = AC.createGain(); mute.gain.value = 0; osc.connect(mute).connect(dest); osc.start();
-  const scenes = spec.scenes.map(s => ({...s, dur:Math.max(2, +s.sec || 6)}));
-  VR.msg = 'Preparing footage and voices…'; vrProg(0);
-  for (const s of scenes) {
-    if (s.voice) { const a = new Audio(); a.preload = 'auto'; a.src = s.voice; await vrWait(a, 'loadedmetadata', 8000); if (a.duration && isFinite(a.duration)) { s.dur = Math.max(s.dur, a.duration + 0.6); try { AC.createMediaElementSource(a).connect(dest); s._a = a; } catch {} } }
-    if (s.bg) { const v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.src = s.bg; await vrWait(v, 'loadeddata', 8000); if (v.readyState >= 2) s._v = v; } }
-  const total = scenes.reduce((n, s) => n + s.dur, 0), bps = Math.max(250000, Math.min(1500000, Math.floor(18 * 1048576 * 8 / total * 0.85)));
+  const AC = new (window.AudioContext || window.webkitAudioContext)(), dest = AC.createMediaStreamDestination(), an = AC.createAnalyser(), osc = AC.createOscillator(), mute = AC.createGain();
+  an.fftSize = 64; mute.gain.value = 0; osc.connect(mute).connect(dest); osc.start();
+  const scenes = spec.scenes.map(s => ({...s, dur:Math.max(2, +s.sec || 6)})), tempUrls = [];
+  const pr = spec.avatar ? (presenterFor(spec.cid) || {mode:'illustrated', name:'Academy Presenter', look:{skin:3, hair:'short', hairc:0, cloth:0}}) : null;
+  const kit = pr?.mode === 'portrait' ? await portraitKit(pr).catch(() => null) : null;
+  const drawOpts = {avatar:!!spec.avatar && pr?.mode !== 'none', kit, look:pr?.look || {skin:3, hair:'short', hairc:0, cloth:0}, avatarLabel:pr?.name || 'Academy Presenter', amp:0, freqBuf:new Uint8Array(an.frequencyBinCount)};
+  VR.msg = 'Preparing visuals, avatars, and audio narration…'; vrProg(0);
+  for (let idx = 0; idx < scenes.length; idx++) {
+    const s = scenes[idx];
+    if (!s.voice && spec.autoVoice && s.narration) {
+      VR.msg = `Synthesising voiceover (${idx + 1}/${scenes.length})…`; vrProg(idx / Math.max(1, scenes.length) * 0.15);
+      const u = await vrFetchTtsAudio(s.narration, spec.voiceName || 'Kore');
+      if (u) { s.voice = u; tempUrls.push(u); }
+    }
+    if (s.voice) { const a = new Audio(); a.preload = 'auto'; a.src = s.voice; await vrWait(a, 'loadedmetadata', 8000); if (a.duration && isFinite(a.duration)) { s.dur = Math.max(s.dur, a.duration + 0.6); try { const src = AC.createMediaElementSource(a); src.connect(an); an.connect(dest); s._a = a; } catch {} } }
+    if (s.bg) { const v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.src = s.bg; await vrWait(v, 'loadeddata', 8000); if (v.readyState >= 2) s._v = v; }
+  }
+  const total = scenes.reduce((n, s) => n + s.dur, 0), bps = Math.max(250000, Math.min(1800000, Math.floor(18 * 1048576 * 8 / total * 0.85)));
   const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]), rec = new MediaRecorder(stream, {mimeType:mime, videoBitsPerSecond:bps, audioBitsPerSecond:64000}), chunks = [];
   rec.ondataavailable = e => { if (e.data?.size) chunks.push(e.data); }; const stopped = new Promise(r => rec.onstop = r);
   const cues = vdCues({scenes:scenes.map(s => ({narration:s.narration || s.h || '', sec:s.dur}))});
-  try { await AC.resume(); } catch {} vrDraw(ctx, W, H, st, scenes[0], 0, '', 0); rec.start(1000); let off = 0;
+  try { await AC.resume(); } catch {} vrDraw(ctx, W, H, st, scenes[0], 0, '', 0, drawOpts); rec.start(1000); let off = 0;
   try {
     for (const s of scenes) { if (VR.cancel) break; VR.msg = `Recording ${Math.round(off)}s of ${Math.round(total)}s — keep this tab open and in front`; try { s._v && await s._v.play(); } catch {} try { s._a && await s._a.play(); } catch {} const t0 = performance.now();
       await new Promise(res => { const tick = () => { if (VR.cancel) return res(); const t = (performance.now() - t0) / 1000, T = off + t, cue = spec.burn ? cues.find(c => T >= c.st && T < c.en) : null;
-        vrDraw(ctx, W, H, st, s, t, cue?.text || '', Math.min(1, T / total)); const box = $('vr-live'); if (box && !cv.isConnected) { box.innerHTML = ''; box.append(cv); } vrProg(T / total); if (t >= s.dur) return res(); setTimeout(tick, 33); }; tick(); });
+        an.getByteFrequencyData(drawOpts.freqBuf); drawOpts.amp = drawOpts.freqBuf.reduce((a, b) => a + b, 0) / (drawOpts.freqBuf.length * 180);
+        vrDraw(ctx, W, H, st, s, t, cue?.text || '', Math.min(1, T / total), drawOpts); const box = $('vr-live'); if (box && !cv.isConnected) { box.innerHTML = ''; box.append(cv); } vrProg(T / total); if (t >= s.dur) return res(); setTimeout(tick, 33); }; tick(); });
       try { s._a?.pause(); s._v?.pause(); } catch {} off += s.dur; }
-  } finally { rec.stop(); await stopped; try { osc.stop(); AC.close(); } catch {} stream.getTracks().forEach(x => x.stop()); }
+  } finally { rec.stop(); await stopped; tempUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch {} }); try { osc.stop(); AC.close(); } catch {} stream.getTracks().forEach(x => x.stop()); }
   if (VR.cancel) throw {code:'cancelled'};
   const blob = new Blob(chunks, {type:mime.split(';')[0]});
   return {blob, url:URL.createObjectURL(blob), srt:vdSrt({scenes:scenes.map(s => ({narration:s.narration || s.h || '', sec:s.dur}))}), sec:Math.round(total), size:blob.size, ext:blob.type.includes('mp4') ? 'mp4' : 'webm', title:spec.title, lang:spec.lang || 'en'}; }
 function vrProg(f){ const b = $('vr-bar'), m = $('vr-msg'); if (b) b.style.width = Math.round((f || 0) * 100) + '%'; if (m) m.textContent = VR.msg; }
 const vrVtt = srt => 'WEBVTT\n\n' + String(srt).replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g, '$1.$2');
 function vrPlanSpec(plan, l, c){ const sc = plan.scenes.map(s => ({tag:s.part === 'intro' ? 'Introduction' : s.part === 'summary' ? 'Summary' : 'Key point', h:s.onscreen[0] || '', lines:s.onscreen.slice(1), narration:s.narration, sec:s.sec, bg:vdClipOk(c, s) ? s.clip.url : '', bgAi:!!s.clip?.ai, voice:s.voice?.url || ''}));
-  return {title:plan.title || l.title, ar:plan.settings?.ar || VD.ar || '16:9', style:VR.style, burn:VR.burn, lang:plan.lang || vdBase(c),
+  return {cid:c?.id || '', title:plan.title || l.title, ar:plan.settings?.ar || VD.ar || '16:9', style:VR.style, burn:VR.burn, avatar:VR.avatar, autoVoice:VR.autoVoice, voiceName:VR.voiceName, lang:plan.lang || vdBase(c),
     scenes:[{tag:c.title.slice(0, 40), h:plan.title || l.title, lines:[], narration:plan.title || l.title, sec:4}, ...sc, {tag:'Recap', h:plan.recap.title || 'Recap', lines:plan.recap.points, narration:[plan.recap.title, ...plan.recap.points].join('. '), sec:Math.max(6, 2 + plan.recap.points.length * 2)}, ...(plan.cta ? [{tag:'Next step', h:plan.cta, lines:[], narration:plan.cta, sec:6}] : [])]}; }
 function vrQuickSpec(){ const words = VR.qtext.trim().split(/\s+/).filter(Boolean), sents = VR.qtext.replace(/\s+/g, ' ').match(/[^.!?።]+[.!?።]*/g)?.map(x => x.trim()).filter(Boolean) || [VR.qtext.trim()];
   const n = Math.max(1, Math.min(8, Math.ceil(words.length / 18), Math.floor(VR.qdur / 3))), per = Math.ceil(sents.length / n), slides = [];
   for (let i = 0; i < sents.length; i += per) slides.push(sents.slice(i, i + per).join(' '));
-  return {title:VR.qtitle || 'Lesson video', ar:VR.qar, style:VR.qstyle, burn:VR.burn, lang:'en', scenes:slides.map((t, i) => ({tag:i === 0 && VR.qtitle ? VR.qtitle.slice(0, 40) : '', h:t, lines:[], narration:t, sec:VR.qdur / slides.length}))}; }
+  return {cid:VR.qcid || '', title:VR.qtitle || 'Lesson video', ar:VR.qar, style:VR.qstyle, burn:VR.burn, avatar:VR.avatar, autoVoice:VR.autoVoice, voiceName:VR.voiceName, lang:'en', scenes:slides.map((t, i) => ({tag:i === 0 && VR.qtitle ? VR.qtitle.slice(0, 40) : '', h:t, lines:[], narration:t, sec:VR.qdur / slides.length}))}; }
 function vrResult(){ const r = VR.last; if (!r) return ''; const over = r.size > 20 * 1048576;
   return `<div class="card" style="margin-top:10px;padding:12px 14px;border:2px solid #10b981"><h4 style="margin:0 0 6px">Your video file is ready — ${esc(r.title)}</h4><video src="${esc(r.url)}" controls playsinline style="width:100%;max-width:560px;border-radius:10px;background:#000"></video>
     <p class="note">${r.ext.toUpperCase()} · ${r.sec}s · ${MB(r.size)} MB · captions: ${r.srt.split('\n\n').filter(x => x.trim()).length} lines${r.saved ? ' · <strong>saved in the Academy</strong>' : ''}</p>
@@ -6710,17 +8718,18 @@ function vrLessonPick(){ const cs = S.courses.filter(c => ['published','draft','
 const vrBusyBox = src => VR.busy && VR.src === src ? `<div style="margin-top:10px"><div id="vr-live"></div><div style="height:8px;background:light-dark(#e2e8f0,#334155);border-radius:4px;margin:8px 0;max-width:560px"><i id="vr-bar" style="display:block;height:100%;width:0;background:#10b981;border-radius:4px"></i></div><p class="note" id="vr-msg">${esc(VR.msg)}</p><button class="btn ghost sm" data-vr="cancel">Cancel</button></div>` : VR.src === src ? vrResult() : '';
 const vrStyleSel = (id, v) => `<select id="${id}">${Object.entries(VR_STYLES).map(([k, s]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${s.n}</option>`).join('')}</select>`;
 vdEditor = (f => function(plan, l){ const h = f(plan, l), ok = plan.status === 'approved', mime = vrMime();
-  return h + `<div class="card" style="margin:12px 0" id="vrplan"><h3>Make a video file</h3><p class="note">Records this storyboard into one video file (${mime ? (mime.includes('mp4') ? 'MP4' : 'WebM') : 'not supported in this browser'}) with a captions file: title, every scene with its footage and recorded narration, recap and next step. It is made on this computer for free, nothing leaves the Academy, and it records in real time (about ${vdFmt(plan.scenes.reduce((n, s) => n + s.sec, 0) + 16).slice(3)}), so keep this tab open and in front. Scenes without a recorded narration are silent in the file; their words are in the captions.</p>
-    <div class="three"><div><label class="f" for="vr-style">Look</label>${vrStyleSel('vr-style', VR.style)}</div><div><label class="f">&nbsp;</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="vr-burn" ${VR.burn ? 'checked' : ''}> Burn captions into the picture</label></div><div></div></div>
+  return h + `<div class="card" style="margin:12px 0" id="vrplan"><h3>Make a video file</h3><p class="note">Records this storyboard into one studio video file (${mime ? (mime.includes('mp4') ? 'MP4' : 'WebM') : 'not supported in this browser'}) with animated icons, live audio waveform, optional presenter avatar, AI voiceover, and captions.</p>
+    <div class="three"><div><label class="f" for="vr-style">Look</label>${vrStyleSel('vr-style', VR.style)}</div><div><label class="f" for="vr-voice">Auto AI voice</label><select id="vr-voice">${['Kore','Zephyr','Puck','Charon','Fenrir'].map(v => `<option value="${v}" ${v === VR.voiceName ? 'selected' : ''}>${v}</option>`).join('')}</select></div><div><label class="f">&nbsp;</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="vr-burn" ${VR.burn ? 'checked' : ''}> Burn captions</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="vr-av" ${VR.avatar ? 'checked' : ''}> Animated avatar</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="vr-auto" ${VR.autoVoice ? 'checked' : ''}> Auto voiceover</label></div></div>
     <div class="actions" style="margin-top:8px"><button class="btn" data-vr="plan" ${ok && mime && !VR.busy ? '' : 'disabled'}>Make the video file</button>${ok ? '' : '<span class="note">Approve the storyboard first.</span>'}</div>${vrBusyBox('plan')}</div>`; })(vdEditor);
 function vrJobs(){ const js = (S.designs || []).filter(d => d.type === 'render').slice(0, 12); if (!js.length) return '';
   return `<div class="card" style="margin:12px 0"><h3>Video files made here</h3><table class="tbl" style="width:100%"><thead><tr><th>Title</th><th>Made</th><th>Length</th><th>Size</th><th>Status</th><th></th></tr></thead><tbody>${js.map(d => `<tr><td>${esc(d.title)}${d.lang && d.lang !== 'en' ? ' · ' + esc(langName(d.lang)) : ''}</td><td>${esc(fmtDate(d.at))}</td><td>${d.sec}s</td><td>${MB(d.size)} MB</td><td>${d.attached ? '✓ in “' + esc(d.attached) + '”' : 'saved'}</td><td><details><summary class="link">Open</summary><video src="${esc(d.url)}" controls preload="none" playsinline style="width:320px;max-width:100%;border-radius:8px;background:#000">${d.capUrl ? `<track kind="captions" src="${esc(d.capUrl)}" srclang="${esc(d.lang || 'en')}" label="Captions" default>` : ''}</video><div class="actions"><button class="link" data-vr="jdl" data-v="${esc(d.id)}">Download</button><button class="link" data-vr="jsrt" data-v="${esc(d.id)}">Captions</button><button class="link" data-vr="jdel" data-v="${esc(d.id)}">Delete</button></div></details></td></tr>`).join('')}</tbody></table><p class="note">${vrToday()} of ${VR_LIMIT} saved today by you.</p></div>`; }
 videoDesigner = (f => function(){ const mime = vrMime();
-  return f() + `<div class="card" style="margin:12px 0" id="vrquick"><h3>Quick video from text</h3><p class="note">No AI and no storyboard: paste text and get a slide video with captions straight away — like the uploaded service's built-in maker, but free and inside the Academy. For a reviewed lesson video, use the storyboard above.</p>
+  return f() + `<div class="card" style="margin:12px 0" id="vrquick"><h3>Quick studio video from text</h3><p class="note">Paste lesson text to generate a full kinetic video with animated presenter avatar, waveform equalizer, auto Gemini voiceover, and synchronized captions.</p>
     <div class="two"><div><label class="f" for="vr-qt">Title</label><input id="vr-qt" value="${esc(VR.qtitle)}" placeholder="e.g. What is a budget?"></div><div class="three"><div><label class="f" for="vr-qs">Look</label>${vrStyleSel('vr-qs', VR.qstyle)}</div><div><label class="f" for="vr-qd">Length (seconds)</label><input id="vr-qd" type="number" min="6" max="180" value="${VR.qdur}"></div><div><label class="f" for="vr-qa">Shape</label><select id="vr-qa">${['16:9', '9:16', '1:1', '4:3'].map(a => `<option ${a === VR.qar ? 'selected' : ''}>${a}</option>`).join('')}</select></div></div></div>
+    <div class="actions" style="margin:6px 0"><label class="opt" style="min-height:auto"><input type="checkbox" id="vr-av" ${VR.avatar ? 'checked' : ''}> Show presenter avatar</label><label class="opt" style="min-height:auto"><input type="checkbox" id="vr-auto" ${VR.autoVoice ? 'checked' : ''}> Auto AI voiceover</label><select id="vr-voice" aria-label="Voice" style="width:auto">${['Kore','Zephyr','Puck','Charon','Fenrir'].map(v => `<option value="${v}" ${v === VR.voiceName ? 'selected' : ''}>Voice: ${v}</option>`).join('')}</select></div>
     <label class="f" for="vr-qx">Text</label><textarea id="vr-qx" rows="4" placeholder="Paste lesson text (at least a sentence).">${esc(VR.qtext)}</textarea>
     <div class="actions" style="margin-top:6px"><button class="btn" data-vr="quick" ${mime && !VR.busy ? '' : 'disabled'}>Make the video file</button>${mime ? '' : '<span class="note">This browser cannot record video — use Chrome, Edge or Firefox on a computer.</span>'}</div>${vrBusyBox('quick')}</div>${vrJobs()}`; })(videoDesigner);
-document.addEventListener('change', e => { const t = e.target; if (t.id === 'vr-style') VR.style = t.value; else if (t.id === 'vr-burn') VR.burn = t.checked; else if (t.id === 'vr-qt') VR.qtitle = t.value.trim(); else if (t.id === 'vr-qx') VR.qtext = t.value; else if (t.id === 'vr-qs') VR.qstyle = t.value; else if (t.id === 'vr-qd') VR.qdur = Math.max(6, Math.min(180, +t.value || 30)); else if (t.id === 'vr-qa') VR.qar = t.value; else if (t.id === 'vr-qc') { VR.qcid = t.value; VR.qlid = ''; render(); } else if (t.id === 'vr-ql') VR.qlid = t.value; });
+document.addEventListener('change', e => { const t = e.target; if (t.id === 'vr-style') VR.style = t.value; else if (t.id === 'vr-burn') VR.burn = t.checked; else if (t.id === 'vr-av') VR.avatar = t.checked; else if (t.id === 'vr-auto') VR.autoVoice = t.checked; else if (t.id === 'vr-voice') VR.voiceName = t.value; else if (t.id === 'vr-qt') VR.qtitle = t.value.trim(); else if (t.id === 'vr-qx') VR.qtext = t.value; else if (t.id === 'vr-qs') VR.qstyle = t.value; else if (t.id === 'vr-qd') VR.qdur = Math.max(6, Math.min(180, +t.value || 30)); else if (t.id === 'vr-qa') VR.qar = t.value; else if (t.id === 'vr-qc') { VR.qcid = t.value; VR.qlid = ''; render(); } else if (t.id === 'vr-ql') VR.qlid = t.value; });
 async function vrBytes(blob){ return new Uint8Array(await blob.arrayBuffer()); }
 document.addEventListener('click', async e => { const b = e.target.closest?.('[data-vr]'); if (!b || !S.staff) return; const w = b.dataset.vr;
   try {
@@ -6759,10 +8768,10 @@ SYSMAP.push(['Text-to-video file maker (free, in the browser)', 'Built', 'Turns 
 /* ===================== Social media hub & earning plan: owner profiles, follow + share buttons with tracked links, post studio, vertical promo videos, post plan, earning plan ===================== */
 const SOC_E = encodeURIComponent;
 const SOC = [
-  {k:'facebook', n:'Facebook', share:(u, t) => `https://www.facebook.com/sharer/sharer.php?u=${SOC_E(u)}`, max:600},
-  {k:'telegram', n:'Telegram', share:(u, t) => `https://t.me/share/url?url=${SOC_E(u)}&text=${SOC_E(t)}`, max:800},
-  {k:'whatsapp', n:'WhatsApp', share:(u, t) => `https://wa.me/?text=${SOC_E(t + ' ' + u)}`, max:500},
   {k:'linkedin', n:'LinkedIn', share:(u) => `https://www.linkedin.com/sharing/share-offsite/?url=${SOC_E(u)}`, max:1200},
+  {k:'whatsapp', n:'WhatsApp', share:(u, t) => `https://wa.me/?text=${SOC_E(t + ' ' + u)}`, max:500},
+  {k:'telegram', n:'Telegram', share:(u, t) => `https://t.me/share/url?url=${SOC_E(u)}&text=${SOC_E(t)}`, max:800},
+  {k:'facebook', n:'Facebook', share:(u, t) => `https://www.facebook.com/sharer/sharer.php?u=${SOC_E(u)}`, max:600},
   {k:'x', n:'X', share:(u, t) => `https://twitter.com/intent/tweet?text=${SOC_E(t)}&url=${SOC_E(u)}`, max:250},
   {k:'tiktok', n:'TikTok', share:null, max:300}, {k:'instagram', n:'Instagram', share:null, max:600}, {k:'youtube', n:'YouTube', share:null, max:500}];
 const SOC_PLATFORM_NAME = {facebook:'Facebook', telegram:'Telegram', whatsapp:'WhatsApp', linkedin:'LinkedIn', x:'X', tiktok:'TikTok', instagram:'Instagram', youtube:'YouTube'};
@@ -6771,16 +8780,50 @@ const socSet = () => SOC.filter(p => /^https:\/\//.test(socProfiles()[p.k] || ''
 const SS = {cid:'', lang:'English', goal:'enrol', plats:{facebook:true, telegram:true, tiktok:true}, posts:[], busy:false, answer:'', ad:false, when:'', calc:{followers:2000, reach:20, click:3, reg:30, pay:10, price:500, posts:12}};
 function socFollow(title){ const ps = socSet(); if (!ps.length) return '';
   return `<div class="socfollow" style="margin:14px 0;text-align:center"><p class="note" style="margin:0 0 6px">${esc(title || 'Follow Long Life Vision Academy')}</p><div class="actions" style="justify-content:center">${ps.map(p => `<a class="btn ghost sm" href="${esc(socProfiles()[p.k])}" target="_blank" rel="noopener noreferrer">${esc(p.n)} ↗</a>`).join('')}</div></div>`; }
-/* tracked share links: one per course and platform, made by staff, read by everyone */
+/* tracked share links: one per course and platform, auto-linked to Long life learning Academy */
 const socShareId = (k, cid) => ('sh-' + k + '-' + (cid || 'hub')).slice(0, 120);
-const socUrl = id => socialBase() + '#go-' + id;
+const courseShareUrl = (c, k) => {
+  const base = socialBase();
+  if (!c?.id) return base;
+  const url = `${base}/course/${encodeURIComponent(c.id)}`;
+  return k ? `${url}?go=${encodeURIComponent(socShareId(k, c.id))}` : url;
+};
+const socUrl = id => {
+  const linkDoc = S.slinks?.find(x => x.id === id);
+  if (linkDoc?.cid) return `${socialBase()}/course/${encodeURIComponent(linkDoc.cid)}?go=${encodeURIComponent(id)}`;
+  return socialBase() + '/?go=' + encodeURIComponent(id);
+};
 async function socEnsureShare(cids){ if (!S.staff || !S.slinks) return 0; let n = 0;
   for (const cid of cids) for (const p of SOC.filter(x => x.share)) { const id = socShareId(p.k, cid); if (S.slinks.some(x => x.id === id)) continue;
-    await db.doc('slinks/' + id).set({cid:cid === 'hub' ? '' : cid, platform:p.n, name:'Share button', kind:'share', ad:false, at:Date.now(), by:S.uid}); n++; }
+    await db.doc('slinks/' + id).set({cid:cid === 'hub' ? '' : cid, platform:p.n, name:'Share button', kind:'share', ad:false, at:Date.now(), by:S.uid}).catch(() => {}); n++; }
   return n; }
+function socCardCompactBar(c){
+  if (!c || statusOf(c) !== 'published') return '';
+  const fee = formatCoursePrice(c);
+  const txt = `${c.title} (${fee}) on ${acadCfg().name}`;
+  const link = k => S.slinks?.some(x => x.id === socShareId(k, c.id)) ? socUrl(socShareId(k, c.id)) : courseShareUrl(c, k);
+  const chipCls = {whatsapp:'wa', telegram:'tg', facebook:'fb', linkedin:'in', x:''};
+  return `<div class="card-soc" aria-label="Share ${esc(c.title)} on social media">
+    <span class="card-soc-lbl">Share:</span>
+    ${SOC.filter(p => p.share).map(p => `<a class="soc-chip ${chipCls[p.k]||''}" href="${esc(p.share(link(p.k), txt))}" target="_blank" rel="noopener noreferrer" title="Share on ${esc(p.n)}">${esc(p.n)}</a>`).join('')}
+    <button type="button" class="soc-chip" data-soc="copylink" data-v="${esc(c.id)}" title="Copy Academy share link">Copy link</button>
+  </div>`;
+}
+function socQuickStrip(c){
+  const pub = c && statusOf(c) === 'published'; if (!pub) return '';
+  const fee = formatCoursePrice(c);
+  const txt = `${c.title} (${fee}) — ${acadCfg().name}.`, baseLink = courseShareUrl(c);
+  const link = k => S.slinks?.some(x => x.id === socShareId(k, c.id)) ? socUrl(socShareId(k, c.id)) : courseShareUrl(c, k);
+  return `<div class="note" style="margin-bottom:6px">Academy link: <code style="word-break:break-all">${esc(baseLink)}</code></div>
+    <div class="actions">${SOC.filter(p => p.share).map(p => `<a class="btn ghost sm" href="${esc(p.share(link(p.k), txt))}" target="_blank" rel="noopener noreferrer">${esc(p.n)} ↗</a>`).join('')}
+      <button type="button" class="btn ghost sm" data-soc="copylink" data-v="${esc(c.id)}">Copy link</button>
+      <button type="button" class="btn ghost sm" data-soc="copycap" data-v="${esc(c.id)}">Caption + link (TikTok/IG)</button>
+      ${typeof navigator !== 'undefined' && navigator.share ? `<button type="button" class="btn ghost sm" data-soc="native" data-v="${esc(c.id)}">Share app…</button>` : ''}
+      ${S.staff ? `<button type="button" class="btn ghost sm" data-soc="topost" data-v="${esc(c.id)}">Post Studio</button>` : ''}
+    </div>`;
+}
 function socShareBar(c){ const pub = c && statusOf(c) === 'published'; if (!pub) return '';
-  const txt = `${c.title} — ${c.premium ? 'a course' : 'a free course'} at Long Life Vision Academy.`, link = k => S.slinks?.some(x => x.id === socShareId(k, c.id)) ? socUrl(socShareId(k, c.id)) : socialBase();
-  return `<div class="acard"><h3>Share this course</h3><p class="note">Know someone who would like it? Share it — it helps the Academy reach more learners.</p><div class="actions">${SOC.filter(p => p.share).map(p => `<a class="btn ghost sm" href="${esc(p.share(link(p.k), txt))}" target="_blank" rel="noopener noreferrer">${esc(p.n)} ↗</a>`).join('')}<button class="btn ghost sm" data-soc="copylink" data-v="${esc(c.id)}">Copy link</button></div>${socFollow('Follow the Academy')}</div>`; }
+  return `<div class="acard"><h3>Share this course on social media</h3><p class="note">Every course has an automatic share link connected directly to ${esc(acadCfg().name)} with its title, price (${esc(formatCoursePrice(c))}), and preview.</p>${socQuickStrip(c)}${socFollow('Follow the Academy')}</div>`; }
 appOverview = (f => function(c, p){ return f(c, p) + socShareBar(c); })(appOverview);
 linksHub = (f => function(){ return f().replace(/<\/section>$/, socFollow() + '</section>'); })(linksHub);
 aboutView = (f => function(){ return f() + socFollow('Follow the founder and the Academy'); })(aboutView);
@@ -6856,7 +8899,11 @@ document.addEventListener('change', e => { const t = e.target;
   else if (t.dataset?.socp) { SS.plats[t.dataset.socp] = t.checked; render(); } else if (t.dataset?.socx != null) { const x = SS.posts[+t.dataset.socx]; x.text = t.value; x.link = ''; } else if (t.dataset?.soch != null) SS.posts[+t.dataset.soch].hashtags = t.value.split(/\s+/).filter(Boolean); else if (t.dataset?.socd != null) SS.posts[+t.dataset.socd].when = t.value; });
 document.addEventListener('click', async e => { const b = e.target.closest?.('[data-soc]'); if (!b) return; const w = b.dataset.soc, c = course(SS.cid);
   try {
-    if (w === 'copylink') { const cc = course(b.dataset.v), id = socShareId('whatsapp', cc?.id), u = S.slinks?.some(x => x.id === id) ? socUrl(id) : socialBase(); try { await navigator.clipboard.writeText(u); toast('Link copied.'); } catch { toast(u); } return; }
+    if (w === 'togglecard') { S.socCard = S.socCard === b.dataset.v ? null : b.dataset.v; render(); return; }
+    if (w === 'copylink') { const cc = course(b.dataset.v), u = cc ? courseShareUrl(cc) : socialBase(); try { await navigator.clipboard.writeText(u); toast('Academy course link copied: ' + u); } catch { toast(u); } return; }
+    if (w === 'copycap') { const cc = course(b.dataset.v); if (!cc) return; const u = courseShareUrl(cc, 'tiktok'); const cap = `${cc.title} — ${cc.premium ? (cc.price || 'enroll now') : 'study free'} on Long life learning Academy!\n${(cc.outcomes||[]).slice(0,2).map(o => '• ' + o).join('\n')}\nEnroll here: ${u}\n#LongLifeLearningAcademy #OnlineLearning`; try { await navigator.clipboard.writeText(cap); toast('Social caption + Academy link copied.'); } catch { toast('Copy blocked — use the Share buttons.', true); } return; }
+    if (w === 'native') { const cc = course(b.dataset.v); if (!cc || !navigator.share) return; navigator.share({ title: `${cc.title} · Long life learning Academy`, text: cc.description || cc.title, url: courseShareUrl(cc) }).catch(() => {}); return; }
+    if (w === 'topost') { if (!S.staff) return toast('Admin control required.', true); SS.cid = b.dataset.v || SS.cid; SS.posts = []; S.tab = 'social'; render(); scrollTo(0, 0); return; }
     if (!S.staff) return;
     if (w === 'saveprof') { const prof = {}; for (const p of SOC) { const v = ($('socp-' + p.k)?.value || '').trim(); if (v && !/^https:\/\/[^\s]+\.[^\s]+/.test(v)) return toast(`${p.n}: paste the full address starting with https://`, true); if (v) prof[p.k] = v.slice(0, 300); }
       if (await write(() => db.doc('config/social').set({...(S.socialcfg || {}), profiles:prof, at:Date.now()}), 'Profiles saved — follow buttons are live.') !== false) logDeploy({file:'social profiles', format:Object.keys(prof).length + ' profiles', mode:'social', outcome:'saved'}); render(); return; }
@@ -7608,7 +9655,7 @@ function pmStaff(){ const cs = S.courses.filter(c => statusOf(c) !== 'archived')
   <section class="page"><h3 style="font-size:22px">New course and teacher training</h3><div class="three"><div><label class="f" for="pa-t">Topic</label><input id="pa-t" value="${esc(PA.topic)}" placeholder="e.g. Financial literacy for families"></div><div><label class="f" for="pa-a">Audience</label><input id="pa-a" value="${esc(PA.aud)}"></div><div><label class="f">&nbsp;</label><button class="btn sm" data-pa="blueprint">Create course draft on the P1–P9 model</button></div></div>
     <button class="btn ghost sm" data-pa="training" style="margin-top:8px">Create the instructor-training course draft</button><p class="note">Drafts open in the course editor for review; nothing is published automatically.</p></section>`; }
 async function pmCreate(title, description, L, extra, msg){ const id = gid('c'); let r = cleanDraft({...blankD(), title, description, lessons:L, audience:extra.audience || 'all'}); if (typeof r === 'string') r = {title, description, lessons:L, outcomes:[], level:'Beginner', category:'General'};
-  const doc = {...r, ...extra, pm:extra.pm, status:'draft', approvals:[], required:S.levels, published:false, authorId:S.uid, createdAt:Date.now(), updatedAt:Date.now(), rejection:null}; delete doc.id;
+  const doc = {id, ...r, ...extra, pm:extra.pm, status:'draft', approvals:[], required:S.levels, published:false, authorId:S.uid, createdAt:Date.now(), updatedAt:Date.now(), rejection:null};
   if (await write(() => db.collection('courses').doc(id).set(JSON.parse(JSON.stringify(doc))), msg) !== false) { logDeploy({file:title, format:'P1–P9 course draft', mode:'pedagogy', outcome:'draft created', courseId:id}); PA.cid = id; } render(); }
 const pmBlank = (title, obj, content, pr, extra) => ({...blankL(), id:gid('l'), title, objective:obj, content, pr, minutes:15, ...(extra || {})});
 document.addEventListener('change', e => { if (e.target.id === 'pa-c') { PA.cid = e.target.value; PA.obj = null; PA.match = null; render(); } else if (e.target.id === 'pa-t') PA.topic = e.target.value; else if (e.target.id === 'pa-a') PA.aud = e.target.value; });
@@ -7804,17 +9851,39 @@ function offersPrivacyBlock(){
 /* premium + sponsorship surfaces */
 function payClaimBlock(c){
   const mine = (S.payclaims||[]).filter(x => x.cid === c.id).sort((a,b) => b.at - a.at)[0];
-  if (mine?.status === 'pending') return `<p class="note" role="status"><strong>Payment reported</strong> (reference ${esc(mine.ref)}). The Academy will switch on your access once it is confirmed — usually within a day.</p>`;
-  return `${mine?.status === 'rejected' ? `<p class="bad" role="status">We couldn’t confirm payment reference ${esc(mine.ref)}${mine.reason ? ': ' + esc(mine.reason) : ''}. Check the reference, or message an instructor from the course page.</p>` : ''}
-    <form id="fpay" data-c="${esc(c.id)}" class="actions" style="margin-top:10px"><label class="f" for="payref" style="width:100%">Already paid? Enter your payment or transaction reference</label>
-    ${enabledPay().length ? `<select id="paymethod" style="width:auto" aria-label="Payment method">${enabledPay().map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select>` : ''}<input id="payref" maxlength="80" placeholder="e.g. Telebirr or Chapa transaction ID" style="flex:1;min-width:200px" value="${esc(S.payref||'')}"><label class="note" style="width:100%">Screenshot or photo of the receipt (optional) <input type="file" id="payproof" accept="image/*"></label><button class="btn ghost sm">I’ve paid — tell the Academy</button></form>
-    <p class="note">Your reference is shared only with the Academy’s staff, to match your payment.</p>`;
+  const pp = parseCoursePrice(c);
+  const shPending = mine ? ownerPayShareLinks({ who: S.myName || 'Learner', contextLabel: c.title, currency: mine.currency || pp.currency, amount: mine.amount || pp.amount, code: mine.ref, link: mine.payLink, method: mine.method }) : null;
+  if (mine?.status === 'pending') return `<div class="offbox" role="status"><strong>Payment reported</strong> (${mine.ref ? 'Code ' + esc(mine.ref) : ''}${mine.amount ? ' · ' + esc(mine.amount) + ' ' + esc(mine.currency || 'ETB') : ''}${mine.payLink ? ` · <a href="${esc(mine.payLink)}" target="_blank" rel="noopener noreferrer">Receipt link ↗</a>` : ''}). The Academy will switch on your access once confirmed.
+    <div class="actions" style="margin-top:8px"><a class="btn ghost sm" href="${esc(shPending.linkedin)}" target="_blank" rel="noopener noreferrer">LinkedIn Owner ↗</a><a class="btn ghost sm" href="${esc(shPending.whatsapp)}" target="_blank" rel="noopener noreferrer">Share to Owner WhatsApp ↗</a><a class="btn ghost sm" href="${esc(shPending.telegram)}" target="_blank" rel="noopener noreferrer">Telegram ↗</a>${shPending.email ? `<a class="btn ghost sm" href="${esc(shPending.email)}">Email Owner ✉</a>` : ''}</div></div>`;
+  const shDraft = ownerPayShareLinks({ who: S.myName || 'Learner', contextLabel: c.title, currency: S.paycur || pp.currency || 'ETB', amount: S.payamt ?? pp.amount, code: S.payref || '', link: S.paylink || '', method: $('paymethod')?.value || '' });
+  return `${mine?.status === 'rejected' ? `<p class="bad" role="status">We couldn’t confirm payment reference ${esc(mine.ref)}${mine.reason ? ': ' + esc(mine.reason) : ''}. Check the reference, or message the Owner directly below.</p>` : ''}
+    <form id="fpay" data-c="${esc(c.id)}" style="margin-top:10px">
+      <div class="three">
+        <div><label class="f" for="paymethod">Payment method</label><select id="paymethod" aria-label="Payment method">${(enabledPay().length ? enabledPay() : PAY_DEFAULTS).map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select></div>
+        <div><label class="f" for="paycur">Currency</label><select id="paycur"><option value="ETB" ${(S.paycur||pp.currency)==='ETB'?'selected':''}>ETB (Ethiopian Birr)</option><option value="USD" ${(S.paycur||pp.currency)==='USD'?'selected':''}>USD ($)</option></select></div>
+        <div><label class="f" for="payamt">Amount paid</label><input id="payamt" type="number" min="0" step="any" value="${esc(S.payamt ?? (pp.amount || ''))}" placeholder="${pp.amount ? String(pp.amount) : 'e.g. 500 or 25'}"></div>
+      </div>
+      <div class="two" style="margin-top:6px">
+        <div><label class="f" for="payref">Payment / Transaction Code</label><input id="payref" maxlength="80" placeholder="e.g. Telebirr, CBE, M-PESA, Chapa or PayPal code" value="${esc(S.payref||'')}"></div>
+        <div><label class="f" for="paylink">Payment Receipt Link (https, optional)</label><input id="paylink" type="url" maxlength="400" placeholder="https://… link to payment receipt" value="${esc(S.paylink||'')}"></div>
+      </div>
+      <label class="note" style="display:block;margin-top:6px">Screenshot or photo of the receipt (optional) <input type="file" id="payproof" accept="image/*"></label>
+      <div class="actions" style="margin-top:8px">
+        <button class="btn sm">Submit payment proof to Academy</button>
+        <a class="btn ghost sm" id="pay-share-li" href="${esc(shDraft.linkedin)}" target="_blank" rel="noopener noreferrer">LinkedIn Owner ↗</a>
+        <a class="btn ghost sm" id="pay-share-wa" href="${esc(shDraft.whatsapp)}" target="_blank" rel="noopener noreferrer">Share to Owner WhatsApp ↗</a>
+        <a class="btn ghost sm" id="pay-share-tg" href="${esc(shDraft.telegram)}" target="_blank" rel="noopener noreferrer">Telegram Owner ↗</a>
+        ${shDraft.email ? `<a class="btn ghost sm" id="pay-share-em" href="${esc(shDraft.email)}">Email Owner ✉</a>` : ''}
+        <button type="button" class="btn ghost sm" data-act="copypayproof" data-ctx="${esc(c.id)}">Copy Proof Message</button>
+      </div>
+    </form>
+    <p class="note">Your payment code or link is sent securely to the Academy Owner to activate course access.</p>`;
 }
 function priceAmount(t){ const m = String(t||'').replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : 0; }
 function premiumGate(c, idx){
   if (hasAccess(c) || idx === 0) return '';
-  return `<section class="practice" style="border-style:solid"><h3>Premium course</h3><p>The first lesson is free to try. The rest of “${esc(c.title)}” is part of a paid course${c.price ? ' (' + esc(c.price) + ')' : ''}.</p>
-    ${/^https:\/\//.test(c.buyUrl||'') ? (() => { const ck = 'ck-' + Math.random().toString(36).slice(2, 12), o = {id:'buy-' + c.id, url:c.buyUrl, subParam:'client_reference_id'}; MON.shownAt[o.id] ||= Date.now(); return `<a class="btn" href="${esc(trackUrl(o, ck))}" target="_blank" rel="noopener noreferrer" data-offer="${esc(o.id)}" data-slot="premium-gate" data-ck="${ck}" data-arm="0" data-cid="${esc(c.id)}">Buy access ↗</a> <span class="note">After payment, the Academy switches on your access (usually within a day). Paid course from the Academy.</span>`; })() : (enabledPay().length ? '' : '<p class="note">Ask the Academy how to get access.</p>')}
+  return `<section class="practice" style="border-style:solid"><h3>Paid course · ${esc(formatCoursePrice(c))}</h3><p>The first lesson is free to try. Full access to “${esc(c.title)}” requires ${esc(formatCoursePrice(c))}.</p>
+    ${/^https:\/\//.test(c.buyUrl||'') ? (() => { const ck = 'ck-' + Math.random().toString(36).slice(2, 12), o = {id:'buy-' + c.id, url:c.buyUrl, subParam:'client_reference_id'}; MON.shownAt[o.id] ||= Date.now(); return `<a class="btn" href="${esc(trackUrl(o, ck))}" target="_blank" rel="noopener noreferrer" data-offer="${esc(o.id)}" data-slot="premium-gate" data-ck="${ck}" data-arm="0" data-cid="${esc(c.id)}">Buy access online ↗</a> <span class="note">Paid course from ${esc(acadCfg().name)}.</span>`; })() : ''}
     ${enabledPay().length ? payMethodsBlock(c) : telebirrBlock(c)}${S.uid ? payClaimBlock(c) : ''}</section>`;
 }
 const sponsorTag = c => c.sponsor ? `<span class="tag" title="Paid partnership">Sponsored by ${esc(c.sponsor)}</span>` : '';
@@ -7840,7 +9909,7 @@ function revenueView(){
   wantNames(S.allClk.map(r => r.id));
   return `<div class="row"><div><h2>Revenue</h2><p class="lede">Earn from clearly labelled offers without getting in the way of learning. Offers are <strong>off until you switch them on</strong>, never appear in protected zones, and never influence grades or course recommendations.</p></div></div>
   ${(() => { const g = goLive(), req = g.filter(x => x.need), done = req.filter(x => x.ok).length; return `<section class="page"><h3 style="font-size:24px">Go-live checklist</h3><p class="note"><strong>${done} of ${req.length} required items done.</strong> ${cfg.enabled ? 'Offers are switched on.' : 'Offers are off — learners see nothing until you switch them on.'}</p><ul class="chk">${g.map(x => `<li class="${x.ok?'ok':'bad'}">${x.ok?'✓':x.need?'✗':'○'} ${esc(x.label)}${x.need ? '' : ' <span class="note">(optional)</span>'}${x.ok ? '' : `<br><span class="note">${esc(x.fix)}</span>`}</li>`).join('')}</ul></section>`; })()}
-  ${(() => { const pend = S.allPay.flatMap(pc => (pc.items||[]).filter(x => x.status === 'pending').map(x => ({...x, uid:pc.id}))); wantNames(pend.map(x => x.uid)); return pend.length ? `<section class="page"><h3 style="font-size:24px">Payments to confirm (${pend.length})</h3><div class="list">${pend.map(x => `<div class="item"><div><strong>${esc((n => n && n !== 'a colleague' ? n : 'Learner')(nameOf(x.uid)))}</strong> · ${esc(course(x.cid)?.title || x.cid)}<br><span class="note">Reference ${esc(x.ref)}${x.method ? ' · via ' + esc(PAY_DEFAULTS.find(m => m.id === x.method)?.name || x.method) : ''} · ${esc(course(x.cid)?.price || '')} · ${esc(new Date(x.at).toLocaleString())}</span>${/^data:image\/jpeg;base64,/.test(x.proof||'') ? `<details><summary class="note">Proof of payment</summary><img src="${x.proof}" alt="Receipt image sent by the learner" style="max-width:320px;border:1px solid #ccd"></details>` : ''}</div><div class="actions"><button class="btn sm" data-act="payok" data-v="${esc(x.uid)}" data-at="${x.at}">Confirm &amp; grant access</button><button class="link" data-act="payno" data-v="${esc(x.uid)}" data-at="${x.at}">Can’t find it</button></div></div>`).join('')}</div><p class="note">Check each reference in your payment provider first. Confirming switches on access and records the sale.</p></section>` : ''; })()}
+  ${(() => { const pend = S.allPay.flatMap(pc => (pc.items||[]).filter(x => x.status === 'pending').map(x => ({...x, uid:pc.id}))); wantNames(pend.map(x => x.uid)); return pend.length ? `<section class="page"><h3 style="font-size:24px">Payments to confirm (${pend.length})</h3><div class="list">${pend.map(x => `<div class="item"><div><strong>${esc((n => n && n !== 'a colleague' ? n : 'Learner')(nameOf(x.uid)))}</strong> · ${esc(course(x.cid)?.title || x.cid)}<br><span class="note">${x.ref ? 'Code ' + esc(x.ref) : 'Receipt link'}${x.method ? ' · via ' + esc(PAY_DEFAULTS.find(m => m.id === x.method)?.name || x.method) : ''} · ${x.amount ? esc(x.amount + ' ' + (x.currency || 'ETB')) : esc(formatCoursePrice(course(x.cid) || {}))} · ${esc(new Date(x.at).toLocaleString())}</span>${x.payLink ? `<br><a class="note" href="${esc(x.payLink)}" target="_blank" rel="noopener noreferrer">Open shared payment link ↗</a>` : ''}${/^data:image\/jpeg;base64,/.test(x.proof||'') ? `<details><summary class="note">Proof of payment</summary><img src="${x.proof}" alt="Receipt image sent by the learner" style="max-width:320px;border:1px solid #ccd"></details>` : ''}</div><div class="actions"><button class="btn sm" data-act="payok" data-v="${esc(x.uid)}" data-at="${x.at}">Confirm &amp; grant access</button><button class="link" data-act="payno" data-v="${esc(x.uid)}" data-at="${x.at}">Can’t find it</button></div></div>`).join('')}</div><p class="note">Check each payment code or link first. Confirming switches on access and records the sale.</p></section>` : ''; })()}
   <section class="page"><h3 style="font-size:24px">Settings &amp; guardrails</h3>
     ${S.owner ? `<label class="opt"><input type="checkbox" id="mon-enabled" ${cfg.enabled?'checked':''}><span><strong>Show offers to learners</strong> ${cfg.enabled ? '(on)' : '(off — nothing is shown)'}</span></label>
     <div class="three"><div><label class="f">Models allowed</label>${Object.entries(MON_MODELS).map(([k,v]) => `<label class="opt"><input type="checkbox" data-monmodel="${k}" ${cfg.models[k]?'checked':''}><span>${esc(v)}</span></label>`).join('')}</div>
@@ -7973,8 +10042,8 @@ async function decidePay(uid, at, ok, reason = ''){
   if (!ok) return 'Learner told the payment couldn’t be confirmed.';
   const g = (await db.doc('grants/' + uid).get().catch(() => null))?.data?.() || {};
   await db.doc('grants/' + uid).set({...g, courses:{...(g.courses||{}), [x.cid]:true}, at:Date.now(), by:S.uid});
-  const c = course(x.cid), ck = x.clickId || ('sale-' + uid.slice(-6) + '-' + at);
-  await db.doc('conversions/' + ck.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60)).set({clickId:ck, offer:'buy-' + x.cid, amount:priceAmount(c?.price), currency:(String(c?.price||'').match(/[A-Za-z]{3}/)||[monCfg().currency])[0].toUpperCase(), status:'approved', at:Date.now(), by:S.uid, source:'payment claim', ref:x.ref});
+  const c = course(x.cid), pp = parseCoursePrice(c || {}), ck = x.clickId || ('sale-' + uid.slice(-6) + '-' + at);
+  await db.doc('conversions/' + ck.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60)).set({clickId:ck, offer:'buy-' + x.cid, amount:Number(x.amount) || pp.amount || priceAmount(c?.price), currency:(x.currency || pp.currency || monCfg().currency || 'ETB').toUpperCase(), status:'approved', at:Date.now(), by:S.uid, source:'payment claim', ref:x.ref || x.payLink || ''});
   logDeploy({file:c?.title || x.cid, format:'premium access', mode:'payment claim', outcome:'granted', courseId:x.cid});
   return 'Access switched on and the sale recorded.';
 }
@@ -8696,29 +10765,389 @@ function openCourse(id){
   if ($('vid')?.open) $('vid').close();
   if ($('pkgdlg')?.open) $('pkgdlg').close();
   if (S.cid !== id) S.turns = [];
-  S.cid = id; S.lid = (lessonsOf(c).find(l => !p?.completed?.includes(l.id)) || lessonsOf(c)[0])?.id || null;
-  S.answers = {}; S.result = null; render(); scrollTo(0,0); $('main').focus();
+  S.cid = id;
+  const firstL = clampLesson(c, p, lessonsOf(c)[firstUnlockedIndex(c, p)]?.id);
+  S.lid = firstL?.id || null;
+  S.answers = {}; S.result = null;
+  document.title = `${c.title} · Long life learning Academy`;
+  if (statusOf(c) === 'published') { try { history.replaceState(null, '', '/course/' + encodeURIComponent(c.id) + (location.hash || '')); } catch {} }
+  render(); scrollTo(0,0); $('main').focus();
 }
 function setPath(path, val){
   const ks = path.split('.'); let o = S;
   for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]];
   const last = ks[ks.length-1]; o[last] = last === 'minutes' ? Number(val) : val;
 }
+function syncRegShareLinks(){
+  const f = S.regForm || {};
+  const isInst = ($('rg-role')?.value || f.role) === 'instructor';
+  const sh = ownerPayShareLinks({
+    who: $('rg-name')?.value ?? f.name ?? S.myName,
+    contextLabel: `${isInst ? 'Instructor' : 'Learner'} Registration`,
+    currency: $('rg-pcur')?.value ?? f.payCurrency ?? 'ETB',
+    amount: $('rg-pamt')?.value ?? f.payAmount ?? '',
+    code: $('rg-pcode')?.value ?? f.payCode ?? '',
+    link: $('rg-plink')?.value ?? f.payLink ?? '',
+    method: $('rg-pay')?.value ?? f.pay ?? '',
+  });
+  const wa = $('rg-share-wa'), tg = $('rg-share-tg'), em = $('rg-share-em'), li = $('rg-share-li');
+  if (wa) wa.href = sh.whatsapp;
+  if (tg) tg.href = sh.telegram;
+  if (li) li.href = sh.linkedin;
+  if (em && sh.email) em.href = sh.email;
+  return sh;
+}
+function syncPayShareLinks(){
+  const c = course(S.cid);
+  const pp = parseCoursePrice(c || {});
+  const sh = ownerPayShareLinks({
+    who: S.myName || 'Learner',
+    contextLabel: c?.title || 'Course Enrolment',
+    currency: $('paycur')?.value ?? S.paycur ?? pp.currency ?? 'ETB',
+    amount: $('payamt')?.value ?? S.payamt ?? pp.amount ?? '',
+    code: $('payref')?.value ?? S.payref ?? '',
+    link: $('paylink')?.value ?? S.paylink ?? '',
+    method: $('paymethod')?.value ?? '',
+  });
+  const wa = $('pay-share-wa'), tg = $('pay-share-tg'), em = $('pay-share-em'), li = $('pay-share-li');
+  if (wa) wa.href = sh.whatsapp;
+  if (tg) tg.href = sh.telegram;
+  if (li) li.href = sh.linkedin;
+  if (em && sh.email) em.href = sh.email;
+  return sh;
+}
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t?.dataset?.fchk === 'd.strictOrder' && S.d) { S.d.strictOrder = !!t.checked; return; }
+  if (t?.dataset?.sf) { (S.struct ||= {})[t.dataset.sf] = t.value; return; }
+  if (t?.id === 'st-book') { (S.struct ||= {}).bookId = t.value; return; }
+  if (t?.dataset?.aiwf) { (S.aiw ||= {})[t.dataset.aiwf] = t.value; return; }
+  if (t?.dataset?.aiwchk) { (S.aiw ||= {})[t.dataset.aiwchk] = !!t.checked; return; }
+  if (t?.dataset?.qp) { ((S.quickPrice ||= {})[t.dataset.qp] ||= {})[t.dataset.qpf] = t.value; return; }
+  if (t?.dataset?.acaif) {
+    (S.acadAi ||= {})[t.dataset.acaif] = t.value;
+    if (['mode','courseId','provider'].includes(t.dataset.acaif)) render();
+    return;
+  }
+  if (t?.dataset?.rg) {
+    (S.regForm ||= {})[t.dataset.rg] = t.type === 'checkbox' ? t.checked : t.value;
+    syncRegShareLinks();
+    return;
+  }
+  if (t?.id === 'paycur' || t?.id === 'paymethod') {
+    if (t.id === 'paycur') S.paycur = t.value;
+    syncPayShareLinks();
+    return;
+  }
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t?.dataset?.sf) {
+    (S.struct ||= {})[t.dataset.sf] = t.value;
+    if (t.dataset.sf === 'text') {
+      document.querySelectorAll('[data-st="build"]').forEach(b => { b.disabled = !!S.struct.busy || !String(t.value||'').trim(); });
+    }
+  } else if (t?.dataset?.aiwf) {
+    (S.aiw ||= {})[t.dataset.aiwf] = t.value;
+  } else if (t?.dataset?.qp) {
+    ((S.quickPrice ||= {})[t.dataset.qp] ||= {})[t.dataset.qpf] = t.value;
+  } else if (t?.dataset?.acaif) {
+    (S.acadAi ||= {})[t.dataset.acaif] = t.value;
+  } else if (t?.dataset?.rg) {
+    (S.regForm ||= {})[t.dataset.rg] = t.type === 'checkbox' ? t.checked : t.value;
+    syncRegShareLinks();
+  } else if (t?.id === 'payamt' || t?.id === 'paylink') {
+    if (t.id === 'payamt') S.payamt = t.value;
+    if (t.id === 'paylink') S.paylink = t.value;
+    syncPayShareLinks();
+  }
+});
 document.addEventListener('click', async e => {
+  const acaiBtn = e.target.closest?.('[data-acai]');
+  if (acaiBtn && canTab('academy')) {
+    const act = acaiBtn.dataset.acai;
+    const st = S.acadAi || (S.acadAi = {provider:'gemini', mode:'academy', courseId:'', instruction:'', busy:false, result:null, rawJson:''});
+    if (act === 'copyprompt' || act === 'web') {
+      const txt = $('acai-prompt')?.value || '';
+      if (txt) { try { await navigator.clipboard.writeText(txt); toast(act === 'web' ? 'Prompt copied — paste into the AI chat and bring its JSON reply back here.' : 'JSON prompt copied.'); } catch { if (act === 'copyprompt') toast('Select the prompt text and copy it.', true); } }
+      return;
+    }
+    if (act === 'clear') { st.result = null; st.error = ''; render(); return; }
+    if (act === 'parse') {
+      const raw = String($('acai-raw')?.value ?? st.rawJson ?? '').trim();
+      if (raw.length < 4) return toast('Paste the AI JSON reply first.', true);
+      try {
+        const parsed = airParse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Expected a JSON object.');
+        st.result = { provider: 'Manual / Free Web AI', mode: st.mode, courseId: st.courseId, improved: parsed };
+        st.error = '';
+        render();
+      } catch (er) {
+        toast(er?.message || 'Could not parse JSON — make sure the AI replied with JSON.', true);
+      }
+      return;
+    }
+    if (act === 'run') {
+      const cTarget = st.mode === 'course' ? (course(st.courseId) || S.courses[0] || null) : null;
+      if (st.mode === 'course' && !cTarget) return toast('Create or pick a course first.', true);
+      if (st.mode === 'academy' && !S.isOwner) return toast('Only signed-in Admin Owner can upgrade Academy branding settings. Switch "What to improve" to a course.', true);
+      st.instruction = String($('acai-inst')?.value ?? st.instruction ?? '').trim();
+      st.busy = true; st.error = ''; render();
+      try {
+        const resp = await fetch('/api/ai/improve-academy', {
+          method: 'POST',
+          headers: apiHdrs({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({
+            mode: st.mode,
+            courseId: cTarget?.id || '',
+            provider: st.provider || 'gemini',
+            instruction: st.instruction,
+            currentAcademy: acadCfg(),
+            course: cTarget ? { id: cTarget.id, title: cTarget.title, category: cTarget.category, level: cTarget.level, description: cTarget.description, outcomes: cTarget.outcomes || [], aiUse: cTarget.aiUse || '', price: formatCoursePrice(cTarget), lessons: lessonsOf(cTarget).slice(0, 12) } : null,
+          }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && data?.improved) {
+          st.result = data;
+          toast(`AI suggestion ready (${data.providerName || st.provider}) — review and click Apply!`);
+        } else if (data?.code === 'provider_not_configured') {
+          st.error = data.error || 'Server key not set — click Google AI Studio, Gemini, or DeepSeek to generate free and paste the JSON below.';
+          if (data.prompt) {
+            const pr = $('acai-prompt'); if (pr) pr.value = data.prompt;
+            try { await navigator.clipboard.writeText(data.prompt); } catch {}
+          }
+          toast('Prompt copied — open Google AI Studio, Gemini, or DeepSeek free and paste the JSON reply below.', true);
+        } else {
+          st.error = data?.error || 'Could not generate AI improvements.';
+          toast(st.error, true);
+        }
+      } catch (er) {
+        st.error = er?.message || 'AI request failed.';
+        toast(st.error, true);
+      } finally {
+        st.busy = false; render();
+      }
+      return;
+    }
+    if (act === 'apply') {
+      const res = st.result; if (!res?.improved) return;
+      const imp = res.improved;
+      if ((res.mode || st.mode) === 'academy' && !S.isOwner) return toast('Only signed-in Admin Owner can save Academy branding settings.', true);
+      await createLiveSavePoint('Auto save before AI upgrade (' + (res.mode || st.mode) + ')');
+      if ((res.mode || st.mode) === 'academy') {
+        const cur = acadCfg();
+        const next = { ...cur };
+        for (const k of ['name','tagline','heroTitle','heroSubtitle','heroNotice','footerNote']) {
+          if (typeof imp[k] === 'string' && imp[k].trim()) next[k] = imp[k].trim().slice(0, 500);
+        }
+        next.updatedAt = Date.now();
+        next.updatedBy = S.uid;
+        if (await write(() => db.doc('config/academy').set(next), 'Academy improved live!')) {
+          S.acad = next;
+          applyAcadDom();
+          st.result = null;
+          st.rawJson = '';
+          render();
+        }
+      } else {
+        const cTarget = course(res.courseId || st.courseId);
+        if (!cTarget) return toast('Target course not found.', true);
+        const up = { updatedAt: Date.now() };
+        if (typeof imp.title === 'string' && imp.title.trim()) up.title = imp.title.trim().slice(0, 150);
+        if (typeof imp.description === 'string' && imp.description.trim()) up.description = imp.description.trim().slice(0, 4000);
+        if (Array.isArray(imp.outcomes) && imp.outcomes.length) up.outcomes = imp.outcomes.map(x => String(x || '').trim()).filter(Boolean).slice(0, 20);
+        if (typeof imp.aiUse === 'string' && imp.aiUse.trim()) up.aiUse = imp.aiUse.trim().slice(0, 3000);
+        if (Array.isArray(imp.lessons) && imp.lessons.length) {
+          const prevLs = lessonsOf(cTarget);
+          const prevById = new Map(prevLs.map(l => [l.id, l]));
+          up.lessons = imp.lessons.map((nl, idx) => {
+            const prev = (nl?.id && prevById.get(nl.id)) || prevLs[idx] || {};
+            return {
+              ...prev,
+              ...nl,
+              id: nl?.id || prev.id || gid('l'),
+              vUrl: nl?.vUrl || prev.vUrl || '',
+              vTitle: nl?.vTitle || prev.vTitle || '',
+              aUrl: nl?.aUrl || prev.aUrl || '',
+              aTitle: nl?.aTitle || prev.aTitle || '',
+              icon: nl?.icon || prev.icon || '',
+              slides: Array.isArray(nl?.slides) && nl.slides.length ? nl.slides : (prev.slides || []),
+              flashcards: Array.isArray(nl?.flashcards) && nl.flashcards.length ? nl.flashcards : (prev.flashcards || []),
+            };
+          });
+        }
+        if (await write(() => db.collection('courses').doc(cTarget.id).update(up), 'Course improved safely live (teaching aids preserved)!')) {
+          st.result = null;
+          st.rawJson = '';
+          render();
+        }
+      }
+      return;
+    }
+  }
+  const aiwBtn = e.target.closest?.('[data-aiw]');
+  if (aiwBtn && canTab('studio')) {
+    const act = aiwBtn.dataset.aiw;
+    const w = S.aiw || (S.aiw = {provider:'gemini', mode:'topic', title:'', category:'Technology', level:'Beginner', language:'English', lessonCount:6, includeCode:false, strictOrder:true, busy:false, webPrompt:'', webJson:'', webOpen:false, lastErr:'', providers:null, providersLoading:false});
+    if (act === 'provider') { w.provider = aiwBtn.dataset.v; w.lastErr = ''; render(); return; }
+    if (act === 'togweb') { w.webOpen = !w.webOpen; if (w.webOpen && !w.webPrompt) w.webPrompt = buildAiCourseWriterPrompt(); render(); return; }
+    if (act === 'copyprompt') { const txt = w.webPrompt || buildAiCourseWriterPrompt(); try { await navigator.clipboard.writeText(txt); toast('Structured course prompt copied.'); } catch { toast('Select the prompt text and copy it.', true); } return; }
+    if (act === 'openweb') { const txt = w.webPrompt || buildAiCourseWriterPrompt(); try { await navigator.clipboard.writeText(txt); toast('Prompt copied — paste into the AI chat and paste its JSON reply back here.'); } catch {} return; }
+    if (act === 'importjson') {
+      const raw = String($('aiw-json')?.value ?? w.webJson ?? '').trim();
+      if (raw.length < 10) return toast('Paste the JSON course returned by the free AI first.', true);
+      try {
+        const parsed = airParse(raw);
+        applyAiCourseJson(parsed, 'Free Web AI');
+        render(); scrollTo(0, 0);
+      } catch (er) {
+        toast(er?.message || 'Could not parse JSON — make sure the AI replied with JSON.', true);
+      }
+      return;
+    }
+  }
+  const stBtn = e.target.closest?.('[data-st]');
+  if (stBtn && canTab('studio')) {
+    const act = stBtn.dataset.st;
+    const st = S.struct || (S.struct = {mode:'module', title:'', category:'Technology', level:'Beginner', text:'', bookId:'', busy:false, collapseAll:false});
+    if (act === 'mode') { st.mode = stBtn.dataset.v; render(); return; }
+    if (act === 'clear') { st.text = ''; st.title = ''; st.bookId = ''; render(); return; }
+    if (act === 'sample') {
+      if (st.mode === 'code') {
+        st.title ||= 'Python Automation Basics';
+        st.category = 'Programming & Code';
+        st.text = `# Module 1: Getting Started\n# Lesson: Variables & Greeting\nname = "Learner"\nprint("Hello,", name)\n\n# Lesson: Calculating Progress\ndone = 3\ntotal = 5\nprint(f"Progress: {done/total*100:.0f}%")\n\n# Module 2: Loops & Practice\n# Lesson: Reviewing Steps\nfor i in range(1, 4):\n    print("Completed step", i)`;
+      } else if (st.mode === 'book') {
+        st.title ||= 'Structured Study Guide';
+        st.text = `# Chapter 1: Active Reading\nBreak every book chapter into focused 5-minute takeaways before moving forward.\n\n# Chapter 2: Deliberate Practice\nTest understanding through one short exercise right after reading.\n\n# Chapter 3: Teaching Others\nSummarize core lessons in your own words to lock in mastery.`;
+      } else {
+        st.title ||= 'Practical Mindset & Skills Path';
+        st.text = `# Module 1: Foundations\nBuild Clear Goals | 5 min | https://www.youtube.com/watch?v=dQw4w9WgXcQ | Define a concrete weekly outcome\nFocused Daily Routine | 6 min | | Establish a 20-minute distraction-free study block\n\n# Module 2: Real-World Application\nVideo Case Study | 8 min | https://vimeo.com/76979871 | Watch the walkthrough in full before completing the check`;
+      }
+      render(); return;
+    }
+    if (act === 'loadbook') {
+      const bk = (S.books || []).find(x => x.id === ($('st-book')?.value || st.bookId));
+      if (!bk) return toast('Choose an uploaded book first.', true);
+      st.title = bk.title || st.title;
+      st.category = 'Books & Audiobooks';
+      st.text = (bk.chapters || []).length
+        ? bk.chapters.map((ch, idx) => `# ${ch.title || 'Chapter ' + (idx + 1)}\n${ch.narration || ch.summary || ''}${ch.vUrl ? '\n' + ch.vUrl : ''}`).join('\n\n')
+        : String(bk.rawText || '');
+      toast(`Loaded “${bk.title || 'Book'}” into Book structurer.`); render(); return;
+    }
+    if (act === 'build') {
+      const text = String($('st-text')?.value ?? st.text ?? '').trim();
+      if (text.length < 10) return toast('Paste or enter course content, code, or modules first.', true);
+      st.busy = true; st.text = text; render();
+      try {
+        const resp = await fetch('/api/courses/structure', {
+          method: 'POST',
+          headers: apiHdrs({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({
+            mode: st.mode,
+            title: $('st-title')?.value ?? st.title,
+            category: $('st-cat')?.value ?? st.category,
+            level: $('st-lvl')?.value ?? st.level,
+            provider: $('st-provider')?.value ?? st.provider ?? 'gemini',
+            text,
+            useAi: stBtn.dataset.ai === '1',
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data?.course) throw new Error(data?.error || 'Structuring failed');
+        const c = data.course;
+        const lessons = [];
+        for (const mod of (c.modules || [])) {
+          const mName = String(mod.name || 'Module 1').trim();
+          for (const ls of (mod.lessons || [])) {
+            const snippet = String(ls.codeSnippet || '').trim();
+            const contentBase = String(ls.content || '').trim();
+            lessons.push({
+              ...blankL(),
+              id: gid('l'),
+              module: mName,
+              icon: ls.icon && ACADEMY_ICONS[ls.icon] ? ls.icon : topicIconKey(ls, c),
+              title: String(ls.title || 'Lesson').slice(0, 150),
+              minutes: Math.min(180, Math.max(2, Number(ls.minutes) || 6)),
+              objective: String(ls.objective || ''),
+              content: snippet ? `${contentBase}\n\nCode example:\n${snippet}` : contentBase,
+              points: (Array.isArray(ls.points) ? ls.points : []).map(String).join('\n'),
+              flashcardsText: fcToText(Array.isArray(ls.flashcards) && ls.flashcards.length ? ls.flashcards : lessonFlashcards(c, ls)),
+              slidesText: slidesToText(Array.isArray(ls.slides) && ls.slides.length ? ls.slides : lessonSlides(c, ls)),
+              practice: String(ls.practice || ''),
+              vUrl: isMediaUrl(ls.vUrl) ? String(ls.vUrl).trim() : '',
+              vTitle: String(ls.vTitle || ''),
+              code: Array.isArray(ls.code) ? ls.code.map(x => ({id: gid('x'), title: String(x.title || ''), src: String(x.src || '')})) : [],
+            });
+          }
+        }
+        if (!lessons.length) throw new Error('No lessons were generated from that outline.');
+        const stCur = ($('st-cur')?.value || st.currency || acadCfg().defaultCurrency || 'ETB') === 'USD' ? 'USD' : 'ETB';
+        const stAmt = Number($('st-amt')?.value ?? st.priceAmount ?? 0) || 0;
+        const stPrem = !!($('st-prem')?.value ?? st.premium) && stAmt > 0;
+        S.d = {
+          ...blankD(),
+          strictOrder: true,
+          premium: stPrem ? '1' : '',
+          currency: stCur,
+          priceAmount: stPrem ? stAmt : '',
+          price: stPrem ? (stCur === 'USD' ? `$${stAmt} USD` : `${stAmt} ETB`) : '',
+          title: String(c.title || st.title || 'Structured Course').slice(0, 150),
+          category: String(c.category || st.category || 'Technology'),
+          level: LEVELS.includes(c.level) ? c.level : (st.level || 'Beginner'),
+          description: String(c.description || ''),
+          outcomes: (Array.isArray(c.outcomes) ? c.outcomes : []).map(String).join('\n'),
+          lessons,
+          src: { file: `${st.mode}-structurer`, format: st.mode, size: text.length, hash: '', mode: data.usedAi ? 'AI structurer' : 'instant structurer' },
+        };
+        S.tab = 'studio';
+        toast(`Structured ${lessons.length} ordered lessons across ${(c.modules||[]).length} modules — review, save, or publish!`);
+        render(); scrollTo(0, 0);
+      } catch (err) {
+        toast(err?.message || 'Could not structure course.', true);
+      } finally {
+        st.busy = false; render();
+      }
+      return;
+    }
+  }
   const t = e.target.closest('[data-act]'); if (!t || t.tagName === 'INPUT' || t.tagName === 'SELECT') return;
   const a = t.dataset.act, v = t.dataset.v, li = Number(t.dataset.l);
-  if (a === 'tab') { if (tts?.active()) tts.stop().catch(()=>{}); if ($('vid')?.open) $('vid').close(); if ($('pkgdlg')?.open) $('pkgdlg').close(); S.tab = v; S.cid = null; if (S.verifyId) { S.verifyId = null; S.vres = ''; try { history.replaceState(null, '', location.pathname + location.search); } catch {} } render(); }
-  else if (a === 'back') { if (tts?.active()) tts.stop().catch(()=>{}); if ($('vid')?.open) $('vid').close(); if ($('pkgdlg')?.open) $('pkgdlg').close(); S.cid = null; render(); }
+  if (a === 'tab') { if (tts?.active()) tts.stop().catch(()=>{}); if ($('vid')?.open) $('vid').close(); if ($('pkgdlg')?.open) $('pkgdlg').close(); S.tab = v; S.cid = null; S.pendingCourse = null; document.title = 'Long life learning Academy'; if (S.verifyId) { S.verifyId = null; S.vres = ''; } try { if (/^\/course\//.test(location.pathname) || new URLSearchParams(location.search).has('course')) history.replaceState(null, '', '/' + (location.hash || '')); else history.replaceState(null, '', location.pathname + location.search); } catch {} render(); }
+  else if (a === 'back') { if (tts?.active()) tts.stop().catch(()=>{}); if ($('vid')?.open) $('vid').close(); if ($('pkgdlg')?.open) $('pkgdlg').close(); S.cid = null; S.pendingCourse = null; document.title = 'Long life learning Academy'; try { if (/^\/course\//.test(location.pathname) || new URLSearchParams(location.search).has('course')) history.replaceState(null, '', '/' + (location.hash || '')); } catch {} render(); }
   else if (a === 'open' || a === 'preview') openCourse(v);
-  else if (a === 'lesson') { if (tts?.active()) tts.stop().catch(()=>{}); S.lid = v; S.answers = {}; S.result = null; render(); scrollTo(0,0); }
+  else if (a === 'lesson') {
+    const c = course(S.cid), p = c && S.prog[c.id], idx = c ? lessonsOf(c).findIndex(x => x.id === v) : -1;
+    if (c && idx >= 0 && seqLocked(c, p, idx)) return toast(`Complete Step ${idx} before opening this lesson — no skipping.`, true);
+    if (tts?.active()) tts.stop().catch(()=>{}); S.lid = v; S.answers = {}; S.result = null; render(); scrollTo(0,0);
+  }
   else if (a === 'enroll') { const st = enrolState(course(v) || {id:v}); if (!st.can) return toast(st.why || 'You can’t enroll yet.', true); await saveProg(v, {completed:[], scores:{}, enrolledAt:Date.now(), updatedAt:Date.now()}); toast('Enrolled — enjoy the course!'); openCourse(v); }
   else if (a === 'submit') submitLesson();
   else if (a === 'launch') launchPkg();
-  else if (['impai','imphead','imppkg','replpick','impnow','impjson','impbook','impmedia','impclear'].includes(a)) {
+  else if (['impai','imphead','imppkg','impadopt','edadopt','replpick','impnow','impjson','impbook','impmedia','impclear'].includes(a)) {
     if (!canTab('studio') && !canTab('books')) return toast('Admin control required.', true);
     if (a === 'impai') importAI();
     else if (a === 'imphead') importHeadings();
     else if (a === 'imppkg') importPackage();
+    else if (a === 'impadopt') {
+      const m = S.imp; if (!m) return;
+      adoptCodeToCourse({ name: m.name, title: m.title, rawHtml: m.html, text: m.text, license: m.license, isCode: !!m.code, srcMeta: srcOf(m, 'adopted into native Academy') });
+    }
+    else if (a === 'edadopt') {
+      const l = S.d?.lessons?.[li]; if (!l) return;
+      let rawHtml = S.d.pkgData?.id === l.pkg ? S.d.pkgData.html : (pkgCache[l.pkg] || '');
+      if (!rawHtml && l.pkg) {
+        try {
+          const meta = await db.doc('pkgs/' + l.pkg).get();
+          if (meta.exists) {
+            const parts = await Promise.all(Array.from({length:meta.data().n}, (_, k) => db.doc(`pkgs/${l.pkg}/parts/${k}`).get()));
+            rawHtml = parts.map(p => p.data()?.d || '').join('');
+          }
+        } catch {}
+      }
+      adoptCodeToCourse({ name: l.pkgName || l.title, title: l.title, rawHtml, text: l.content || '', existingDraftIndex: li });
+    }
     else if (a === 'replpick') S.replIdx = li;
     else if (a === 'impnow') { importPackage(); saveDraft(true); }
     else if (a === 'impjson') importJSON();
@@ -8741,6 +11170,54 @@ async function submitLesson(){
     toast(score === undefined ? 'Lesson complete.' : passed ? `Passed with ${score}%` : `${score}% — try again`, !passed);
     render();
 }
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target?.closest?.('[data-ta="fcflip"]')) {
+    e.preventDefault();
+    e.target.closest('[data-ta="fcflip"]').click();
+  }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-ta]');
+  if (!b) return;
+  const act = b.dataset.ta, lid = b.dataset.l || curLesson()?.id || '', c = course(S.cid || b.dataset.v);
+  const l = (c ? lessonsOf(c).find(x => x.id === lid) : null) || curLesson();
+  if (act === 'tab') { (S.taTab ||= {})[lid] = b.dataset.v || 'fc'; render(); return; }
+  if (act === 'dlpptx') { if (c && l) savePptxFile(c, l); return; }
+  if (act === 'dlcoursepptx') { const targetC = course(b.dataset.v) || c; if (targetC) savePptxFile(targetC, null); return; }
+  if (!l || !c) return;
+  const cards = lessonFlashcards(c, l);
+  const fs = ((S.fcState ||= {})[l.id] ||= { i:0, flipped:false, mastered:[], order:null });
+  if (!Array.isArray(fs.order) || fs.order.length !== cards.length) fs.order = cards.map((_, idx) => idx);
+  const pos = Math.max(0, Math.min(fs.order.length - 1, fs.i || 0));
+  if (act === 'fcflip') { fs.flipped = !fs.flipped; render(); }
+  else if (act === 'fcprev') { fs.i = Math.max(0, pos - 1); fs.flipped = false; render(); }
+  else if (act === 'fcnext') { fs.i = Math.min(fs.order.length - 1, pos + 1); fs.flipped = false; render(); }
+  else if (act === 'fcshuf') {
+    const arr = cards.map((_, idx) => idx);
+    for (let k = arr.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [arr[k], arr[r]] = [arr[r], arr[k]]; }
+    fs.order = arr; fs.i = 0; fs.flipped = false; render();
+  }
+  else if (act === 'fcmast') {
+    const rawIdx = fs.order[pos];
+    const m = new Set(fs.mastered || []);
+    if (m.has(rawIdx)) m.delete(rawIdx); else m.add(rawIdx);
+    fs.mastered = [...m];
+    render();
+  }
+  else if (act === 'fcspeak') {
+    const card = cards[fs.order[pos]];
+    if (!card) return;
+    const text = fs.flipped ? card.back : card.front;
+    if (tts?.speak) { tts.speak([{text}], {rate:S.rate}).catch(() => browserSpeakText(text, S.rate)); }
+    else if (!browserSpeakText(text, S.rate)) toast('Audio speech is not available in this browser view.', true);
+  }
+  else if (act === 'pptprev' || act === 'pptnext') {
+    const slides = lessonSlides(c, l);
+    const cur = (S.pptSlide ||= {})[l.id] || 0;
+    S.pptSlide[l.id] = act === 'pptnext' ? Math.min(slides.length - 1, cur + 1) : Math.max(0, cur - 1);
+    render();
+  }
+});
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-act]'); if (!t || t.tagName === 'INPUT' || t.tagName === 'SELECT') return;
   const a = t.dataset.act, v = t.dataset.v, li = Number(t.dataset.l);
@@ -8784,7 +11261,7 @@ document.addEventListener('click', async e => {
   else if (a === 'addcode') { if (!canTab('studio')) return; (S.d.lessons[li].code ||= []).push({id:gid('x'), title:'', src:'print("Hello from Python")'}); render(); }
   else if (a === 'delcode') { if (!canTab('studio')) return; S.d.lessons[li].code.splice(Number(v), 1); render(); }
   else if (a === 'askhuman') { const q = [...S.turns].reverse().find(x => x.role === 'user'); S.iq = q ? q.content : ''; render(); $('iq')?.focus(); }
-  else if (a === 'goto') { openCourse(v); S.lid = t.dataset.l2; S.answers = {}; S.result = null; render(); }
+  else if (a === 'goto') { openCourse(v); const c = course(v), p = S.prog[v], i = c ? lessonsOf(c).findIndex(x => x.id === t.dataset.l2) : -1; if (c && i >= 0 && !seqLocked(c, p, i)) S.lid = t.dataset.l2; S.answers = {}; S.result = null; render(); }
   else if (a === 'mood') { S.mood = Number(v); render(); }
   else if (a === 'checkin') {
     const entry = {m:S.mood, at:Date.now(), note:String(S.wbnote||'').slice(0,1000)};
@@ -8816,15 +11293,55 @@ document.addEventListener('click', async e => {
   else if (a === 'edit') { if (!canTab('studio')) return toast('Admin control required.', true); const c = course(v); if (!c || !canManage(c)) return toast('Permission required.', true); S.d = toDraft(c); render(); scrollTo(0,0); }
   else if (a === 'cancel') { if (!canTab('studio')) return; S.d = null; render(); }
   else if (a === 'gencourse') { if (!canTab('studio')) return toast('Admin control required.', true); genCourse(); }
-  else if (a === 'addl') { if (!canTab('studio')) return; S.d.lessons.push(blankL()); render(); }
+  else if (a === 'addmod') { if (!canTab('studio') || !S.d) return; const mods = new Set(S.d.lessons.map(l => String(l.module||'').trim()).filter(Boolean)); const n = mods.size + 1; S.d.lessons.push({...blankL(), module:`Module ${n}: New Module`}); render(); }
+  else if (a === 'addlm') { if (!canTab('studio') || !S.d) return; const modName = String(v || ''); let insertAt = S.d.lessons.length; for (let k = S.d.lessons.length - 1; k >= 0; k--) { if (String(S.d.lessons[k].module || '') === modName) { insertAt = k + 1; break; } } S.d.lessons.splice(insertAt, 0, {...blankL(), module: modName}); render(); }
+  else if (a === 'togcollapse') { if (!canTab('studio')) return; (S.struct ||= {}).collapseAll = !S.struct.collapseAll; render(); }
+  else if (a === 'addl') { if (!canTab('studio')) return; const lastMod = S.d.lessons[S.d.lessons.length - 1]?.module || ''; S.d.lessons.push({...blankL(), module:lastMod}); render(); }
   else if (a === 'dell') { if (!canTab('studio')) return; S.d.lessons.splice(li, 1); render(); }
-  else if (a === 'up') { if (!canTab('studio')) return; const L = S.d.lessons; [L[li-1], L[li]] = [L[li], L[li-1]]; render(); }
+  else if (a === 'up') { if (!canTab('studio')) return; const L = S.d.lessons; if (li > 0) { [L[li-1], L[li]] = [L[li], L[li-1]]; render(); } }
+  else if (a === 'down') { if (!canTab('studio')) return; const L = S.d.lessons; if (li < L.length - 1) { [L[li], L[li+1]] = [L[li+1], L[li]]; render(); } }
   else if (a === 'addq') { if (!canTab('studio')) return; S.d.lessons[li].quiz.push(blankQ()); render(); }
   else if (a === 'delq') { if (!canTab('studio')) return; S.d.lessons[li].quiz.splice(Number(v), 1); render(); }
   else if (a === 'aipts') { if (!canTab('studio')) return; aiLesson(li, 'pts'); }
   else if (a === 'aiquiz') { if (!canTab('studio')) return; aiLesson(li, 'quiz'); }
+  else if (a === 'edfindvids' || a === 'findonevid') {
+    if (!canTab('studio') || !S.d) return toast('Admin or Studio access required.', true);
+    const single = a === 'findonevid';
+    const targets = single && Number.isInteger(li) ? [{ ...S.d.lessons[li], _idx: li }] : S.d.lessons.map((l, idx) => ({ ...l, _idx: idx }));
+    if (!targets.length) return;
+    S.findVidsBusy = true; render();
+    try {
+      const resp = await fetch('/api/courses/find-videos', {
+        method: 'POST',
+        headers: apiHdrs({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          courseTitle: S.d.title || '',
+          category: S.d.category || '',
+          overwrite: single,
+          lessons: targets.map(l => ({ id: l.id, title: l.title, objective: l.objective, vUrl: l.vUrl, vTitle: l.vTitle })),
+        }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data?.error || 'Could not match external videos');
+      let updated = 0;
+      (data.results || []).forEach((r, rIdx) => {
+        const targetIdx = targets[rIdx]?._idx;
+        if (targetIdx === undefined || !S.d.lessons[targetIdx]) return;
+        if (r?.vUrl && isMediaUrl(r.vUrl)) {
+          S.d.lessons[targetIdx].vUrl = r.vUrl;
+          S.d.lessons[targetIdx].vTitle = r.vTitle || S.d.lessons[targetIdx].vTitle || `${S.d.lessons[targetIdx].title} (Video)`;
+          updated++;
+        }
+      });
+      toast(updated ? `Matched ${updated} topic-relevant external video${updated===1?'':'s'}!` : 'No new videos matched — you can paste any https:// video URL directly.');
+    } catch (err) {
+      toast(err?.message || 'Video lookup failed.', true);
+    } finally {
+      S.findVidsBusy = false; render();
+    }
+  }
   else if (a === 'savedraft') { if (!canTab('studio')) return toast('Admin control required.', true); saveDraft(false); }
-  else if (a === 'submitc') { if (!canTab('studio')) return toast('Admin control required.', true); const c = course(v); if (!c || !canManage(c)) return toast('Permission required.', true); { const lc = licenseCheck(c); if (!lc.ok) return toast(lc.why, true); const mp = courseMediaProblem(c); if (mp) return toast(mp, true); } write(() => db.collection('courses').doc(v).update(S.levels === 0 ? {status:'published', published:true, approvals:[{by:S.uid, at:Date.now(), auto:true}], required:0, rejection:null} : {status:'pending', approvals:[], required:S.levels, rejection:null}), S.levels === 0 ? 'Course published.' : 'Submitted for approval.'); }
+  else if (a === 'submitc') { if (!canTab('studio')) return toast('Admin control required.', true); const c = course(v); if (!c || !canManage(c)) return toast('Permission required.', true); { const lc = licenseCheck(c); if (!lc.ok) return toast(lc.why, true); const mp = courseMediaProblem(c); if (mp) return toast(mp, true); } write(() => db.collection('courses').doc(v).update(S.levels === 0 ? {status:'published', published:true, approvals:[{by:S.uid, at:Date.now(), auto:true}], required:0, rejection:null} : {status:'pending', approvals:[], required:S.levels, rejection:null}), S.levels === 0 ? 'Course published.' : 'Submitted for approval.').then(ok => { if (ok && S.levels === 0) socEnsureShare([v]); }); }
   else if (a === 'approve') {
     if (!canTab('approvals')) return toast('Admin control required.', true);
     const c = course(v), ap = c.approvals || [];
@@ -8832,14 +11349,14 @@ document.addEventListener('click', async e => {
     if (ap.some(x => x.by === S.uid)) return toast('Each approval step needs a different reviewer.', true);
     { const lc = licenseCheck(c); if (!lc.ok) return toast('Can’t approve yet: ' + lc.why, true); }
     const next = [...ap, {by:S.uid, at:Date.now()}], live = next.length >= Math.max(1, c.required ?? S.levels);
-    write(() => db.collection('courses').doc(v).update({approvals:next, status:live?'published':'pending', published:live}), live ? 'Approved — the course is now live.' : `Step ${next.length} approved.`);
+    write(() => db.collection('courses').doc(v).update({approvals:next, status:live?'published':'pending', published:live}), live ? 'Approved — the course is now live.' : `Step ${next.length} approved.`).then(ok => { if (ok && live) socEnsureShare([v]); });
   }
   else if (a === 'reject') {
     if (!canTab('approvals')) return toast('Admin control required.', true);
     const reason = (S.rej[v] || '').trim(); if (!reason) return toast('Say what should change so the author can fix it.', true);
     write(() => db.collection('courses').doc(v).update({status:'rejected', published:false, rejection:{by:S.uid, at:Date.now(), reason}}), 'Sent back to the author.').then(ok => { if (ok) delete S.rej[v]; });
   }
-  else if (a === 'override') { if (!S.isOwner) return toast('Only the admin owner can escalate & publish.', true); const c = course(v); { const lc = licenseCheck(c); if (!lc.ok) return toast('Can’t publish yet: ' + lc.why, true); } write(() => db.collection('courses').doc(v).update({status:'published', published:true, approvals:[...(c.approvals||[]), {by:S.uid, at:Date.now(), override:true}]}), 'Escalated and published.'); }
+  else if (a === 'override') { if (!S.isOwner) return toast('Only the admin owner can escalate & publish.', true); const c = course(v); { const lc = licenseCheck(c); if (!lc.ok) return toast('Can’t publish yet: ' + lc.why, true); } write(() => db.collection('courses').doc(v).update({status:'published', published:true, approvals:[...(c.approvals||[]), {by:S.uid, at:Date.now(), override:true}]}), 'Escalated and published.').then(ok => { if (ok) socEnsureShare([v]); }); }
   else if (a === 'copy' || a === 'copyout') { try { await navigator.clipboard.writeText(a === 'copy' ? promptText(v) : S.lab[v].text); toast('Copied.'); } catch { toast('Copy was blocked — select the text and copy it.', true); } }
   else if (a === 'run') { if (!canTab('prompts')) return; runPrompt(v); }
   else if (a === 'analyse') { if (!canTab('autopilot')) return; analyseEvidence(); }
@@ -8854,12 +11371,28 @@ document.addEventListener('click', async e => {
   else if (a === 'regfilter') { S.regFilter = v; render(); }
   else if (a === 'regok' || a === 'regno' || a === 'regrevoke') { if (!canTab('regs')) return toast('Admin control required.', true); if (a === 'regno' && !String(S.regWhy?.[v]||'').trim()) return toast('Add a short reason so the applicant knows what to fix.', true); S.busy = true; try { toast(await decideReg(v, a === 'regok', S.regWhy?.[v])); } catch { toast('That didn’t work — nothing was changed.', true); } S.busy = false; render(); }
   else if (a === 'reqok' || a === 'reqno') { if (!canTab('regs')) return toast('Admin control required.', true); try { toast(await decideReq(v, Number(t.dataset.at), a === 'reqok')); } catch { toast('That didn’t work — nothing was changed.', true); } render(); }
+  else if (a === 'notifread') { if (!S.uid || !db) return; const next = (S.notifications || []).map(x => (v === 'all' || x.id === v) ? {...x, read:true} : x); S.notifications = next; db.doc('notifications/' + S.uid).set({items:next}).catch(() => {}); render(); }
   else if (a === 'enrolreq') { const r = S.myReg || {}; const requests = [...(r.requests||[]).filter(x => x.cid !== v || x.status === 'approved'), {cid:v, at:Date.now(), status:'pending'}].slice(-30);
     write(() => db.doc('regs/' + S.uid).set({...r, requests}), 'Request sent — you’ll be able to enroll once it’s approved.').then(ok => { if (ok) { S.myReg = {...r, requests}; render(); } }); }
   else if (a === 'regexport') { if (!canTab('regs')) return toast('Admin control required.', true); const rows = [['name','role','expertise','email','phone','social','handle','region','interests','pay','status','registered'], ...S.allRegs.map(r => [r.name, r.role||'learner', r.expertise||'', r.email, r.phone, r.social, r.handle, r.region, r.interests, r.pay, r.status, new Date(r.at).toISOString()])];
     deliver('academy-registrations.csv', rows.map(r => r.map(x => '"' + String(x ?? '').replace(/"/g, '""') + '"').join(',')).join('\n')); }
   else if (a === 'locknow') lockNow();
   else if (a === 'backup') { if (!S.owner) return; fullBackup(); }
+  else if (a === 'certprint') { if (v) await certificate(v, { print: true }); }
+  else if (a === 'synccloud') {
+    if (!S.owner || !adminCap?.syncToCloud) return;
+    t.disabled = true;
+    const prev = t.textContent;
+    t.textContent = 'Syncing to Cloud…';
+    try {
+      const r = await adminCap.syncToCloud();
+      if (r?.ok) toast(`Synced ${r.synced} courses and configurations to Cloud Firestore.`);
+      else toast(r?.error || 'Sign in with Google as Owner first to sync.', true);
+    } finally {
+      t.disabled = false;
+      t.textContent = prev;
+    }
+  }
   else if (a === 'asksend') askSubmit(v);
   else if (a === 'focustoggle') { const on = !S.wb?.focus; await saveWb({focus:on}); try { localStorage.setItem('llva-focus', on ? '1' : '0'); } catch {} toast(on ? 'Focus mode on — no offers anywhere until you turn it off.' : 'Focus mode off.'); render(); }
   else if (a === 'distract') { (S.clk.fb ||= []).push({offer:v, slot:t.dataset.slot, at:Date.now()}); S.clk.fb = S.clk.fb.slice(-50); clkDirty = true; pushClk(); (S.paused ||= {})[v] = true; toast('Thanks — we’ve hidden it for you and told the Academy.'); render(); }
@@ -8912,11 +11445,335 @@ document.addEventListener('click', async e => {
   else if (a === 'impfeed') { if (!canTab('studio')) return; importFeed(); }
   else if (a === 'linkact') { if (!canTab('studio')) return; linkActivity(); }
   else if (a === 'linkingest') { if (!canTab('studio')) return; ingestLink(); }
+  else if (a === 'setprice') {
+    const c = course(v); if (!c || !canManage(c)) return toast('Admin or course owner access required.', true);
+    const prem = !!$('qp-mode-' + v)?.value;
+    const cur = $('qp-cur-' + v)?.value === 'USD' ? 'USD' : 'ETB';
+    const amt = Number($('qp-amt-' + v)?.value || 0) || 0;
+    if (prem && !(amt > 0)) return toast('Enter an amount above 0 in Birr or USD (or select Free).', true);
+    const price = prem ? (cur === 'USD' ? `$${amt} USD` : `${amt} ETB`) : '';
+    write(() => db.collection('courses').doc(v).update({ premium: prem, currency: prem ? cur : '', priceAmount: prem ? amt : 0, price, updatedAt: Date.now() }), prem ? `Price updated to ${price}.` : 'Course set to Free.').then(ok => { if (ok) { delete (S.quickPrice||{})[v]; render(); } });
+  }
+  else if (a === 'dlcourse') {
+    if (!S.owner) return toast('Only signed-in Admin can download courses.', true);
+    const c = course(v); if (!c) return toast('Course not found.', true);
+    const slug = String(c.title || v).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 50) || v;
+    deliver(`academy-course-${slug}.json`, JSON.stringify(c, null, 2));
+  }
+  else if (a === 'dlallcourses') {
+    if (!S.owner) return toast('Only signed-in Admin can download all courses.', true);
+    deliver('academy-all-courses.json', JSON.stringify({ exportedAt: new Date().toISOString(), count: S.courses.length, courses: S.courses }, null, 2));
+  }
+  else if (a === 'delcourse') {
+    if (!S.owner) return toast('Only signed-in Admin can delete courses.', true);
+    if (!confirm2('delc_' + v, 'Click Delete again to permanently remove this course.')) return;
+    try {
+      const resp = await fetch('/api/admin/courses/' + encodeURIComponent(v), { method: 'DELETE', headers: apiHdrs() });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) return toast(data?.error || 'Could not delete course.', true);
+      S.courses = S.courses.filter(x => x.id !== v);
+      if (S.d?.id === v) S.d = null;
+      if (S.cid === v) S.cid = null;
+      toast('Course deleted permanently.');
+      render();
+    } catch (er) {
+      toast(er?.message || 'Delete failed.', true);
+    }
+  }
+  else if (a === 'dlmember') {
+    if (!S.owner) return toast('Only signed-in Admin can download member records.', true);
+    const reg = S.allRegs.find(x => x.id === v) || null;
+    const pay = S.allPay.find(x => x.id === v)?.items || [];
+    const cred = S.claims.find(x => x.id === v)?.items || null;
+    const stat = (S.all || []).find(x => x.id === v) || null;
+    const slug = String(reg?.name || v).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || v;
+    deliver(`academy-member-${slug}.json`, JSON.stringify({ exportedAt: new Date().toISOString(), uid: v, registration: reg, paymentClaims: pay, credentialClaims: cred, stats: stat }, null, 2));
+  }
+  else if (a === 'dlallmembers') {
+    if (!S.owner) return toast('Only signed-in Admin can download member records.', true);
+    deliver('academy-members-export.json', JSON.stringify({ exportedAt: new Date().toISOString(), registrations: S.allRegs, paymentClaims: S.allPay }, null, 2));
+  }
+  else if (a === 'delmember') {
+    if (!S.owner) return toast('Only signed-in Admin can delete Learners or Instructors.', true);
+    if (!confirm2('delm_' + v, 'Click Delete again to permanently delete this Learner/Instructor and their records.')) return;
+    try {
+      const resp = await fetch('/api/admin/members/' + encodeURIComponent(v), { method: 'DELETE', headers: apiHdrs() });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) return toast(data?.error || 'Could not delete member.', true);
+      S.allRegs = S.allRegs.filter(x => x.id !== v);
+      S.allPay = S.allPay.filter(x => x.id !== v);
+      S.claims = S.claims.filter(x => x.id !== v);
+      S.all = (S.all || []).filter(x => x.id !== v);
+      toast('Member account and records deleted.');
+      render();
+    } catch (er) {
+      toast(er?.message || 'Delete failed.', true);
+    }
+  }
+  else if (a === 'dlacademy') {
+    if (!S.owner) return toast('Only signed-in Admin can download Academy settings.', true);
+    deliver('academy-settings.json', JSON.stringify(acadCfg(), null, 2));
+  }
+  else if (a === 'copypayproof') {
+    const ctx = t.dataset.ctx || '';
+    const sh = ctx === 'reg' ? syncRegShareLinks() : syncPayShareLinks();
+    try {
+      await navigator.clipboard.writeText(sh.msg);
+      toast('Payment proof message copied — send to Owner on WhatsApp, Telegram, or Email.');
+    } catch {
+      toast('Copy was blocked — use WhatsApp, Telegram, or Email Owner buttons.', true);
+    }
+  }
   else if (a === 'restore') { if (!canTab('studio')) return; const c = course(v), revs = c?.revisions || []; if (!revs.length) return; const last = revs[revs.length-1];
     if (S.restoreAsk !== v) { S.restoreAsk = v; render(); return; } S.restoreAsk = null;
     const up = {lessons:last.lessons, updatedAt:Date.now()}; fitRevs(up, [...revs.slice(0, -1), {at:Date.now(), by:S.uid, lessons:lessonsOf(c), note:'before rollback'}], c);
     if (await write(() => db.collection('courses').doc(v).update(up), 'Rolled back. The version you replaced is kept, so you can undo this.')) { logDeploy({file:c.title, format:'rollback', mode:'manual', outcome:'rolled back', courseId:v}); S.d = toDraft({...c, lessons:last.lessons}); render(); } }
   else if (a === 'labstop') labCtl[v]?.abort();
+});
+document.addEventListener('change', async e => {
+  const t = e.target, d = t.dataset;
+  if (d.fchk) {
+    const modId = d.fchk, idx = Number(d.idx);
+    const set = getModChecklistState(modId);
+    if (t.checked) set.add(idx); else set.delete(idx);
+    saveModChecklistState(modId, set);
+    render();
+  } else if (d.upflag && S.owner) {
+    const cur = featuresCfg();
+    const next = { ...cur, flags: { ...cur.flags, [d.upflag]: t.checked }, updatedAt: Date.now(), updatedBy: S.uid };
+    if (await write(() => db.doc('config/features').set(next), 'Protection rule updated live.')) {
+      S.featurescfg = next; render();
+    }
+  }
+});
+document.addEventListener('input', e => {
+  const t = e.target, d = t.dataset;
+  if (d.upf) {
+    if (d.upf === 'snapLabel') S.snapLabel = t.value;
+    else (S.featAi ||= {})[d.upf] = t.value;
+  } else if (d.upm) {
+    (S.featEd ||= {})[d.upm] = t.value;
+  }
+});
+document.addEventListener('change', e => {
+  const t = e.target, d = t.dataset;
+  if (d.upf) {
+    if (d.upf === 'snapLabel') S.snapLabel = t.value;
+    else (S.featAi ||= {})[d.upf] = t.value;
+  } else if (d.upm) {
+    (S.featEd ||= {})[d.upm] = t.value;
+  }
+});
+document.addEventListener('click', async e => {
+  const upBtn = e.target.closest?.('[data-up]');
+  if (!upBtn || !canTab('upgrades')) return;
+  const act = upBtn.dataset.up, v = upBtn.dataset.v || '';
+  const ed = S.featEd || (S.featEd = {id:'',title:'',description:'',placement:'catalog-bottom',kind:'resource-pack',badge:'New Feature',items:'',ctaLabel:'',ctaUrl:''});
+  const ai = S.featAi || (S.featAi = {provider:'gemini',idea:'',busy:false,result:null,rawJson:'',error:'',importJson:''});
+  const canPublishLive = S.owner || myRole() === 'content' || myRole() === 'super';
+  const loadModToEd = (m, keepId = false) => {
+    S.featEd = {
+      id: keepId && m.id ? String(m.id) : '',
+      title: String(m.title || '').slice(0, 90),
+      description: String(m.description || '').slice(0, 320),
+      placement: MOD_PLACEMENTS.some(x => x[0] === m.placement) ? m.placement : 'catalog-bottom',
+      kind: MOD_KINDS.some(x => x[0] === m.kind) ? m.kind : 'resource-pack',
+      badge: String(m.badge || 'New Feature').slice(0, 32),
+      items: Array.isArray(m.items) ? m.items.map(x => String(x || '').trim()).filter(Boolean).join('\n') : String(m.items || ''),
+      ctaLabel: String(m.ctaLabel || '').slice(0, 50),
+      ctaUrl: String(m.ctaUrl || '').slice(0, 400),
+    };
+  };
+  if (act === 'ai-copy' || act === 'ai-web') {
+    const txt = $('up-prompt')?.value || '';
+    if (txt) { try { await navigator.clipboard.writeText(txt); toast(act === 'ai-web' ? 'Feature prompt copied — paste into Google AI Studio / Gemini / DeepSeek and bring JSON back here.' : 'Feature JSON prompt copied.'); } catch { if (act === 'ai-copy') toast('Copy prompt from the box below.', true); } }
+    return;
+  }
+  if (act === 'ai-parse') {
+    const raw = String($('up-raw')?.value ?? ai.rawJson ?? '').trim();
+    if (raw.length < 4) return toast('Paste the JSON returned by the AI first.', true);
+    try {
+      const parsed = airParse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Expected a JSON object.');
+      loadModToEd(parsed, false);
+      ai.error = '';
+      toast('Feature loaded into Builder — choose Stage in Team Preview or Publish Live!');
+      render();
+    } catch (er) {
+      toast(er?.message || 'Could not parse JSON.', true);
+    }
+    return;
+  }
+  if (act === 'ai-run') {
+    const idea = String($('up-idea')?.value ?? ai.idea ?? '').trim();
+    if (idea.length < 4) return toast('Describe the new feature idea first.', true);
+    ai.idea = idea; ai.busy = true; ai.error = ''; render();
+    try {
+      const resp = await fetch('/api/ai/design-feature', {
+        method: 'POST',
+        headers: apiHdrs({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ provider: ai.provider || 'gemini', idea }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data?.feature) {
+        loadModToEd(data.feature, false);
+        toast(`Feature "${S.featEd.title}" ready — review below and publish live or preview!`);
+      } else if (data?.code === 'provider_not_configured') {
+        ai.error = data.error || 'Key not configured — prompt copied for Google AI Studio / Gemini Web / DeepSeek.';
+        if (data.prompt) {
+          const pr = $('up-prompt'); if (pr) pr.value = data.prompt;
+          try { await navigator.clipboard.writeText(data.prompt); } catch {}
+        }
+        toast('Prompt copied — open Google AI Studio / Gemini free and paste JSON below.', true);
+      } else {
+        ai.error = data?.error || 'Could not design feature.';
+        toast(ai.error, true);
+      }
+    } catch (er) {
+      ai.error = er?.message || 'AI request failed.';
+      toast(ai.error, true);
+    } finally {
+      ai.busy = false; render();
+    }
+    return;
+  }
+  if (act === 'save-preview' || act === 'save-live') {
+    if (act === 'save-live' && !canPublishLive) return toast('Only Owner or Content Admin can publish features live to learners.', true);
+    const title = String($('mod-title')?.value ?? ed.title ?? '').trim().slice(0, 90);
+    const description = String($('mod-desc')?.value ?? ed.description ?? '').trim().slice(0, 320);
+    const placement = $('mod-place')?.value || ed.placement || 'catalog-bottom';
+    const kind = $('mod-kind')?.value || ed.kind || 'resource-pack';
+    const badge = String($('mod-badge')?.value ?? ed.badge ?? '').trim().slice(0, 32);
+    const ctaLabel = String($('mod-ctalbl')?.value ?? ed.ctaLabel ?? '').trim().slice(0, 50);
+    const ctaUrl = String($('mod-ctaurl')?.value ?? ed.ctaUrl ?? '').trim().slice(0, 400);
+    const itemsRaw = String($('mod-items')?.value ?? ed.items ?? '');
+    const items = itemsRaw.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12);
+    if (title.length < 2) return toast('Enter a clear Feature Title.', true);
+    if (ctaUrl && !isHttpsUrl(ctaUrl)) return toast('Button link must start with https://', true);
+    const status = act === 'save-live' ? 'live' : 'preview';
+    if (act === 'save-live' && hasTeamSnapshotAccess()) {
+      await createLiveSavePoint('Auto save before publishing feature: ' + title);
+    }
+    const cur = featuresCfg();
+    const id = ed.id || gid('mod');
+    const prevMod = cur.modules.find(m => m.id === id);
+    const newMod = { id, title, description, placement, kind, badge, items, ctaLabel, ctaUrl, status, by: prevMod?.by || S.uid, updatedAt: Date.now() };
+    const modules = prevMod ? cur.modules.map(m => m.id === id ? newMod : m) : [...cur.modules, newMod];
+    const next = { ...cur, modules, updatedAt: Date.now(), updatedBy: S.uid };
+    if (await write(() => db.doc('config/features').set(next), status === 'live' ? `Published "${title}" live online!` : `Staged "${title}" in Team Preview!`)) {
+      S.featurescfg = next;
+      S.featEd = {id:'',title:'',description:'',placement:'catalog-bottom',kind:'resource-pack',badge:'New Feature',items:'',ctaLabel:'',ctaUrl:''};
+      if (canPublishLive) logDeploy({ file: title, format: 'feature-' + status, mode: placement, outcome: status });
+      render();
+    }
+    return;
+  }
+  if (act === 'clear-ed') {
+    S.featEd = {id:'',title:'',description:'',placement:'catalog-bottom',kind:'resource-pack',badge:'New Feature',items:'',ctaLabel:'',ctaUrl:''};
+    render(); return;
+  }
+  if (act === 'edit-mod') {
+    const mod = featuresCfg().modules.find(m => m.id === v);
+    if (!mod) return;
+    loadModToEd(mod, true);
+    render(); scrollTo(0, 260); return;
+  }
+  if (act === 'status') {
+    if (!canPublishLive) return toast('Owner or Content Admin access required.', true);
+    const st = upBtn.dataset.st;
+    const cur = featuresCfg();
+    const target = cur.modules.find(m => m.id === v);
+    if (!target) return;
+    if (st === 'live') await createLiveSavePoint('Auto save before enabling feature: ' + (target.title || v));
+    const modules = cur.modules.map(m => m.id === v ? { ...m, status: st, updatedAt: Date.now() } : m);
+    const next = { ...cur, modules, updatedAt: Date.now(), updatedBy: S.uid };
+    if (await write(() => db.doc('config/features').set(next), `Module "${target.title}" is now ${st}.`)) {
+      S.featurescfg = next; render();
+    }
+    return;
+  }
+  if (act === 'del-mod') {
+    if (!canPublishLive) return toast('Owner or Content Admin access required.', true);
+    if (!confirm2('delmod_' + v, 'Tap Remove again to remove this custom module. Core features stay unaffected.')) return;
+    const cur = featuresCfg();
+    const next = { ...cur, modules: cur.modules.filter(m => m.id !== v), updatedAt: Date.now(), updatedBy: S.uid };
+    if (await write(() => db.doc('config/features').set(next), 'Custom feature module removed cleanly.')) {
+      S.featurescfg = next; render();
+    }
+    return;
+  }
+  if (act === 'export-pack') {
+    deliver('academy-feature-pack.json', JSON.stringify({ exportedAt: new Date().toISOString(), ...featuresCfg() }, null, 2));
+    return;
+  }
+  if (act === 'import-pack') {
+    if (!canPublishLive) return toast('Owner or Content Admin access required.', true);
+    try {
+      const parsed = airParse(String($('up-imp')?.value ?? ai.importJson ?? '').trim());
+      const incoming = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.modules) ? parsed.modules : [];
+      if (!incoming.length) return toast('No modules found in JSON.', true);
+      await createLiveSavePoint('Auto save before merging Feature Pack');
+      const cur = featuresCfg();
+      const existingIds = new Set(cur.modules.map(m => m.id));
+      const added = incoming.filter(m => m && m.title).map(m => ({
+        id: (m.id && !existingIds.has(m.id)) ? String(m.id) : gid('mod'),
+        title: String(m.title).slice(0, 90),
+        description: String(m.description || '').slice(0, 320),
+        placement: MOD_PLACEMENTS.some(x => x[0] === m.placement) ? m.placement : 'catalog-bottom',
+        kind: MOD_KINDS.some(x => x[0] === m.kind) ? m.kind : 'resource-pack',
+        badge: String(m.badge || 'Imported').slice(0, 32),
+        items: Array.isArray(m.items) ? m.items.map(x => String(x || '').trim()).filter(Boolean).slice(0, 12) : [],
+        ctaLabel: String(m.ctaLabel || '').slice(0, 50),
+        ctaUrl: isHttpsUrl(m.ctaUrl) ? String(m.ctaUrl).trim() : '',
+        status: 'preview',
+        by: S.uid,
+        updatedAt: Date.now(),
+      }));
+      const next = { ...cur, modules: [...cur.modules, ...added], updatedAt: Date.now(), updatedBy: S.uid };
+      if (await write(() => db.doc('config/features').set(next), `Merged ${added.length} feature(s) safely into Team Preview.`)) {
+        S.featurescfg = next; ai.importJson = ''; render();
+      }
+    } catch (er) {
+      toast(er?.message || 'Could not parse Feature Pack JSON.', true);
+    }
+    return;
+  }
+  if (act === 'snap-refresh') { await refreshSnapshots(false); return; }
+  if (act === 'snap-create') {
+    if (!hasTeamSnapshotAccess()) return toast('Admin or Content Admin access required.', true);
+    const lbl = String($('snap-label')?.value ?? S.snapLabel ?? '').trim() || 'Manual Live Save Point';
+    S.busy = true; render();
+    const snap = await createLiveSavePoint(lbl);
+    S.busy = false;
+    if (snap) { S.snapLabel = ''; toast(`Live save point created: "${snap.label}"`); }
+    else toast('Could not create save point.', true);
+    render();
+    return;
+  }
+  if (act === 'restore-cfg' || act === 'restore-all') {
+    if (!S.owner) return toast('Only the signed-in Admin Owner can roll back live checkpoints.', true);
+    const scope = act === 'restore-all' ? 'all' : 'configs';
+    if (!confirm2(act + '_' + v, scope === 'all' ? 'Tap again to restore Settings & Courses live (learners, progress & payments stay safe).' : 'Tap again to restore Academy Settings & Features live.')) return;
+    S.busy = true; render();
+    try {
+      const resp = await fetch('/api/admin/snapshots/restore', {
+        method: 'POST',
+        headers: apiHdrs({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ snapshotId: v, scope }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok) {
+        toast(`Live rollback complete (${data.restored} items restored, zero downtime)!`);
+        await refreshSnapshots(true);
+      } else {
+        toast(data?.error || 'Rollback failed.', true);
+      }
+    } catch (er) {
+      toast(er?.message || 'Rollback failed.', true);
+    } finally {
+      S.busy = false; render();
+    }
+  }
 });
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
@@ -8965,8 +11822,14 @@ document.addEventListener('input', e => {
   else if (t.id === 'iq') S.iq = t.value;
   else if (t.id === 'evtext') S.evtext = t.value;
   else if (t.id === 'recon') S.recon = t.value;
-  else if (t.id === 'payref') S.payref = t.value;
-  else if (t.id === 'autolock' && S.owner && LOCK.doc) write(() => db.doc('secure/adminlock').update({autoLock:Number(t.value)}), 'Auto-lock updated.').then(ok => { if (ok) { LOCK.doc = {...LOCK.doc, autoLock:Number(t.value)}; LOCK.until = Date.now() + autoLockMin() * 60000; saveLockSession(); render(); } });
+  else if (t.id === 'payref') { S.payref = t.value; syncPayShareLinks(); }
+  else if (t.id === 'autolock' && S.owner && adminCap) {
+    const mins = Number(t.value) || 30;
+    adminCap.updateSettings(mins).then(res => {
+      if (res.ok) { ADMIN_STATE.autoLockMin = res.autoLockMin || mins; ADMIN_STATE.lastActivity = Date.now(); toast('Auto-lock updated.'); render(); }
+      else toast(res.error || 'Could not update auto-lock.', true);
+    });
+  }
   else if (d.regwhy) (S.regWhy ||= {})[d.regwhy] = t.value;
   else if (d.ask && ['text','number','date'].includes(t.type)) { S.askAns[d.ask] = t.value; const b = document.querySelector(`[data-act=asksend][data-v="${CSS.escape(d.ask)}"]`); if (b) b.disabled = !String(t.value).trim(); }
   else if (d.dz && t.tagName === 'INPUT') { S.dz[d.dz] = t.value; const b = document.querySelector('[data-act=dzmake]'); if (b && !S.dzBusy) b.disabled = !String(S.dz.topic||'').trim(); }
@@ -8986,22 +11849,59 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'fd') { if (!canTab('studio')) return toast('Admin control required.', true); saveDraft(true); }
   else if (e.target.id === 'fask') ask();
+  else if (e.target.id === 'fclaim') { const p1 = $('claim-p1')?.value || '', p2 = $('claim-p2')?.value || ''; claimAdminPassword(p1, p2); }
   else if (e.target.id === 'funlock') { const c = $('admincode')?.value || ''; if (!c) return; tryUnlock(c); }
-  else if (e.target.id === 'fcode') { const cur = $('code-cur').value, n1 = $('code-new').value, n2 = $('code-new2').value; if (n1 !== n2) return toast('The two new codes don’t match.', true); if (!S.isOwner) return toast('Only the owner can change the admin code.', true); setCode(cur, n1); }
+  else if (e.target.id === 'fcode') { const cur = $('code-cur').value, n1 = $('code-new').value, n2 = $('code-new2').value; if (n1 !== n2) return toast('The two new passwords do not match.', true); if (!S.owner) return toast('Only signed-in Admin can change the Admin password.', true); setCode(cur, n1); }
+  else if (e.target.id === 'facad') {
+    if (!S.owner) return toast('Only signed-in Admin can edit Academy settings.', true);
+    const cur = acadCfg();
+    const email = String($('ac-email')?.value || '').trim().slice(0, 120);
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Enter a valid Owner email address.', true);
+    const tg = String($('ac-tg')?.value || '').trim().slice(0, 80);
+    if (/^https?:\/\//i.test(tg) && !/^https:\/\/t\.me\//i.test(tg)) return toast('Telegram link must start with https://t.me/ or @username.', true);
+    const next = {
+      ...cur,
+      name: String($('ac-name')?.value || cur.name).trim().slice(0, 120) || cur.name,
+      defaultCurrency: $('ac-cur')?.value === 'USD' ? 'USD' : 'ETB',
+      tagline: String($('ac-tag')?.value || '').trim().slice(0, 200),
+      heroTitle: String($('ac-ht')?.value || cur.heroTitle).trim().slice(0, 120) || cur.heroTitle,
+      heroNotice: String($('ac-hn')?.value || '').trim().slice(0, 240),
+      heroSubtitle: String($('ac-hs')?.value || '').trim().slice(0, 500),
+      footerNote: String($('ac-ft')?.value || '').trim().slice(0, 240),
+      ownerEmail: email || 'mohammedscho2023@gmail.com',
+      ownerWhatsApp: String($('ac-wa')?.value || '').trim().slice(0, 30),
+      ownerTelegram: tg,
+      updatedAt: Date.now(),
+      updatedBy: S.uid,
+    };
+    write(() => db.doc('config/academy').set(next), 'Academy settings saved live.').then(ok => {
+      if (ok) { S.acad = next; applyAcadDom(); render(); }
+    });
+  }
   else if (e.target.id === 'freg') { const f = {...(S.regForm||{})}; e.target.querySelectorAll('[data-rg]').forEach(x => f[x.dataset.rg] = x.type === 'checkbox' ? x.checked : String(x.value).trim()); S.regForm = f;
     f.role = f.role === 'instructor' ? 'instructor' : 'learner';
     if (f.name.length < 2) return toast('Enter your full name.', true);
     if (!f.email && !f.phone) return toast('Enter an email address or a phone number so the Academy can reach you.', true);
     if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) return toast('That email address doesn’t look right.', true);
     if (f.phone && !/^\+?[0-9 ()-]{7,20}$/.test(f.phone)) return toast('That phone number doesn’t look right.', true);
+    if (f.payLink && !/^https:\/\/\S+$/i.test(f.payLink)) return toast('Payment receipt link must start with https://', true);
     if (f.role === 'instructor' && String(f.expertise||'').trim().length < 2) return toast('Enter your area of expertise or subject to apply as an instructor.', true);
     if (!f.consent) return toast('Please tick the box so the Academy may contact you about your registration.', true);
     f.age ||= 'adult'; if (f.role !== 'instructor' && f.age !== 'adult') { if ((f.gname||'').length < 2) return toast('Enter the parent or guardian’s full name.', true); if (!/^\+?[0-9 ()-]{7,20}$/.test(f.gphone||'')) return toast('Enter the parent or guardian’s phone number.', true); if (!f.gconsent) return toast('A parent or guardian must tick the consent box.', true); }
-    const doc = {...(srcCode() ? {src:srcCode()} : {}), role:f.role, age:(f.role === 'instructor' || !AGE_BANDS[f.age]) ? 'adult' : f.age, ...(f.role !== 'instructor' && f.age !== 'adult' ? {guardian:{name:f.gname.slice(0,80), phone:f.gphone.slice(0,20), consent:true, at:Date.now()}} : {}), name:f.name.slice(0,80), email:f.email.slice(0,120), phone:f.phone.slice(0,20), social:f.social || 'None', handle:(f.handle||'').slice(0,120), region:(f.region||'').slice(0,80), interests:(f.interests||'').slice(0,200), ...(f.role === 'instructor' ? {expertise:String(f.expertise||'').slice(0,160), bio:String(f.bio||'').slice(0,800)} : {}), pay:f.pay || 'free', consent:true, status:'pending', at:Date.now(), requests:S.myReg?.requests || []};
-    write(() => db.doc('regs/' + S.uid).set(doc), f.role === 'instructor' ? 'Instructor registration sent — awaiting Admin approval.' : 'Learner registration sent — awaiting Admin approval.').then(ok => { if (ok) { S.myReg = doc; S.applyInst = false; render(); } }); }
-  else if (e.target.id === 'fpay') { const cid = e.target.dataset.c, ref = String($('payref')?.value || '').trim().slice(0, 80); if (ref.length < 4) return toast('Enter the payment reference from your receipt or SMS.', true);
-    const ev = [...(S.clk.events||[])].reverse().find(x => x.slot === 'premium-gate' && x.course === cid), items = [...(S.payclaims||[]).map(({proof, ...y}) => y), {cid, ref, at:Date.now(), status:'pending', method:$('paymethod')?.value || '', ...(srcCode() ? {src:srcCode()} : {}), ...(S.payProof ? {proof:S.payProof} : {}), ...(ev ? {clickId:ev.id} : {})}].slice(-20); S.payProof = null;
-    write(() => db.doc('payclaims/' + S.uid).set({items}), 'Thanks — the Academy will confirm your payment and switch on your access.').then(ok => { if (ok) { S.payclaims = items; S.payref = ''; render(); } }); }
+    const pAmt = Number(f.payAmount || 0) || 0;
+    const pCur = f.payCurrency === 'USD' ? 'USD' : 'ETB';
+    const doc = {uid:S.uid, ...(srcCode() ? {src:srcCode()} : {}), role:f.role, age:(f.role === 'instructor' || !AGE_BANDS[f.age]) ? 'adult' : f.age, ...(f.role !== 'instructor' && f.age !== 'adult' ? {guardian:{name:f.gname.slice(0,80), phone:f.gphone.slice(0,20), consent:true, at:Date.now()}} : {}), name:f.name.slice(0,80), email:f.email.slice(0,120), phone:f.phone.slice(0,20), social:f.social || 'None', handle:(f.handle||'').slice(0,120), region:(f.region||'').slice(0,80), interests:(f.interests||'').slice(0,200), ...(f.role === 'instructor' ? {expertise:String(f.expertise||'').slice(0,160), bio:String(f.bio||'').slice(0,800)} : {}), pay:f.pay || 'free', payCurrency:pCur, ...(pAmt > 0 ? {payAmount:pAmt} : {}), ...(f.payCode ? {payCode:f.payCode.slice(0,80)} : {}), ...(f.payLink ? {payLink:f.payLink.slice(0,400)} : {}), consent:true, status:'pending', at:Date.now(), requests:S.myReg?.requests || []};
+    write(() => db.doc('regs/' + S.uid).set(doc), f.role === 'instructor' ? 'Instructor registration sent — awaiting Admin approval.' : 'Learner registration sent — awaiting Admin approval.').then(async ok => { if (ok) { S.myReg = doc; S.applyInst = false; try { await fetch('/api/notify/registration', { method:'POST', headers:apiHdrs({'Content-Type':'application/json'}), body:JSON.stringify({name:doc.name, role:doc.role, email:doc.email, phone:doc.phone, social:doc.social, handle:doc.handle, payCode:doc.payCode||'', payCurrency:doc.payCurrency||'ETB', payAmount:doc.payAmount||0, payLink:doc.payLink||''}) }); } catch {} render(); } }); }
+  else if (e.target.id === 'fpay') { const cid = e.target.dataset.c, c = course(cid), pp = parseCoursePrice(c || {});
+    const ref = String($('payref')?.value || '').trim().slice(0, 80);
+    const payLink = String($('paylink')?.value || '').trim().slice(0, 400);
+    const currency = $('paycur')?.value === 'USD' ? 'USD' : 'ETB';
+    const amount = Number($('payamt')?.value || pp.amount || 0) || 0;
+    const method = $('paymethod')?.value || '';
+    if (payLink && !/^https:\/\/\S+$/i.test(payLink)) return toast('Payment receipt link must start with https://', true);
+    if (ref.length < 3 && !/^https:\/\/\S+$/i.test(payLink)) return toast('Enter your payment code or paste a receipt link.', true);
+    const ev = [...(S.clk.events||[])].reverse().find(x => x.slot === 'premium-gate' && x.course === cid), items = [...(S.payclaims||[]).map(({proof, ...y}) => y), {cid, ref, ...(payLink ? {payLink} : {}), currency, amount, at:Date.now(), status:'pending', method, ...(srcCode() ? {src:srcCode()} : {}), ...(S.payProof ? {proof:S.payProof} : {}), ...(ev ? {clickId:ev.id} : {})}].slice(-20); S.payProof = null;
+    write(() => db.doc('payclaims/' + S.uid).set({uid:S.uid, items, updatedAt:Date.now()}), 'Thanks — payment proof sent to the Academy Owner.').then(async ok => { if (ok) { S.payclaims = items; S.payref = ''; S.paylink = ''; S.payamt = undefined; try { await fetch('/api/notify/payment', { method:'POST', headers:apiHdrs({'Content-Type':'application/json'}), body:JSON.stringify({ cid, courseTitle:c?.title || cid, method, currency, amount, ref, payLink }) }); } catch {} render(); } }); }
   else if (e.target.id === 'fprog') { if (!canTab('revenue')) return toast('Admin control required.', true); const g = {}; e.target.querySelectorAll('[data-pg]').forEach(x => g[x.dataset.pg] = x.value.trim());
     if (!g.name) return toast('Name the programme.', true); if (g.deeplink && !/^https:\/\//.test(g.deeplink)) return toast('The deep-link format must start with https://', true);
     const id = S.progEd.id || gid('pg'); write(() => db.doc('programs/' + id).set({name:g.name.slice(0,80), commission:(g.commission||'').slice(0,60), cookieDays:Number(g.cookieDays)||0, terms:(g.terms||'').slice(0,120), estConv:Number(g.estConv)||0, avgCommission:Number(g.avgCommission)||0, deeplink:(g.deeplink||'').slice(0,400), updatedAt:Date.now()}), 'Programme saved.').then(ok => { if (ok) { S.progEd = null; render(); } }); }
@@ -9023,122 +11923,251 @@ document.addEventListener('submit', e => {
 $('file').accept = ACCEPT;
 function route(){ const m = location.hash.match(/^#verify-([A-Za-z0-9-]{8,64})$/); S.verifyId = m ? m[1] : null; S.vres = ''; if (m) S.vin = m[1]; render(); }
 addEventListener('hashchange', route);
+addEventListener('popstate', route);
 try { if (localStorage.getItem('llva-focus') === '1') S.wb = {...(S.wb||{}), focus:true}; } catch {}
-render(); paintSync();
+route(); paintSync();
 (async () => {
-  [db, ucap, sample, tts, dl, ASSETS] = await Promise.all(['db','user','sample','tts','downloads','assets'].map(n => claude.use(n).catch(() => null)));
+  [db, ucap, sample, tts, dl, ASSETS, adminCap] = await Promise.all(['db','user','sample','tts','downloads','assets','admin'].map(n => claude.use(n).catch(() => null)));
   sample = aiRouter(sample);
   if (!db) { S.note = 'Unable to connect to the academy database.'; render(); paintSync(); return; }
-  S.uid = ucap ? await ucap.id().catch(() => null) : null;
-  S.baseStaff = ucap ? !!(await ucap.canEdit().catch(() => false)) : false;
-  S.isOwner = ucap ? !!(await ucap.isOwner().catch(() => false)) : false;
+
+  const initSt = adminCap ? await adminCap.status().catch(() => ({ authenticated:false, needsSetup:false, envManaged:false, autoLockMin:30 })) : { authenticated:false, needsSetup:false, envManaged:false, autoLockMin:30 };
+  Object.assign(ADMIN_STATE, initSt, { lastActivity: Date.now() });
+
   const syncStaff = () => {
-    if (S.isOwner) { S.isStaff = true; }
-    else {
-      const ireq = regCfg().instructorRequired !== false;
-      if (S.grant && typeof S.grant.instructor === 'boolean') S.isStaff = S.grant.instructor;
-      else if (ireq) S.isStaff = !!(S.myReg?.role === 'instructor' && S.myReg?.status === 'approved');
-      else S.isStaff = !!S.baseStaff;
+    S.isOwner = !!ADMIN_STATE.authenticated;
+    S.isStaff = !!ADMIN_STATE.authenticated || isTeamMember();
+    if (S.myName) {
+      const r = myRole();
+      const roleLabel = S.isOwner
+        ? 'admin'
+        : S.isStaff
+          ? (r === 'instructor' ? 'approved instructor' : (r + ' admin'))
+          : 'learner';
+      $('who').textContent = S.myName + ' · ' + roleLabel;
     }
-    if (S.myName) $('who').textContent = S.myName + (S.isOwner ? ' · admin' : S.isStaff ? ' · instructor' : ' · learner');
   };
-  syncStaff();
+
   delete S.staff; delete S.owner;
-  Object.defineProperty(S, 'staff', {get(){ return !!S.isStaff && !adminLocked(); }, configurable:true});
-  Object.defineProperty(S, 'owner', {get(){ return !!S.isOwner && !adminLocked(); }, configurable:true});
-  if (S.isStaff || S.isOwner) { try { const x = await db.doc('secure/adminlock').get(); LOCK.doc = x.exists ? x.data() : null; } catch { LOCK.doc = null; } LOCK.loaded = true;
-    db.doc('secure/adminlock').onSnapshot(x => { const was = !!LOCK.doc; LOCK.doc = x.exists ? x.data() : null; if (LOCK.doc?.mustChange && !adminLocked()) LOCK.mustChange = true; if (was !== !!LOCK.doc) render(); }, () => {}); }
-  else LOCK.loaded = true;
-  if (ucap) ucap.me().then(me => { S.myName = me?.name || ''; syncStaff(); }).catch(()=>{});
+  Object.defineProperty(S, 'staff', {get(){ return !!ADMIN_STATE.authenticated || isTeamMember(); }, configurable:true});
+  Object.defineProperty(S, 'owner', {get(){ return !!ADMIN_STATE.authenticated; }, configurable:true});
+
   if (tts) tts.onState(({state}) => { const b = $('listen'); if (b) b.textContent = state === 'idle' ? 'Listen to lesson' : 'Stop listening'; if (state === 'idle' && V.playing && !$('vid').open) V.playing = false; });
   if (tts) tts.onLine(({id}) => { if (id && $('vid').open) showSlide(Number(id.slice(1))); });
-  render(); paintSync(); route();
+
+  let userUnsubs = [];
+  let adminUnsubs = [];
+  let coursesUnsub = null;
+  let assetsUnsub = null;
+
+  const subUser = fn => { if (typeof fn === 'function') userUnsubs.push(fn); };
+  const subAdmin = fn => { if (typeof fn === 'function') adminUnsubs.push(fn); };
+  const stopSubs = list => { while (list.length) { try { list.pop()(); } catch {} } };
+
   const timer = setTimeout(() => { S.ready = true; S.note = 'Can’t reach the course library yet — check your connection.'; render(); }, 10000);
-  db.collection('courses').onSnapshot(snap => {
-    S.courses = snap.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => (a.createdAt||0) - (b.createdAt||0));
-    if (!snap.metadata.fromCache) { clearTimeout(timer); S.note = ''; }
-    S.ready = true; render();
-  }, () => { clearTimeout(timer); S.ready = true; S.note = 'The course library is unavailable right now.'; render(); });
+  const subscribeCoursesAndAssets = () => {
+    try { coursesUnsub?.(); } catch {}
+    try { assetsUnsub?.(); } catch {}
+    coursesUnsub = db.collection('courses').onSnapshot(snap => {
+      S.courses = snap.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => (a.createdAt||0) - (b.createdAt||0));
+      if (!snap.metadata.fromCache) { clearTimeout(timer); S.note = ''; }
+      S.ready = true; render();
+    }, () => { clearTimeout(timer); S.ready = true; S.note = 'The course library is unavailable right now.'; render(); });
+    assetsUnsub = db.collection('assets').onSnapshot(x => { S.assets = x.docs.map(d => ({id:d.id, ...d.data()})); if (['aistudio','learning'].includes(S.tab) || S.cid) render(); }, () => {});
+  };
+
+  const cbeR = () => { if (['mycomp','comps'].includes(S.tab) && !document.activeElement?.closest?.('textarea,input,select')) render(); };
+
+  const startUserSubscriptions = async () => {
+    stopSubs(userUnsubs);
+    S.myReg = null; S.myClaims = null; S.sup = null; S.fb = null;
+    S.payclaims = []; S.grant = null; S.prog = {}; S.stats = {courses:{}};
+    S.regForm = null; S.applyInst = false; S.peerMine = null; S.xlme = null;
+    S.pmMine = null; S.pmFbMine = null; S.cbeMine = null; S.masteryMine = null; S.notifications = [];
+    S.uid = ucap ? await ucap.id().catch(() => null) : null;
+    S.baseStaff = ucap ? !!(await ucap.canEdit().catch(() => false)) : false;
+    S.isOwner = !!ADMIN_STATE.authenticated;
+    if (ucap) {
+      const me = await ucap.me().catch(() => null);
+      S.myName = me?.name || '';
+      S.me = me || null;
+    }
+    syncStaff();
+    if (S.uid && !ADMIN_STATE.authenticated && !['learner-1','applicant-1','instructor-1'].includes(S.uid)) {
+      db.doc('config/roles').get().then(x => {
+        if (x.exists) { S.rolescfg = x.data(); syncStaff(); render(); }
+      }).catch(() => {});
+    }
+    if (S.uid) {
+      subUser(db.doc('notifications/' + S.uid).onSnapshot(x => {
+        const items = x.exists && Array.isArray(x.data()?.items) ? x.data().items : [];
+        const prevTop = S.notifications?.[0]?.id;
+        S.notifications = items;
+        if (prevTop && items[0]?.id && items[0].id !== prevTop && !items[0].read) {
+          toast(items[0].title || 'New academy notification');
+        }
+        render();
+      }, () => {}));
+      subUser(db.doc('claims/' + S.uid).onSnapshot(x => { S.myClaims = x.exists ? x.data() : null; if (S.tab === 'learning') render(); }, () => {}));
+      subUser(db.doc('support/' + S.uid).onSnapshot(x => { S.sup = x.exists ? x.data() : null; if (S.tab === 'learning') render(); }, () => {}));
+      subUser(db.doc('feedback/' + S.uid).onSnapshot(x => { S.fb = x.exists ? x.data() : null; if (S.cid) render(); }, () => {}));
+      subUser(db.collection('offers').onSnapshot(x => { S.offers = x.docs.map(d => ({id:d.id, ...d.data()})); render(); }, () => {}));
+      db.doc('clicks/' + S.uid).get().then(x => { if (x.exists) S.clk = JSON.parse(JSON.stringify(x.data())); clkReady = true; pushClk(); }).catch(() => { clkReady = true; });
+      subUser(db.doc('regs/' + S.uid).onSnapshot(x => { S.myReg = x.exists ? x.data() : null; syncStaff(); render(); }, () => {}));
+      subUser(db.doc('payclaims/' + S.uid).onSnapshot(x => { S.payclaims = x.exists ? (x.data().items||[]) : []; if (S.cid) render(); }, () => {}));
+      subUser(db.doc('grants/' + S.uid).onSnapshot(x => { S.grant = x.exists ? x.data() : null; syncStaff(); render(); }, () => {}));
+      initUhash();
+      subUser(db.collection('programs').onSnapshot(x => { S.programs = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'revenue') render(); }, () => {}));
+      subUser(db.collection('research').onSnapshot(x => { S.research = x.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => b.at - a.at); if (['autopilot','catalog'].includes(S.tab)) render(); }, () => {}));
+      if (!ADMIN_STATE.authenticated) subUser(db.doc('xfb/' + S.uid).onSnapshot(x => { S.xfb = x.exists ? [{id:S.uid, ...x.data()}] : []; }, () => {}));
+      subUser(db.doc('peers/' + S.uid).onSnapshot(x => { S.peerMine = x.exists ? x.data() : null; if (S.tab === 'xlearn') render(); }, () => {}));
+      subUser(progRef('_xling').onSnapshot(x => { if (x.exists) { S.xlme = x.data(); if (S.tab === 'xlearn') render(); } }, () => {}));
+      subUser(db.doc('pm/' + S.uid).onSnapshot(x => { S.pmMine = x.exists ? x.data() : null; }, () => {}));
+      subUser(db.doc('pmfb/' + S.uid).onSnapshot(x => { S.pmFbMine = x.exists ? x.data() : null; if (S.cid) render(); }, () => {}));
+      subUser(db.doc('cbe/' + S.uid).onSnapshot(x => { S.cbeMine = x.exists ? x.data() : null; if (S.tab === 'mycomp') render(); }, () => {}));
+      subUser(db.doc('mastery/' + S.uid).onSnapshot(x => { S.masteryMine = x.exists ? x.data() : null; if (S.tab === 'mycomp') render(); }, () => {}));
+      db.doc('stats/' + S.uid).get().then(s => { if (s.exists && s.data()?.courses) S.stats = JSON.parse(JSON.stringify(s.data())); statsReady = true; pushStats(); }).catch(() => {});
+      loadQ();
+      subUser(db.collection('data/users/' + S.uid).onSnapshot(snap => {
+        S.prog = Object.fromEntries(snap.docs.filter(d => !d.id.startsWith('_')).map(d => [d.id, d.data()]));
+        const w = snap.docs.find(d => d.id === '_wb'); S.wb = w ? JSON.parse(JSON.stringify(w.data())) : S.wb;
+        const rf = snap.docs.find(d => d.id === '_refs'); S.refs = rf ? JSON.parse(JSON.stringify(rf.data())) : S.refs;
+        for (const [cid, data] of Object.entries(Q)) S.prog[cid] = data;
+        render();
+      }, () => {}));
+      if (navigator.onLine) flush();
+    }
+  };
+
+  const startAdminSubscriptions = () => {
+    stopSubs(adminUnsubs);
+    if (!ADMIN_STATE.authenticated) return;
+    subAdmin(db.collection('claims').onSnapshot(x => { S.claims = x.docs.map(d => ({id:d.id, ...d.data()})); render(); }, () => {}));
+    subAdmin(db.collection('creds').onSnapshot(x => { S.revoked = Object.fromEntries(x.docs.filter(d => d.data().revoked).map(d => [d.id, true])); if (S.tab === 'creds') render(); }, () => {}));
+    subAdmin(db.collection('support').onSnapshot(x => { S.inbox = x.docs.map(d => ({id:d.id, ...d.data()})); render(); }, () => {}));
+    subAdmin(db.collection('feedback').onSnapshot(x => { S.fbAll = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'analytics') render(); }, () => {}));
+    subAdmin(db.collection('logs').onSnapshot(x => { S.logs = x.docs.map(d => d.data()).sort((a,b) => b.at - a.at); if (['studio','admin'].includes(S.tab)) render(); }, () => {}));
+    subAdmin(db.collection('clicks').onSnapshot(x => { S.allClk = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'revenue') render(); }, () => {}));
+    subAdmin(db.collection('regs').onSnapshot(x => { S.allRegs = x.docs.map(d => ({...d.data(), id:d.id})); render(); }, () => {}));
+    subAdmin(db.collection('payclaims').onSnapshot(x => { S.allPay = x.docs.map(d => ({id:d.id, ...d.data()})); render(); }, () => {}));
+    subAdmin(db.collection('conversions').onSnapshot(x => { S.conversions = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'revenue') render(); }, () => {}));
+    subAdmin(db.collection('asks').onSnapshot(x => { S.asks = Object.fromEntries(x.docs.map(d => [d.id, d.data()])); render(); }, () => {}));
+    subAdmin(db.collection('tmem').onSnapshot(x => { S.tmem = Object.fromEntries(x.docs.map(d => [d.id, d.data()])); }, () => {}));
+    subAdmin(db.collection('xfb').onSnapshot(x => { S.xfb = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'langs') render(); }, () => {}));
+    subAdmin(db.collection('pm').onSnapshot(x => { S.pmAll = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'pm') render(); }, () => {}));
+    subAdmin(db.collection('pmfb').onSnapshot(x => { S.pmFbAll = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'pm') render(); }, () => {}));
+    subAdmin(db.collection('svisits').onSnapshot(x => { S.svisits = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'revenue') render(); }, () => {}));
+    subAdmin(db.collection('vlib').onSnapshot(x => { S.vlib = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'vroom') render(); }, () => {}));
+    subAdmin(db.collection('cbe').onSnapshot(x => { S.cbeAll = x.docs.map(d => ({id:d.id, ...d.data()})); cbeR(); }, () => {}));
+    subAdmin(db.collection('mastery').onSnapshot(x => { S.masteryAll = x.docs.map(d => ({id:d.id, ...d.data()})); cbeR(); }, () => {}));
+    subAdmin(db.collection('jobs').onSnapshot(x => { S.jobs = x.docs.map(d => ({id:d.id, ...d.data()})); S.jobsLoaded = true; if (S.tab === 'aistudio') render(); maybeAutoRun(); }, () => {}));
+    subAdmin(db.doc('config/ai').onSnapshot(x => { S.aicfg = x.exists ? x.data() : {}; if (S.tab === 'aistudio') render(); maybeAutoRun(); }, () => {}));
+    subAdmin(db.collection('oer').onSnapshot(x => { S.oerItems = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'aistudio') render(); }, () => {}));
+    subAdmin(db.collection('designs').onSnapshot(x => { S.designs = x.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => b.at - a.at); if (['design','vdesign','social'].includes(S.tab)) render(); }, () => {}));
+    subAdmin(db.collection('books').onSnapshot(x => { S.books = x.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => (b.updatedAt||0) - (a.updatedAt||0)); if (S.tab === 'books') render(); }, () => {}));
+    for (const k of ['proposals','scenarios','improve']) subAdmin(db.collection(k).onSnapshot(x => { S[k] = x.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => (b.demand||0) - (a.demand||0) || b.at - a.at); render(); }, () => {}));
+    subAdmin(db.collection('stats').onSnapshot(snap => { S.all = snap.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'analytics') render(); }, () => {}));
+    subAdmin(db.doc('config/roles').onSnapshot(x => { S.rolescfg = x.exists ? x.data() : null; render(); }, () => {}));
+  };
+
+  window.__llvaEnterAdmin = async () => {
+    ADMIN_STATE.authenticated = true;
+    ADMIN_STATE.lastActivity = Date.now();
+    await startUserSubscriptions();
+    subscribeCoursesAndAssets();
+    startAdminSubscriptions();
+    S.cid = null;
+    S.tab = 'admin';
+    render();
+  };
+
+  window.__llvaExitAdmin = async (msg) => {
+    stopSubs(adminUnsubs);
+    ADMIN_STATE.authenticated = false;
+    ADMIN_STATE.error = '';
+    if (adminCap) await adminCap.logout().catch(() => {});
+    S.claims = []; S.revoked = {}; S.inbox = []; S.fbAll = []; S.logs = [];
+    S.allClk = []; S.allRegs = []; S.allPay = []; S.conversions = [];
+    S.asks = {}; S.tmem = {}; S.xfb = []; S.pmAll = []; S.pmFbAll = [];
+    S.svisits = []; S.vlib = []; S.cbeAll = []; S.masteryAll = [];
+    S.jobs = []; S.aicfg = null; S.oerItems = []; S.designs = []; S.books = [];
+    S.proposals = []; S.scenarios = []; S.improve = []; S.all = []; S.rolescfg = null;
+    await startUserSubscriptions();
+    subscribeCoursesAndAssets();
+    if (!LEARNER_TABS.has(S.tab)) S.tab = 'catalog';
+    S.cid = null;
+    if (msg) toast(msg);
+    else toast('Signed out of Admin Control.');
+    render();
+  };
+
+  window.addEventListener('llva-open-admin-login', () => {
+    S.cid = null;
+    S.verifyId = null;
+    S.tab = 'admin';
+    render();
+  });
+  window.addEventListener('llva-admin-logout', () => {
+    if (typeof window.__llvaExitAdmin === 'function') void window.__llvaExitAdmin();
+  });
+  window.addEventListener('llva-role-switched', () => {
+    void startUserSubscriptions().then(() => render());
+  });
+  window.addEventListener('llva-auth-changed', ev => {
+    const st = adminCap?.getState?.();
+    if (ev?.detail?.isOwner || st?.authenticated) {
+      ADMIN_STATE.authenticated = true;
+      ADMIN_STATE.lastActivity = Date.now();
+      void startUserSubscriptions().then(() => {
+        subscribeCoursesAndAssets();
+        startAdminSubscriptions();
+        render();
+      });
+    } else {
+      ADMIN_STATE.authenticated = !!(st?.authenticated);
+      if (!ADMIN_STATE.authenticated) stopSubs(adminUnsubs);
+      void startUserSubscriptions().then(() => {
+        subscribeCoursesAndAssets();
+        render();
+      });
+    }
+  });
+
+  // Public & learner-safe shared config snapshots
+  subscribeCoursesAndAssets();
   db.doc('config/issuer').onSnapshot(x => { S.issuer = x.exists ? x.data() : null; if (S.tab === 'creds') render(); }, () => {});
   db.collection('shares').onSnapshot(x => { S.shares = x.docs.map(d => d.data()).sort((a,b) => b.at - a.at); if (['reports','learning'].includes(S.tab)) render(); }, () => {});
-  if (S.uid) db.doc('claims/' + S.uid).onSnapshot(x => { S.myClaims = x.exists ? x.data() : null; if (S.tab === 'learning') render(); }, () => {});
-  if (S.isStaff) { db.collection('claims').onSnapshot(x => { S.claims = x.docs.map(d => ({id:d.id, ...d.data()})); render(); }, () => {});
-    db.collection('creds').onSnapshot(x => { S.revoked = Object.fromEntries(x.docs.filter(d => d.data().revoked).map(d => [d.id, true])); if (S.tab === 'creds') render(); }, () => {}); }
   db.doc('config/checklist').onSnapshot(x => { S.checks = x.exists ? {...(x.data().done||{})} : {}; if (S.tab === 'tools') render(); }, () => {});
   db.doc('config/approval').onSnapshot(s => { const n = s.exists ? Number(s.data().levels) : 1; S.levels = Number.isInteger(n) && n >= 0 && n <= 5 ? n : 1; render(); }, () => {});
   db.collection('talk').onSnapshot(snap => { S.talk = snap.docs.flatMap(d => (d.data().posts||[]).map(x => ({...x, by:d.id}))); if (S.cid) render(); }, () => {});
-  if (S.uid) { db.doc('support/' + S.uid).onSnapshot(x => { S.sup = x.exists ? x.data() : null; if (S.tab === 'learning') render(); }, () => {});
-    db.doc('feedback/' + S.uid).onSnapshot(x => { S.fb = x.exists ? x.data() : null; if (S.cid) render(); }, () => {}); }
-  if (S.isStaff) { db.collection('support').onSnapshot(x => { S.inbox = x.docs.map(d => ({id:d.id, ...d.data()})); render(); }, () => {});
-    db.collection('feedback').onSnapshot(x => { S.fbAll = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'analytics') render(); }, () => {});
-    db.collection('logs').onSnapshot(x => { S.logs = x.docs.map(d => d.data()).sort((a,b) => b.at - a.at); if (S.tab === 'studio') render(); }, () => {}); }
-  if (S.uid) db.collection('research').onSnapshot(x => { S.research = x.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => b.at - a.at); if (['autopilot','catalog'].includes(S.tab)) render(); }, () => {});
   db.doc('config/reg').onSnapshot(x => { S.regCfg = x.exists ? JSON.parse(JSON.stringify(x.data())) : null; syncStaff(); render(); }, () => {});
   db.doc('config/monet').onSnapshot(x => { S.monCfg = x.exists ? JSON.parse(JSON.stringify(x.data())) : null; render(); }, () => {});
-  if (S.uid) { db.collection('offers').onSnapshot(x => { S.offers = x.docs.map(d => ({id:d.id, ...d.data()})); render(); }, () => {});
-    db.doc('clicks/' + S.uid).get().then(x => { if (x.exists) S.clk = JSON.parse(JSON.stringify(x.data())); clkReady = true; pushClk(); }).catch(() => { clkReady = true; });
-    db.doc('regs/' + S.uid).onSnapshot(x => { S.myReg = x.exists ? x.data() : null; syncStaff(); render(); }, () => {});
-    db.doc('payclaims/' + S.uid).onSnapshot(x => { S.payclaims = x.exists ? (x.data().items||[]) : []; if (S.cid) render(); }, () => {});
-    db.doc('grants/' + S.uid).onSnapshot(x => { S.grant = x.exists ? x.data() : null; syncStaff(); render(); }, () => {}); }
-  if (S.uid) { initUhash(); db.collection('programs').onSnapshot(x => { S.programs = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'revenue') render(); }, () => {}); }
-  if (S.isStaff) { db.collection('clicks').onSnapshot(x => { S.allClk = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'revenue') render(); }, () => {});
-    db.collection('regs').onSnapshot(x => { S.allRegs = x.docs.map(d => ({...d.data(), id:d.id})); render(); }, () => {});
-    db.collection('payclaims').onSnapshot(x => { S.allPay = x.docs.map(d => ({id:d.id, ...d.data()})); render(); }, () => {});
-    db.collection('conversions').onSnapshot(x => { S.conversions = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'revenue') render(); }, () => {}); }
   db.doc('config/prefs').onSnapshot(x => { S.prefs = x.exists ? JSON.parse(JSON.stringify(x.data())) : {}; const tg = $('tagline'); if (tg) tg.textContent = S.prefs.tagline || 'Learning for life — with mentors, AI and you'; render(); }, () => {});
-  if (S.isStaff) db.collection('asks').onSnapshot(x => { S.asks = Object.fromEntries(x.docs.map(d => [d.id, d.data()])); render(); }, () => {});
-  const cbeR = () => { if (['mycomp','comps'].includes(S.tab) && !document.activeElement?.closest?.('textarea,input,select')) render(); };
   db.doc('config/learning').onSnapshot(x => { S.lrncfg = x.exists ? x.data() : null; if (S.cid || S.tab === 'teach') render(); }, () => {});
   db.collection('slinks').onSnapshot(x => { S.slinks = x.docs.map(d => ({id:d.id, ...d.data()})); render(); }, () => {});
   db.collection('xlv').onSnapshot(x => { S.xlv = x.docs.map(d => ({id:d.id, ...d.data()})); render(); }, () => {});
   db.doc('config/langs').onSnapshot(x => { S.langcfg = x.exists ? x.data() : {}; render(); }, () => {});
   db.doc('config/departments').onSnapshot(x => { S.depts = x.exists ? x.data() : null; render(); }, () => {});
   db.doc('config/glossary').onSnapshot(x => { S.glossary = x.exists ? x.data() : {}; if (S.tab === 'langs') render(); }, () => {});
-  if (S.isStaff) { db.collection('tmem').onSnapshot(x => { S.tmem = Object.fromEntries(x.docs.map(d => [d.id, d.data()])); }, () => {}); db.collection('xfb').onSnapshot(x => { S.xfb = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'langs') render(); }, () => {}); }
-  else if (S.uid) db.doc('xfb/' + S.uid).onSnapshot(x => { S.xfb = x.exists ? [{id:S.uid, ...x.data()}] : []; }, () => {});
   db.collection('resources').onSnapshot(x => { S.resources = x.docs.map(d => ({id:d.id, ...d.data()})); render(); }, () => {});
   db.doc('config/airoute').onSnapshot(x => { S.aiRoute = x.exists ? x.data() : {}; }, () => {});
   db.doc('config/toolreg').onSnapshot(x => { S.toolreg = x.exists ? x.data() : {}; if (S.tab === 'factory') render(); }, () => {});
   db.doc('config/social').onSnapshot(x => { S.socialcfg = x.exists ? x.data() : null; }, () => {});
   db.doc('config/xling').onSnapshot(x => { S.xlcfg = x.exists ? x.data() : null; if (['xling','xlearn'].includes(S.tab)) render(); }, () => {});
-  if (S.uid) { db.doc('peers/' + S.uid).onSnapshot(x => { S.peerMine = x.exists ? x.data() : null; if (S.tab === 'xlearn') render(); }, () => {}); progRef('_xling').onSnapshot(x => { if (x.exists) { S.xlme = x.data(); if (S.tab === 'xlearn') render(); } }, () => {}); }
-  if (S.uid) { db.doc('pm/' + S.uid).onSnapshot(x => { S.pmMine = x.exists ? x.data() : null; }, () => {}); db.doc('pmfb/' + S.uid).onSnapshot(x => { S.pmFbMine = x.exists ? x.data() : null; if (S.cid) render(); }, () => {}); }
-  if (S.isStaff) { db.collection('pm').onSnapshot(x => { S.pmAll = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'pm') render(); }, () => {}); db.collection('pmfb').onSnapshot(x => { S.pmFbAll = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'pm') render(); }, () => {}); }
   db.doc('config/engine').onSnapshot(x => { S.engcfg = x.exists ? x.data() : null; if (S.tab === 'engine') render(); }, () => {});
-  if (S.isStaff) db.collection('svisits').onSnapshot(x => { S.svisits = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'revenue') render(); }, () => {});
-  if (S.isStaff) db.collection('vlib').onSnapshot(x => { S.vlib = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'vroom') render(); }, () => {});
   db.doc('config/founder').onSnapshot(x => { S.founder = x.exists ? x.data() : null; render(); }, () => {});
+  db.doc('config/academy').onSnapshot(x => { S.acad = x.exists ? x.data() : null; applyAcadDom(); render(); }, () => {});
+  db.doc('config/features').onSnapshot(x => { S.featurescfg = x.exists ? x.data() : null; render(); }, () => {});
   db.doc('config/pay').onSnapshot(x => { S.paycfg = x.exists ? x.data() : null; render(); }, () => {});
-  db.doc('config/roles').onSnapshot(x => { S.rolescfg = x.exists ? x.data() : null; render(); }, () => {});
   db.doc('config/cert').onSnapshot(x => { S.certcfg = x.exists ? x.data() : null; if (S.tab === 'teach') render(); }, () => {});
   db.doc('config/assistant').onSnapshot(x => { S.astcfg = x.exists ? x.data() : null; if (S.cid || S.tab === 'teach') render(); }, () => {});
   db.collection('comps').onSnapshot(x => { S.comps = x.docs.map(d => ({id:d.id, ...d.data()})); cbeR(); }, () => {});
-  if (S.uid) { db.doc('cbe/' + S.uid).onSnapshot(x => { S.cbeMine = x.exists ? x.data() : null; if (S.tab === 'mycomp') render(); }, () => {});
-    db.doc('mastery/' + S.uid).onSnapshot(x => { S.masteryMine = x.exists ? x.data() : null; if (S.tab === 'mycomp') render(); }, () => {}); }
-  if (S.isStaff) { db.collection('cbe').onSnapshot(x => { S.cbeAll = x.docs.map(d => ({id:d.id, ...d.data()})); cbeR(); }, () => {});
-    db.collection('mastery').onSnapshot(x => { S.masteryAll = x.docs.map(d => ({id:d.id, ...d.data()})); cbeR(); }, () => {}); }
-  db.collection('assets').onSnapshot(x => { S.assets = x.docs.map(d => ({id:d.id, ...d.data()})); if (['aistudio','learning'].includes(S.tab) || S.cid) render(); }, () => {});
-  if (S.isStaff) { db.collection('jobs').onSnapshot(x => { S.jobs = x.docs.map(d => ({id:d.id, ...d.data()})); S.jobsLoaded = true; if (S.tab === 'aistudio') render(); maybeAutoRun(); }, () => {});
-    db.doc('config/ai').onSnapshot(x => { S.aicfg = x.exists ? x.data() : {}; if (S.tab === 'aistudio') render(); maybeAutoRun(); }, () => {});
-    db.collection('oer').onSnapshot(x => { S.oerItems = x.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'aistudio') render(); }, () => {}); }
-  if (S.isStaff) db.collection('designs').onSnapshot(x => { S.designs = x.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => b.at - a.at); if (['design','vdesign','social'].includes(S.tab)) render(); }, () => {});
-  if (S.isStaff) db.collection('books').onSnapshot(x => { S.books = x.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => (b.updatedAt||0) - (a.updatedAt||0)); if (S.tab === 'books') render(); }, () => {});
-  if (S.isStaff) for (const k of ['proposals','scenarios','improve']) db.collection(k).onSnapshot(x => { S[k] = x.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => (b.demand||0) - (a.demand||0) || b.at - a.at); render(); }, () => {});
-  if (S.isStaff) db.collection('stats').onSnapshot(snap => { S.all = snap.docs.map(d => ({id:d.id, ...d.data()})); if (S.tab === 'analytics') render(); }, () => {});
-  if (S.uid) {
-    db.doc('stats/' + S.uid).get().then(s => { if (s.exists && s.data()?.courses) S.stats = JSON.parse(JSON.stringify(s.data())); statsReady = true; pushStats(); }).catch(() => {});
-    loadQ();
-    db.collection('data/users/' + S.uid).onSnapshot(snap => {
-      S.prog = Object.fromEntries(snap.docs.filter(d => !d.id.startsWith('_')).map(d => [d.id, d.data()]));
-      const w = snap.docs.find(d => d.id === '_wb'); S.wb = w ? JSON.parse(JSON.stringify(w.data())) : S.wb;
-      const rf = snap.docs.find(d => d.id === '_refs'); S.refs = rf ? JSON.parse(JSON.stringify(rf.data())) : S.refs;
-      for (const [cid, data] of Object.entries(Q)) S.prog[cid] = data;
-      render();
-    }, () => {});
-    if (navigator.onLine) flush();
-  }
-  paintSync();
-  LOCK.boot = false; render();
+
+  await startUserSubscriptions();
+  if (ADMIN_STATE.authenticated) startAdminSubscriptions();
+
+  render(); paintSync(); route();
+  ADMIN_STATE.boot = false; render();
 })();
 
 /* ===================== Book to Audio Book & Video Book Studio ===================== */
@@ -9634,7 +12663,7 @@ async function renderBookVideoChapter(idx, keepBusy){
   cv.width = W; cv.height = H;
   cv.style.cssText = 'width:100%;max-width:560px;border-radius:10px;background:#000;display:block;border:1px solid #334155';
   const ctx = cv.getContext('2d');
-  const crest = await vsImage('brand/crest.jpg').catch(() => null);
+  const crest = await vsImage('/brand/crest.jpg').catch(() => null);
   const coverImg = b.coverUrl ? await vsImage(b.coverUrl).catch(() => null) : null;
 
   const scenes = (ch.scenes && ch.scenes.length) ? ch.scenes : bkScenesFromText(ch.title, ch.narration || ch.summary, ch.keyTakeaways);
@@ -9936,6 +12965,7 @@ async function bkPublishCourse(submit){
   if (ex && statusOf(ex) === 'published') { status = 'published'; approvals = ex.approvals || []; }
   else if (submit) { if (needApproval === 0) { status = 'published'; approvals = [{ by: S.uid, at: Date.now(), auto: true }]; } else status = 'pending'; }
   const doc = {
+    id: draft.id,
     ...clean,
     status,
     approvals,

@@ -1,4 +1,27 @@
-export type RoleId = 'owner' | 'instructor' | 'learner' | 'applicant';
+import {
+  auth,
+  db,
+  onAuthStateChanged,
+  signInWithGoogle,
+  signOutGoogle,
+  isCloudOwnerUser,
+  doc,
+  collection,
+  getDoc,
+  getDocs,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  onSnapshot,
+  query,
+  where,
+  limit,
+  OperationType,
+  handleFirestoreError,
+  type User,
+} from '../firebase';
+
+export type RoleId = 'learner' | 'applicant' | 'instructor';
 
 interface RoleProfile {
   id: string;
@@ -10,22 +33,6 @@ interface RoleProfile {
 }
 
 const ROLE_PROFILES: Record<RoleId, RoleProfile> = {
-  owner: {
-    id: 'owner-1',
-    name: 'Academy Owner',
-    email: 'owner@llva.edu',
-    canEdit: true,
-    isOwner: true,
-    label: 'Admin / Owner (Full Control)',
-  },
-  instructor: {
-    id: 'instructor-1',
-    name: 'Dr. Selamawit Tadesse',
-    email: 'selam@llva.edu',
-    canEdit: true,
-    isOwner: false,
-    label: 'Instructor (Approved)',
-  },
   learner: {
     id: 'learner-1',
     name: 'Dawit Bekele',
@@ -42,18 +49,97 @@ const ROLE_PROFILES: Record<RoleId, RoleProfile> = {
     isOwner: false,
     label: 'New Applicant (Register Learner / Instructor)',
   },
+  instructor: {
+    id: 'instructor-1',
+    name: 'Dr. Selamawit Tadesse',
+    email: 'selam@llva.edu',
+    canEdit: false,
+    isOwner: false,
+    label: 'Instructor (Approved Registration)',
+  },
 };
+
+export interface AdminStatus {
+  authenticated: boolean;
+  needsSetup: boolean;
+  envManaged: boolean;
+  autoLockMin: number;
+  email?: string;
+  expiresAt?: number;
+  cloudOwner?: boolean;
+}
+
+// Held strictly in JS memory (never localStorage / sessionStorage)
+let adminToken: string | null = null;
+let cloudUser: User | null = null;
+let cloudIdToken: string | null = null;
+let authReady = false;
+
+let adminStatusState: AdminStatus = {
+  authenticated: false,
+  needsSetup: false,
+  envManaged: false,
+  autoLockMin: 30,
+};
+const adminSessionListeners = new Set<(status: AdminStatus) => void>();
+
+function isCloudOwner(): boolean {
+  return isCloudOwnerUser(cloudUser);
+}
+
+function isAdminAuthenticated(): boolean {
+  return Boolean((adminToken && adminStatusState.authenticated) || isCloudOwner());
+}
+
+function notifyAdminListeners(): void {
+  renderWhoControls();
+  for (const cb of adminSessionListeners) {
+    try {
+      cb({
+        ...adminStatusState,
+        authenticated: isAdminAuthenticated(),
+        cloudOwner: isCloudOwner(),
+        email: cloudUser?.email || adminStatusState.email,
+      });
+    } catch {
+      // ignore listener errors
+    }
+  }
+}
+
+onAuthStateChanged(auth, async (user) => {
+  cloudUser = user;
+  authReady = true;
+  if (user) {
+    try {
+      cloudIdToken = await user.getIdToken();
+    } catch {
+      cloudIdToken = null;
+    }
+  } else {
+    cloudIdToken = null;
+  }
+
+  adminStatusState = {
+    ...adminStatusState,
+    authenticated: Boolean(adminToken || isCloudOwner()),
+    cloudOwner: isCloudOwner(),
+    email: user?.email || adminStatusState.email,
+  };
+  notifyAdminListeners();
+  window.dispatchEvent(new CustomEvent('llva-auth-changed', { detail: { uid: user?.uid || null, isOwner: isCloudOwner() } }));
+});
 
 export function getActiveRole(): RoleId {
   try {
     const saved = localStorage.getItem('llva-role');
-    if (saved === 'owner' || saved === 'instructor' || saved === 'learner' || saved === 'applicant') {
+    if (saved === 'learner' || saved === 'applicant' || saved === 'instructor') {
       return saved;
     }
   } catch {
     // ignore storage errors
   }
-  return 'owner';
+  return 'learner';
 }
 
 export function setActiveRole(role: RoleId): void {
@@ -65,7 +151,22 @@ export function setActiveRole(role: RoleId): void {
 }
 
 function actorHeaders(extra: Record<string, string> = {}): Record<string, string> {
-  return { 'X-LLVA-Actor': ROLE_PROFILES[getActiveRole()].id, ...extra };
+  if (adminToken) {
+    return {
+      Authorization: `Bearer ${adminToken}`,
+      ...extra,
+    };
+  }
+  if (cloudIdToken) {
+    return {
+      Authorization: `Bearer fb:${cloudIdToken}`,
+      ...extra,
+    };
+  }
+  return {
+    'X-LLVA-Actor': ROLE_PROFILES[getActiveRole()].id,
+    ...extra,
+  };
 }
 
 type SnapshotListener = {
@@ -118,11 +219,91 @@ function ensureDbEventStream(): void {
   }
 }
 
+const VALID_ID_RX = /^[a-zA-Z0-9_-]+$/;
+
+function isValidFsPath(cleanPath: string): boolean {
+  const segs = cleanPath.split('/').filter(Boolean);
+  return segs.length > 0 && segs.every((s) => VALID_ID_RX.test(s));
+}
+
+function canUseFirestoreForDoc(cleanPath: string, writeMode: boolean): boolean {
+  if (!authReady || !cloudUser || !isValidFsPath(cleanPath)) return false;
+  const segs = cleanPath.split('/');
+  if (segs.length % 2 !== 0) return false;
+  if (isCloudOwner()) return true;
+
+  // For signed-in non-owner Google users: enforce client-side alignment with firestore.rules
+  const [col, id] = segs;
+  const uid = cloudUser.uid;
+  if (!writeMode) {
+    if (col === 'config' && id !== 'roles' && id !== 'ai' && id !== 'snapshots') return true;
+    if (col === 'courses' || col === 'assets' || col === 'slinks' || col === 'comps' || col === 'resources') return true;
+    if (col === 'data' && segs[1] === 'users' && segs[2] === uid) return true;
+    if (['regs', 'payclaims', 'grants', 'notifications', 'claims', 'support', 'feedback', 'clicks', 'stats', 'peers', 'pm', 'pmfb', 'cbe', 'mastery', 'xfb', 'talk'].includes(col) && id === uid) {
+      return true;
+    }
+    return false;
+  }
+
+  // Write paths allowed for verified non-owner learners in firestore.rules
+  if (!cloudUser.emailVerified) return false;
+  if (col === 'data' && segs[1] === 'users' && segs[2] === uid) return true;
+  if (['regs', 'payclaims', 'claims', 'support', 'feedback', 'clicks', 'stats', 'peers', 'pm', 'cbe', 'xfb', 'talk'].includes(col) && id === uid) {
+    return true;
+  }
+  return false;
+}
+
+function canUseFirestoreForCol(cleanPath: string): boolean {
+  if (!authReady || !cloudUser) return false;
+  const segs = cleanPath.split('/').filter(Boolean);
+  if (segs.length % 2 !== 1) return false;
+  if (isCloudOwner()) return true;
+  if (['courses', 'assets', 'slinks', 'comps', 'resources', 'talk', 'offers', 'programs'].includes(cleanPath)) {
+    return true;
+  }
+  if (cleanPath === `data/users/${cloudUser.uid}`) return true;
+  if ((cleanPath === 'regs' || cleanPath === 'payclaims')) return true;
+  return false;
+}
+
+function buildFirestoreCollectionQuery(cleanPath: string) {
+  const segs = cleanPath.split('/').filter(Boolean);
+  const colRef = collection(db, segs[0], ...segs.slice(1));
+  if (isCloudOwner()) {
+    return query(colRef, limit(200));
+  }
+  if (cleanPath === 'courses' || cleanPath === 'assets') {
+    return query(colRef, where('status', '==', 'published'), limit(200));
+  }
+  if (cleanPath === 'regs' || cleanPath === 'payclaims') {
+    return query(colRef, where('uid', '==', cloudUser?.uid || ''), limit(20));
+  }
+  return query(colRef, limit(200));
+}
+
 function makeDocRef(docPath: string) {
   const cleanPath = docPath.replace(/^\/+|\/+$/g, '');
   const id = cleanPath.split('/').pop() || cleanPath;
+  const segs = cleanPath.split('/').filter(Boolean);
 
   const fetchDoc = async () => {
+    if (canUseFirestoreForDoc(cleanPath, false) && segs.length >= 2) {
+      try {
+        const ref = doc(db, segs[0], ...segs.slice(1));
+        const fsSnap = await getDoc(ref);
+        if (fsSnap.exists()) {
+          return {
+            exists: true,
+            id: fsSnap.id,
+            data: () => fsSnap.data(),
+          };
+        }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.GET, cleanPath);
+      }
+    }
+
     const resp = await fetch(`/api/db/doc?path=${encodeURIComponent(cleanPath)}`, {
       headers: actorHeaders(),
     });
@@ -148,7 +329,19 @@ function makeDocRef(docPath: string) {
         body: JSON.stringify({ path: cleanPath, data }),
       });
       if (!resp.ok) {
-        throw Object.assign(new Error('Database write failed'), { code: 'unavailable' });
+        const body = (await resp.json().catch(() => ({}))) as { error?: string };
+        const code = resp.status === 400 ? 'invalid_argument' : resp.status === 401 || resp.status === 403 ? 'permission_denied' : 'unavailable';
+        throw Object.assign(new Error(body.error || 'Database write failed'), { code });
+      }
+      if (canUseFirestoreForDoc(cleanPath, true) && segs.length >= 2) {
+        try {
+          const ref = doc(db, segs[0], ...segs.slice(1));
+          const rawObj = (data && typeof data === 'object' ? data : { value: data }) as Record<string, unknown>;
+          const obj = segs[0] === 'courses' && !rawObj.id ? { ...rawObj, id } : rawObj;
+          await setDoc(ref, obj);
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, cleanPath);
+        }
       }
       notifyListeners(cleanPath);
     },
@@ -159,7 +352,17 @@ function makeDocRef(docPath: string) {
         body: JSON.stringify({ path: cleanPath, patch }),
       });
       if (!resp.ok) {
-        throw Object.assign(new Error('Database update failed'), { code: 'unavailable' });
+        const body = (await resp.json().catch(() => ({}))) as { error?: string };
+        const code = resp.status === 400 ? 'invalid_argument' : resp.status === 401 || resp.status === 403 ? 'permission_denied' : 'unavailable';
+        throw Object.assign(new Error(body.error || 'Database update failed'), { code });
+      }
+      if (canUseFirestoreForDoc(cleanPath, true) && segs.length >= 2) {
+        try {
+          const ref = doc(db, segs[0], ...segs.slice(1));
+          await setDoc(ref, patch, { merge: true }).catch(async () => updateDoc(ref, patch));
+        } catch (error) {
+          handleFirestoreError(error, OperationType.UPDATE, cleanPath);
+        }
       }
       notifyListeners(cleanPath);
     },
@@ -169,7 +372,17 @@ function makeDocRef(docPath: string) {
         headers: actorHeaders(),
       });
       if (!resp.ok) {
-        throw Object.assign(new Error('Database delete failed'), { code: 'unavailable' });
+        const body = (await resp.json().catch(() => ({}))) as { error?: string };
+        const code = resp.status === 400 ? 'invalid_argument' : resp.status === 401 || resp.status === 403 ? 'permission_denied' : 'unavailable';
+        throw Object.assign(new Error(body.error || 'Database delete failed'), { code });
+      }
+      if (canUseFirestoreForDoc(cleanPath, true) && segs.length >= 2) {
+        try {
+          const ref = doc(db, segs[0], ...segs.slice(1));
+          await deleteDoc(ref);
+        } catch (error) {
+          handleFirestoreError(error, OperationType.DELETE, cleanPath);
+        }
       }
       notifyListeners(cleanPath);
     },
@@ -179,6 +392,8 @@ function makeDocRef(docPath: string) {
     ) {
       ensureDbEventStream();
       let active = true;
+      let fsUnsub: (() => void) | null = null;
+
       const refresh = async () => {
         if (!active) return;
         try {
@@ -188,12 +403,36 @@ function makeDocRef(docPath: string) {
           if (active && onError) onError(err);
         }
       };
+
       const listener: SnapshotListener = { kind: 'doc', path: cleanPath, refresh };
       listeners.add(listener);
       void refresh();
+
+      if (canUseFirestoreForDoc(cleanPath, false) && segs.length >= 2) {
+        const ref = doc(db, segs[0], ...segs.slice(1));
+        fsUnsub = onSnapshot(
+          ref,
+          (snap) => {
+            if (!active) return;
+            if (snap.exists()) {
+              onNext({
+                exists: true,
+                id: snap.id,
+                data: () => snap.data(),
+              });
+            }
+          },
+          (error) => {
+            if (onError) onError(error);
+            handleFirestoreError(error, OperationType.GET, cleanPath);
+          }
+        );
+      }
+
       return () => {
         active = false;
         listeners.delete(listener);
+        if (fsUnsub) fsUnsub();
       };
     },
   };
@@ -210,10 +449,24 @@ function makeCollectionRef(colPath: string) {
       throw Object.assign(new Error('Database collection read failed'), { code: 'unavailable' });
     }
     const payload = (await resp.json()) as { docs: Array<{ id: string; data: unknown }> };
+    const map = new Map<string, unknown>((payload.docs || []).map((d) => [d.id, d.data]));
+
+    if (canUseFirestoreForCol(cleanPath)) {
+      try {
+        const q = buildFirestoreCollectionQuery(cleanPath);
+        const fsSnap = await getDocs(q);
+        for (const d of fsSnap.docs) {
+          map.set(d.id, d.data());
+        }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.LIST, cleanPath);
+      }
+    }
+
     return {
-      docs: (payload.docs || []).map((d) => ({
-        id: d.id,
-        data: () => d.data,
+      docs: Array.from(map.entries()).map(([docId, data]) => ({
+        id: docId,
+        data: () => data,
       })),
       metadata: { fromCache: false },
     };
@@ -233,23 +486,66 @@ function makeCollectionRef(colPath: string) {
     ) {
       ensureDbEventStream();
       let active = true;
+      let fsUnsub: (() => void) | null = null;
+      let latestServerDocs = new Map<string, unknown>();
+      let latestCloudDocs = new Map<string, unknown>();
+
+      const emitMerged = (fromCache = false) => {
+        if (!active) return;
+        const merged = new Map<string, unknown>(latestServerDocs);
+        for (const [k, v] of latestCloudDocs.entries()) {
+          merged.set(k, v);
+        }
+        onNext({
+          docs: Array.from(merged.entries()).map(([id, data]) => ({ id, data: () => data })),
+          metadata: { fromCache },
+        });
+      };
+
       const refresh = async () => {
         if (!active) return;
         try {
-          const snap = await fetchCollection();
-          if (active) onNext(snap);
+          const resp = await fetch(`/api/db/collection?path=${encodeURIComponent(cleanPath)}`, {
+            headers: actorHeaders(),
+          });
+          if (!resp.ok) {
+            throw Object.assign(new Error('Database collection read failed'), { code: 'unavailable' });
+          }
+          const payload = (await resp.json()) as { docs: Array<{ id: string; data: unknown }> };
+          latestServerDocs = new Map((payload.docs || []).map((d) => [d.id, d.data]));
+          emitMerged(false);
         } catch (err) {
           if (active && onError) onError(err);
         }
       };
+
       const listener: SnapshotListener = { kind: 'collection', path: cleanPath, refresh };
       listeners.add(listener);
       void refresh();
+
+      if (canUseFirestoreForCol(cleanPath)) {
+        const q = buildFirestoreCollectionQuery(cleanPath);
+        fsUnsub = onSnapshot(
+          q,
+          (snap) => {
+            if (!active) return;
+            latestCloudDocs = new Map(snap.docs.map((d) => [d.id, d.data()]));
+            emitMerged(snap.metadata.fromCache);
+          },
+          (error) => {
+            if (onError) onError(error);
+            handleFirestoreError(error, OperationType.LIST, cleanPath);
+          }
+        );
+      }
+
       return () => {
         active = false;
         listeners.delete(listener);
+        if (fsUnsub) fsUnsub();
       };
     },
+    get: fetchCollection,
   };
 }
 
@@ -260,31 +556,33 @@ const dbCap = {
 
 const userCap = {
   async id() {
-    return ROLE_PROFILES[getActiveRole()].id;
+    if (cloudUser) return cloudUser.uid;
+    return isAdminAuthenticated() ? 'owner-1' : ROLE_PROFILES[getActiveRole()].id;
   },
   async canEdit() {
-    const role = getActiveRole();
-    const prof = ROLE_PROFILES[role];
-    if (prof.isOwner) return true;
-    try {
-      const resp = await fetch(`/api/db/doc?path=${encodeURIComponent('grants/' + prof.id)}`, {
-        headers: actorHeaders(),
-      });
-      if (resp.ok) {
-        const payload = (await resp.json()) as { exists?: boolean; data?: { instructor?: boolean } };
-        if (payload.exists && payload.data && typeof payload.data.instructor === 'boolean') {
-          return payload.data.instructor;
-        }
-      }
-    } catch {
-      // fall back to static profile
-    }
-    return prof.canEdit;
+    return isAdminAuthenticated();
   },
   async isOwner() {
-    return ROLE_PROFILES[getActiveRole()].isOwner;
+    return isAdminAuthenticated();
   },
   async me() {
+    if (cloudUser) {
+      return {
+        id: cloudUser.uid,
+        name: cloudUser.displayName || (isCloudOwner() ? 'Mohammed Tura (Owner)' : 'Academy Member'),
+        email: cloudUser.email || '',
+        emailVerified: !!cloudUser.emailVerified,
+        role: isCloudOwner() ? 'owner' : 'learner',
+      };
+    }
+    if (isAdminAuthenticated()) {
+      return {
+        id: 'owner-1',
+        name: 'Academy Admin',
+        email: adminStatusState.email || 'mohammedscho2023@gmail.com',
+        role: 'owner',
+      };
+    }
     const p = ROLE_PROFILES[getActiveRole()];
     return { id: p.id, name: p.name, email: p.email, role: getActiveRole() };
   },
@@ -299,6 +597,207 @@ const userCap = {
     } catch {
       return {};
     }
+  },
+};
+
+const adminCap = {
+  getAuthHeaders(extra: Record<string, string> = {}): Record<string, string> {
+    return actorHeaders(extra);
+  },
+  getState(): AdminStatus {
+    return {
+      ...adminStatusState,
+      authenticated: isAdminAuthenticated(),
+      cloudOwner: isCloudOwner(),
+      email: cloudUser?.email || adminStatusState.email,
+    };
+  },
+  onChange(cb: (status: AdminStatus) => void): () => void {
+    adminSessionListeners.add(cb);
+    return () => adminSessionListeners.delete(cb);
+  },
+  async syncToCloud(): Promise<{ ok: boolean; synced: number; error?: string }> {
+    if (!cloudUser || !isCloudOwner()) {
+      return { ok: false, synced: 0, error: 'Sign in with Google as Owner (mohammedscho2023@gmail.com) first to sync to Cloud Firestore.' };
+    }
+    try {
+      let synced = 0;
+      const colResp = await fetch('/api/db/collection?path=courses', { headers: actorHeaders() });
+      if (colResp.ok) {
+        const { docs } = (await colResp.json()) as { docs: Array<{ id: string; data: Record<string, unknown> }> };
+        for (const item of (docs || []).slice(0, 20)) {
+          if (VALID_ID_RX.test(item.id)) {
+            await setDoc(doc(db, 'courses', item.id), { ...item.data, id: item.id, status: item.data.status || 'published' });
+            synced++;
+          }
+        }
+      }
+      for (const cfgId of ['academy', 'founder', 'cert', 'learning', 'pay', 'reg', 'social', 'departments', 'langs', 'features']) {
+        const cfgResp = await fetch(`/api/db/doc?path=${encodeURIComponent('config/' + cfgId)}`, { headers: actorHeaders() });
+        if (cfgResp.ok) {
+          const { exists, data } = (await cfgResp.json()) as { exists: boolean; data: Record<string, unknown> };
+          if (exists && data) {
+            await setDoc(doc(db, 'config', cfgId), data);
+            synced++;
+          }
+        }
+      }
+      return { ok: true, synced };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'courses+config');
+    }
+  },
+  async status(): Promise<AdminStatus> {
+    try {
+      const resp = await fetch('/api/admin/status', {
+        headers: actorHeaders(),
+      });
+      if (!resp.ok) {
+        adminToken = null;
+        adminStatusState = { ...adminStatusState, authenticated: isCloudOwner(), cloudOwner: isCloudOwner() };
+        notifyAdminListeners();
+        return this.getState();
+      }
+      const data = (await resp.json()) as AdminStatus;
+      if (!data.authenticated && !isCloudOwner()) {
+        adminToken = null;
+      }
+      adminStatusState = {
+        authenticated: Boolean((data.authenticated && adminToken) || isCloudOwner()),
+        needsSetup: Boolean(data.needsSetup),
+        envManaged: Boolean(data.envManaged),
+        autoLockMin: Number(data.autoLockMin) || 30,
+        email: cloudUser?.email || data.email,
+        expiresAt: data.expiresAt,
+        cloudOwner: isCloudOwner(),
+      };
+      notifyAdminListeners();
+      return this.getState();
+    } catch {
+      return this.getState();
+    }
+  },
+  async claim(password: string): Promise<{ ok: boolean; error?: string; status?: AdminStatus }> {
+    const resp = await fetch('/api/admin/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    });
+    const data = (await resp.json().catch(() => ({}))) as {
+      ok?: boolean;
+      error?: string;
+      token?: string;
+      email?: string;
+      autoLockMin?: number;
+      envManaged?: boolean;
+      expiresAt?: number;
+    };
+    if (!resp.ok || !data.token) {
+      return { ok: false, error: data.error || 'Could not configure admin login.' };
+    }
+    adminToken = data.token;
+    adminStatusState = {
+      authenticated: true,
+      needsSetup: false,
+      envManaged: Boolean(data.envManaged),
+      autoLockMin: Number(data.autoLockMin) || 30,
+      email: data.email,
+      expiresAt: data.expiresAt,
+      cloudOwner: isCloudOwner(),
+    };
+    notifyAdminListeners();
+    return { ok: true, status: this.getState() };
+  },
+  async login(password: string): Promise<{ ok: boolean; error?: string; statusCode?: number; status?: AdminStatus }> {
+    const resp = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    });
+    const data = (await resp.json().catch(() => ({}))) as {
+      ok?: boolean;
+      error?: string;
+      token?: string;
+      email?: string;
+      autoLockMin?: number;
+      envManaged?: boolean;
+      expiresAt?: number;
+      needsSetup?: boolean;
+    };
+    if (!resp.ok || !data.token) {
+      if (data.needsSetup) {
+        adminStatusState = { ...adminStatusState, needsSetup: true, authenticated: isCloudOwner() };
+        notifyAdminListeners();
+      }
+      return { ok: false, error: data.error || 'Admin login failed.', statusCode: resp.status };
+    }
+    adminToken = data.token;
+    adminStatusState = {
+      authenticated: true,
+      needsSetup: false,
+      envManaged: Boolean(data.envManaged),
+      autoLockMin: Number(data.autoLockMin) || 30,
+      email: data.email,
+      expiresAt: data.expiresAt,
+      cloudOwner: isCloudOwner(),
+    };
+    notifyAdminListeners();
+    return { ok: true, status: this.getState() };
+  },
+  async logout(): Promise<void> {
+    const tok = adminToken;
+    adminToken = null;
+    if (cloudUser) {
+      await signOutGoogle().catch(() => {});
+    }
+    adminStatusState = {
+      ...adminStatusState,
+      authenticated: false,
+      cloudOwner: false,
+      email: undefined,
+      expiresAt: undefined,
+    };
+    notifyAdminListeners();
+    if (tok) {
+      await fetch('/api/admin/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tok}` },
+      }).catch(() => {});
+    }
+  },
+  async changePassword(currentPassword: string, newPassword: string): Promise<{ ok: boolean; error?: string }> {
+    if (!adminToken && !isCloudOwner()) return { ok: false, error: 'Admin login required.' };
+    const resp = await fetch('/api/admin/change-password', {
+      method: 'POST',
+      headers: actorHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    const data = (await resp.json().catch(() => ({}))) as { ok?: boolean; error?: string; token?: string };
+    if (!resp.ok) {
+      return { ok: false, error: data.error || 'Could not update admin password.' };
+    }
+    if (data.token) {
+      adminToken = data.token;
+    }
+    return { ok: true };
+  },
+  async updateSettings(autoLockMin: number): Promise<{ ok: boolean; error?: string; autoLockMin?: number }> {
+    if (!adminToken && !isCloudOwner()) return { ok: false, error: 'Admin login required.' };
+    const resp = await fetch('/api/admin/settings', {
+      method: 'POST',
+      headers: actorHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ autoLockMin }),
+    });
+    const data = (await resp.json().catch(() => ({}))) as { ok?: boolean; error?: string; autoLockMin?: number };
+    if (!resp.ok) {
+      return { ok: false, error: data.error || 'Could not save settings.' };
+    }
+    adminStatusState = {
+      ...adminStatusState,
+      autoLockMin: Number(data.autoLockMin) || adminStatusState.autoLockMin,
+    };
+    notifyAdminListeners();
+    return { ok: true, autoLockMin: adminStatusState.autoLockMin };
   },
 };
 
@@ -422,7 +921,6 @@ const sampleCap = Object.assign(
   }
 );
 
-// Web Speech API wrapper matching claude.use('tts')
 function createTtsCap() {
   let isSpeaking = false;
   let stopReject: ((reason?: unknown) => void) | null = null;
@@ -462,7 +960,7 @@ function createTtsCap() {
 
   const speak = async (
     input: string | { text: string; id?: string } | Array<{ text: string; id?: string } | string>,
-    opts: { rate?: number } = {}
+    opts: { rate?: number; lang?: string } = {}
   ) => {
     await stop().catch(() => {});
     const items = (Array.isArray(input) ? input : [input])
@@ -475,6 +973,18 @@ function createTtsCap() {
     const token = ++speakToken;
     isSpeaking = true;
     emitState('speaking');
+
+    const htmlLang = typeof document !== 'undefined' ? document.documentElement.lang : 'en';
+    const langMap: Record<string, string> = {
+      en: 'en-US',
+      am: 'am-ET',
+      om: 'om-ET',
+      ti: 'ti-ET',
+      so: 'so-SO',
+      ar: 'ar-SA',
+      fr: 'fr-FR',
+    };
+    const speechLang = opts.lang || langMap[htmlLang] || htmlLang || 'en-US';
 
     return new Promise<void>((resolve, reject) => {
       stopReject = reject;
@@ -505,6 +1015,7 @@ function createTtsCap() {
 
         try {
           const u = new SpeechSynthesisUtterance(String(item.text));
+          u.lang = speechLang;
           u.rate = Math.min(2, Math.max(0.5, Number(opts.rate) || 1));
           let settled = false;
           const next = () => {
@@ -597,6 +1108,7 @@ export function installClaudeRuntime(): void {
   const caps: Record<string, unknown> = {
     db: dbCap,
     user: userCap,
+    admin: adminCap,
     sample: sampleCap,
     tts: ttsCap,
     downloads: downloadsCap,
@@ -613,40 +1125,125 @@ export function installClaudeRuntime(): void {
   };
 }
 
-export function mountRoleSwitcher(): void {
+function renderWhoControls(): void {
   const whoBox = document.querySelector('.who');
-  if (!whoBox || document.getElementById('role-switcher-wrap')) return;
+  if (!whoBox) return;
+  let wrap = document.getElementById('role-switcher-wrap');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.id = 'role-switcher-wrap';
+    wrap.className = 'role-switch-wrap';
+    whoBox.prepend(wrap);
+  }
+  wrap.innerHTML = '';
 
-  const wrap = document.createElement('div');
-  wrap.id = 'role-switcher-wrap';
-  wrap.className = 'role-switch-wrap';
+  const row = document.createElement('div');
+  row.style.display = 'flex';
+  row.style.flexWrap = 'wrap';
+  row.style.gap = '6px';
+  row.style.alignItems = 'center';
+  row.style.justifyContent = 'flex-end';
 
-  const label = document.createElement('label');
-  label.htmlFor = 'role-switch';
-  label.className = 'sr';
-  label.textContent = 'Switch active account role';
+  if (cloudUser) {
+    const gBadge = document.createElement('span');
+    gBadge.className = 'note';
+    gBadge.style.margin = '0';
+    gBadge.style.color = isCloudOwner() ? '#f2d79c' : '#a7f3d0';
+    gBadge.style.fontWeight = '600';
+    gBadge.textContent = isCloudOwner()
+      ? `Cloud Owner (${cloudUser.email})`
+      : `${cloudUser.displayName || cloudUser.email || 'Google Account'}`;
+    row.appendChild(gBadge);
+  }
 
-  const select = document.createElement('select');
-  select.id = 'role-switch';
-  select.className = 'role-switch';
-  select.setAttribute('aria-label', 'Switch active account role');
+  if (isAdminAuthenticated()) {
+    if (!cloudUser) {
+      const badge = document.createElement('span');
+      badge.className = 'note';
+      badge.style.margin = '0';
+      badge.style.color = '#e2bf7e';
+      badge.style.fontWeight = '600';
+      badge.textContent = 'Admin session active';
+      row.appendChild(badge);
+    }
 
-  const current = getActiveRole();
-  (Object.keys(ROLE_PROFILES) as RoleId[]).forEach((roleId) => {
-    const opt = document.createElement('option');
-    opt.value = roleId;
-    opt.textContent = ROLE_PROFILES[roleId].label;
-    opt.selected = roleId === current;
-    select.appendChild(opt);
+    const logoutBtn = document.createElement('button');
+    logoutBtn.type = 'button';
+    logoutBtn.className = 'btn ghost sm';
+    logoutBtn.textContent = cloudUser ? 'Sign out' : 'Log out';
+    logoutBtn.addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('llva-admin-logout'));
+    });
+    row.appendChild(logoutBtn);
+    wrap.appendChild(row);
+    return;
+  }
+
+  if (!cloudUser) {
+    const label = document.createElement('label');
+    label.htmlFor = 'role-switch';
+    label.className = 'sr';
+    label.textContent = 'Switch learner or applicant preview account';
+
+    const select = document.createElement('select');
+    select.id = 'role-switch';
+    select.className = 'role-switch';
+    select.setAttribute('aria-label', 'Switch learner or applicant preview account');
+
+    const current = getActiveRole();
+    (Object.keys(ROLE_PROFILES) as RoleId[]).forEach((roleId) => {
+      const opt = document.createElement('option');
+      opt.value = roleId;
+      opt.textContent = ROLE_PROFILES[roleId].label;
+      opt.selected = roleId === current;
+      select.appendChild(opt);
+    });
+
+    select.addEventListener('change', () => {
+      const val = select.value as RoleId;
+      setActiveRole(val);
+      window.dispatchEvent(new CustomEvent('llva-role-switched', { detail: { role: val } }));
+    });
+
+    row.appendChild(label);
+    row.appendChild(select);
+
+    const gBtn = document.createElement('button');
+    gBtn.type = 'button';
+    gBtn.className = 'btn alt sm';
+    gBtn.textContent = 'Sign in with Google';
+    gBtn.addEventListener('click', async () => {
+      gBtn.disabled = true;
+      try {
+        await signInWithGoogle();
+      } catch {
+        gBtn.disabled = false;
+      }
+    });
+    row.appendChild(gBtn);
+  } else {
+    const signOutBtn = document.createElement('button');
+    signOutBtn.type = 'button';
+    signOutBtn.className = 'btn ghost sm';
+    signOutBtn.textContent = 'Sign out Google';
+    signOutBtn.addEventListener('click', () => {
+      void signOutGoogle();
+    });
+    row.appendChild(signOutBtn);
+  }
+
+  const adminLoginBtn = document.createElement('button');
+  adminLoginBtn.type = 'button';
+  adminLoginBtn.className = 'btn ghost sm';
+  adminLoginBtn.textContent = 'Admin Login';
+  adminLoginBtn.addEventListener('click', () => {
+    window.dispatchEvent(new CustomEvent('llva-open-admin-login'));
   });
+  row.appendChild(adminLoginBtn);
 
-  select.addEventListener('change', () => {
-    const val = select.value as RoleId;
-    setActiveRole(val);
-    window.location.reload();
-  });
+  wrap.appendChild(row);
+}
 
-  wrap.appendChild(label);
-  wrap.appendChild(select);
-  whoBox.prepend(wrap);
+export function mountRoleSwitcher(): void {
+  renderWhoControls();
 }

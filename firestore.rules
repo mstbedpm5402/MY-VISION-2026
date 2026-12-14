@@ -1,0 +1,399 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'mohammedscho2023@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Validation Blueprints
+    function isValidCourse(d) {
+      return d is map &&
+        d.keys().hasAll(['id', 'title', 'status']) &&
+        d.id is string && d.id.size() >= 1 && d.id.size() <= 128 &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 240 &&
+        d.status is string && d.status in ['draft', 'pending', 'published', 'rejected'] &&
+        (!('category' in d) || (d.category is string && d.category.size() <= 120)) &&
+        (!('level' in d) || (d.level is string && d.level.size() <= 60)) &&
+        (!('pricingType' in d) || (d.pricingType is string && d.pricingType in ['free', 'paid'])) &&
+        (!('lessons' in d) || (d.lessons is list && d.lessons.size() <= 100));
+    }
+
+    function isValidConfigDoc(d) {
+      return d is map &&
+        (!('name' in d) || (d.name is string && d.name.size() <= 200)) &&
+        (!('title' in d) || (d.title is string && d.title.size() <= 200)) &&
+        (!('sig' in d) || (d.sig is string && d.sig.size() <= 450000));
+    }
+
+    function isValidUserProgress(d) {
+      return d is map &&
+        (!('completed' in d) || (d.completed is list && d.completed.size() <= 200)) &&
+        (!('uid' in d) || (d.uid is string && d.uid.size() <= 128 && d.uid == request.auth.uid));
+    }
+
+    function isValidRegistration(d) {
+      return d is map &&
+        d.keys().hasAll(['name', 'role', 'status']) &&
+        d.keys().hasOnly([
+          'uid', 'src', 'role', 'age', 'guardian', 'name', 'email', 'phone',
+          'social', 'handle', 'region', 'interests', 'expertise', 'bio',
+          'pay', 'payCurrency', 'payAmount', 'payCode', 'payLink',
+          'consent', 'status', 'at', 'requests', 'studentId', 'instructorId',
+          'decidedBy', 'decidedAt', 'reason'
+        ]) &&
+        d.name is string && d.name.size() >= 1 && d.name.size() <= 120 &&
+        d.role is string && d.role in ['learner', 'instructor'] &&
+        d.status is string && d.status in ['pending', 'approved', 'rejected'] &&
+        (!('email' in d) || (d.email is string && d.email.size() <= 160)) &&
+        (!('phone' in d) || (d.phone is string && d.phone.size() <= 40)) &&
+        (!('payCode' in d) || (d.payCode is string && d.payCode.size() <= 120)) &&
+        (!('requests' in d) || (d.requests is list && d.requests.size() <= 50));
+    }
+
+    function isValidPayClaims(d) {
+      return d is map &&
+        d.keys().hasAll(['items']) &&
+        d.keys().hasOnly(['uid', 'items', 'updatedAt']) &&
+        d.items is list && d.items.size() <= 30 &&
+        (!('uid' in d) || (d.uid is string && d.uid.size() <= 128 && d.uid == request.auth.uid));
+    }
+
+    function isValidClaims(d) {
+      return d is map &&
+        d.keys().hasAll(['items']) &&
+        d.keys().hasOnly(['items', 'updatedAt']) &&
+        d.items is map;
+    }
+
+    function isValidShareLink(d) {
+      return d is map &&
+        d.keys().hasAll(['platform']) &&
+        d.platform is string && d.platform.size() >= 1 && d.platform.size() <= 60;
+    }
+
+    // Boot / connectivity check document
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+    }
+
+    // Admin registry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || isOwner(adminId));
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(adminId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+
+    // Courses
+    match /courses/{courseId} {
+      allow get: if isValidId(courseId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isAdmin() && isValidId(courseId) && isValidCourse(incoming());
+      allow update: if isAdmin() && isValidId(courseId) && isValidCourse(incoming());
+      allow delete: if isAdmin() && isValidId(courseId);
+    }
+
+    // Academy configuration documents
+    match /config/{configId} {
+      allow get: if isValidId(configId) && ((configId != 'roles' && configId != 'ai' && configId != 'snapshots') || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(configId) && isValidConfigDoc(incoming());
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    // Learner course progress & study workspace
+    match /data/users/{uid}/{docId} {
+      allow get: if isValidId(uid) && isValidId(docId) && (isOwner(uid) || isAdmin());
+      allow list: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(uid) && isValidId(docId) && (isOwner(uid) || isAdmin()) && isValidUserProgress(incoming());
+      allow update: if isVerifiedUser() && isValidId(uid) && isValidId(docId) && (isOwner(uid) || isAdmin()) && isValidUserProgress(incoming());
+      allow delete: if isVerifiedUser() && isValidId(uid) && isValidId(docId) && (isOwner(uid) || isAdmin());
+    }
+
+    // Registrations (PII isolated; learners create/update own pending only)
+    match /regs/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isVerifiedUser() && isValidId(uid) && isValidRegistration(incoming()) && (
+        isAdmin() ||
+        (isOwner(uid) && incoming().status == 'pending' && !('studentId' in incoming()) && !('instructorId' in incoming()))
+      );
+      allow update: if isVerifiedUser() && isValidId(uid) && isValidRegistration(incoming()) && (
+        isAdmin() ||
+        (isOwner(uid) && incoming().status == existing().status && incoming().role == existing().role &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'phone', 'age', 'guardian', 'src', 'consent', 'social', 'handle', 'region', 'interests', 'expertise', 'bio', 'pay', 'payCurrency', 'payAmount', 'payCode', 'payLink', 'requests', 'at']))
+      );
+      allow delete: if isValidId(uid) && (isAdmin() || (isVerifiedUser() && isOwner(uid)));
+    }
+
+    // Payment claims
+    match /payclaims/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isVerifiedUser() && isValidId(uid) && isValidPayClaims(incoming()) && (isAdmin() || isOwner(uid));
+      allow update: if isVerifiedUser() && isValidId(uid) && isValidPayClaims(incoming()) && (isAdmin() || isOwner(uid));
+      allow delete: if isValidId(uid) && (isAdmin() || (isVerifiedUser() && isOwner(uid)));
+    }
+
+    // Grants & Notifications
+    match /grants/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(uid) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    match /notifications/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(uid) && incoming() is map && incoming().items is list;
+      allow update: if isVerifiedUser() && isValidId(uid) && incoming() is map && (
+        isAdmin() ||
+        (isOwner(uid) && incoming().diff(existing()).affectedKeys().hasOnly(['items', 'updatedAt']))
+      );
+      allow delete: if isValidId(uid) && (isAdmin() || (isVerifiedUser() && isOwner(uid)));
+    }
+
+    // Certificate claims
+    match /claims/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isVerifiedUser() && isValidId(uid) && isValidClaims(incoming()) && (isOwner(uid) || isAdmin());
+      allow delete: if isValidId(uid) && (isAdmin() || (isVerifiedUser() && isOwner(uid)));
+    }
+
+    // Explicit user-owned telemetry & learning workspace collections
+    match /support/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isVerifiedUser() && isValidId(uid) && incoming() is map && (isOwner(uid) || isAdmin());
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+    match /feedback/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isVerifiedUser() && isValidId(uid) && incoming() is map && (isOwner(uid) || isAdmin());
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+    match /clicks/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isVerifiedUser() && isValidId(uid) && incoming() is map && (isOwner(uid) || isAdmin());
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+    match /stats/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isVerifiedUser() && isValidId(uid) && incoming() is map && (isOwner(uid) || isAdmin());
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+    match /peers/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isVerifiedUser() && isValidId(uid) && incoming() is map && (isOwner(uid) || isAdmin());
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+    match /pm/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isVerifiedUser() && isValidId(uid) && incoming() is map && (isOwner(uid) || isAdmin());
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+    match /pmfb/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isVerifiedUser() && isValidId(uid) && incoming() is map && (isOwner(uid) || isAdmin());
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+    match /cbe/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isVerifiedUser() && isValidId(uid) && incoming() is map && (isOwner(uid) || isAdmin());
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+    match /mastery/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isVerifiedUser() && isValidId(uid) && incoming() is map && (isOwner(uid) || isAdmin());
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+    match /xfb/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isVerifiedUser() && isValidId(uid) && incoming() is map && (isOwner(uid) || isAdmin());
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+    match /talk/{uid} {
+      allow get: if isValidId(uid);
+      allow list: if isSignedIn();
+      allow create, update: if isVerifiedUser() && isValidId(uid) && incoming() is map && (isOwner(uid) || isAdmin());
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+
+    // Public share links, competencies, resources & published assets
+    match /slinks/{linkId} {
+      allow get: if isValidId(linkId);
+      allow list: if resource.data.platform is string;
+      allow create, update: if isAdmin() && isValidId(linkId) && isValidShareLink(incoming());
+      allow delete: if isAdmin() && isValidId(linkId);
+    }
+
+    match /comps/{compId} {
+      allow get: if isValidId(compId);
+      allow list: if resource.data.title is string;
+      allow create, update: if isAdmin() && isValidId(compId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(compId);
+    }
+
+    match /resources/{resId} {
+      allow get: if isValidId(resId);
+      allow list: if resource.data.title is string;
+      allow create, update: if isAdmin() && isValidId(resId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(resId);
+    }
+
+    match /assets/{assetId} {
+      allow get: if isValidId(assetId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create, update: if isAdmin() && isValidId(assetId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(assetId);
+    }
+
+    // Explicit Admin/Staff production & monetization collections
+    match /books/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+    match /designs/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+    match /vlib/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+    match /logs/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+    match /asks/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+    match /xlv/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+    match /tmem/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+    match /oer/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+    match /research/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+    match /proposals/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+    match /scenarios/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+    match /improve/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+    match /jobs/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+    match /offers/{docId} {
+      allow get: if isValidId(docId) && (isAdmin() || isSignedIn());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.at is number);
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+    match /programs/{docId} {
+      allow get: if isValidId(docId) && (isAdmin() || isSignedIn());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.at is number);
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+    match /conversions/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+    match /creds/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+    match /shares/{docId} {
+      allow get: if isValidId(docId) && (isAdmin() || isSignedIn());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.at is number);
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+    match /svisits/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(docId) && incoming() is map;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+  }
+}

@@ -1,9 +1,26 @@
 import './index.css';
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import App from './App';
+import { testConnection } from './firebase';
 import { installClaudeRuntime, mountRoleSwitcher } from './runtime/claudeRuntime';
+
+// Validate Cloud Firestore connectivity on startup
+void testConnection();
 
 // Install runtime bridge before Academy core initializes
 installClaudeRuntime();
 mountRoleSwitcher();
+
+// Mount React ErrorBoundary portal if host element is present
+const portalEl = document.getElementById('llva-react-root');
+if (portalEl) {
+  createRoot(portalEl).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>
+  );
+}
 
 // Keep stacked responsive table data-labels synchronized
 new MutationObserver(() => {

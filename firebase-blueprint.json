@@ -1,0 +1,239 @@
+{
+  "entities": {
+    "Course": {
+      "title": "Course",
+      "description": "Structured course catalog item with modules, lessons, teaching aids (video, audio, PPT slides, flashcards, icons), external video links, and Free/ETB/USD pricing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "category": { "type": "string", "maxLength": 120 },
+        "level": { "type": "string", "maxLength": 60 },
+        "language": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["draft", "pending", "published", "rejected"] },
+        "pricingType": { "type": "string", "enum": ["free", "paid"] },
+        "priceEtb": { "type": "number" },
+        "priceUsd": { "type": "number" },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "title", "status"]
+    },
+    "AcademyConfig": {
+      "title": "AcademyConfig",
+      "description": "Public academy configuration documents such as branding, founder bio, certificate signature & seal, payment methods, completion rules, and social profiles.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 160 },
+        "title": { "type": "string", "maxLength": 160 },
+        "sig": { "type": "string", "maxLength": 450000 },
+        "updatedAt": { "type": "number" }
+      }
+    },
+    "UserProgress": {
+      "title": "UserProgress",
+      "description": "Learner course progress, completed lessons, quiz scores, media confirmations, notes, and study workspace.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "completed": { "type": "array" },
+        "updatedAt": { "type": "number" }
+      }
+    },
+    "Registration": {
+      "title": "Registration",
+      "description": "Private learner or instructor registration and enrollment record containing PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "role": { "type": "string", "enum": ["learner", "instructor"] },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "at": { "type": "number" }
+      },
+      "required": ["name", "role", "status"]
+    },
+    "PaymentClaims": {
+      "title": "PaymentClaims",
+      "description": "Learner submitted payment reference codes, links, and receipt confirmations.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "items": { "type": "array" }
+      },
+      "required": ["items"]
+    },
+    "AccessGrant": {
+      "title": "AccessGrant",
+      "description": "Admin-approved learner/instructor entitlements and unlocked paid courses.",
+      "type": "object",
+      "properties": {
+        "registered": { "type": "boolean" },
+        "instructor": { "type": "boolean" },
+        "role": { "type": "string", "enum": ["learner", "instructor", "owner"] },
+        "at": { "type": "number" }
+      }
+    },
+    "NotificationList": {
+      "title": "NotificationList",
+      "description": "Per-user registration, payment, and approval notifications.",
+      "type": "object",
+      "properties": {
+        "items": { "type": "array" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["items"]
+    },
+    "ShareLink": {
+      "title": "ShareLink",
+      "description": "Tracked social media share link per course and platform.",
+      "type": "object",
+      "properties": {
+        "cid": { "type": "string", "maxLength": 128 },
+        "platform": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "kind": { "type": "string", "maxLength": 40 },
+        "at": { "type": "number" }
+      },
+      "required": ["platform"]
+    },
+    "StaffRecord": {
+      "title": "StaffRecord",
+      "description": "Staff/Admin authored record (books, designs, competency frameworks, logs, AI jobs, resources).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 300 },
+        "at": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      }
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AccessGrant" },
+      "description": "Admin authorization registry."
+    },
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "Academy course catalog documents."
+    },
+    "/config/{configId}": {
+      "schema": { "$ref": "#/entities/AcademyConfig" },
+      "description": "Academy configuration documents (branding, founder, cert, pay, reg, social, learning)."
+    },
+    "/data/users/{uid}/{docId}": {
+      "schema": { "$ref": "#/entities/UserProgress" },
+      "description": "Per-learner course progress, workbook, and references."
+    },
+    "/regs/{uid}": {
+      "schema": { "$ref": "#/entities/Registration" },
+      "description": "Learner and instructor registration records (PII)."
+    },
+    "/payclaims/{uid}": {
+      "schema": { "$ref": "#/entities/PaymentClaims" },
+      "description": "Learner submitted ETB/USD payment codes and proofs."
+    },
+    "/grants/{uid}": {
+      "schema": { "$ref": "#/entities/AccessGrant" },
+      "description": "Admin-approved learner/instructor entitlements."
+    },
+    "/notifications/{uid}": {
+      "schema": { "$ref": "#/entities/NotificationList" },
+      "description": "Per-user registration and approval notifications."
+    },
+    "/claims/{uid}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Certificate claim requests by learner."
+    },
+    "/support/{uid}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Private learner support inbox messages."
+    },
+    "/feedback/{uid}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Learner lesson feedback."
+    },
+    "/clicks/{uid}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Offer click telemetry per learner."
+    },
+    "/stats/{uid}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Learner study stats."
+    },
+    "/slinks/{linkId}": {
+      "schema": { "$ref": "#/entities/ShareLink" },
+      "description": "Social media share links per course."
+    },
+    "/resources/{resId}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Cross-lingual learning resources."
+    },
+    "/comps/{compId}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Competency framework items."
+    },
+    "/assets/{assetId}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Shared media/avatar assets."
+    },
+    "/books/{bookId}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Staff book-to-course and audio/video book studio projects."
+    },
+    "/designs/{designId}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Instructional and video design artifacts."
+    },
+    "/creds/{credId}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Signed credential revocation registry."
+    },
+    "/logs/{logId}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Admin audit trail logs."
+    },
+    "/offers/{offerId}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Monetization offers managed by Admin."
+    },
+    "/programs/{progId}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Affiliate/partner programs managed by Admin."
+    },
+    "/conversions/{convId}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Payment and affiliate conversion records."
+    },
+    "/talk/{uid}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Learner course discussion posts."
+    },
+    "/peers/{uid}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Peer matching profile."
+    },
+    "/pm/{uid}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Learner study journal."
+    },
+    "/pmfb/{uid}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Staff reflection feedback."
+    },
+    "/cbe/{uid}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Learner competency evidence."
+    },
+    "/mastery/{uid}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Competency mastery decisions."
+    },
+    "/xfb/{uid}": {
+      "schema": { "$ref": "#/entities/StaffRecord" },
+      "description": "Cross-lingual learner feedback."
+    }
+  }
+}
